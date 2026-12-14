@@ -37,7 +37,17 @@ Three.js（3D画面）+ Node.js + Socket.IO（WebSocket）の本格版です。
 - 次回からは端末に保存されたトークンで自動ログイン。パスワードは scrypt ハッシュで保存され、平文は残らない
 - アカウントに残る記録: 最高Wave / プレイ回数 / 総撃破数 / クリアWave合計 / コイン・欠片・ユニット等
 - ゲストプレイも可能（記録は残らない）
-- 保存先はサーバー内の `data/accounts.json`。
+- 保存先は、環境変数 `DATABASE_URL` があれば Postgres（Neon）、無ければサーバー内の
+  `data/accounts.json`。Render無料枠は再デプロイでファイルが消えるため、本番ではDB設定を推奨。
+
+## アカウントを消えなくする（Neon Postgres接続）
+1. https://neon.tech で無料プロジェクトを作成する
+2. ダッシュボードの Connection string（`postgresql://...`、SSL付き）をコピーする
+3. Renderダッシュボード → このサービス → Environment → `DATABASE_URL` にその文字列を設定して保存
+   （render.yaml に枠を用意済み。ローカルでは `DATABASE_URL=postgresql://... npm start`）
+4. 再デプロイ後、ログに `account store: postgres` と出れば接続成功。
+   テーブル（`accounts`）は自動作成され、既存の `data/accounts.json` があれば初回に自動移行される
+5. `DATABASE_URL` 未設定・接続失敗時は従来通りファイル保存で起動する（ゲームは止まらない）
   ⚠️ Render無料枠は再デプロイ/再起動でファイルが消えることがあるので、アカウントが消える場合があります。
   本格運用するならDB（例: 無料のMongoDB Atlas等）への移行が必要です。
 
@@ -87,5 +97,5 @@ npm start
 - `server.js` … ゲーム進行の本体（20tick/秒で計算、状態を15回/秒配信）
 - `public/index.html` … 3D画面（Three.js）。敵の動きは補間して滑らかに表示
 - `apps-script/` … Apps Script用（Code.gs＋接続先設定済みindex.html）
-- `package.json` … express + socket.io
+- `package.json` … express + socket.io + pg
 - `render.yaml` … Render Blueprint設定

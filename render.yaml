@@ -6,3 +6,8 @@ services:
     buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /
+    envVars:
+      # Neon Postgres の接続文字列。Renderダッシュボードの Environment で値を入れる
+      # （未設定の場合は data/accounts.json に保存されるが、再デプロイで消える）
+      - key: DATABASE_URL
+        sync: false

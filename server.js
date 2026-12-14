@@ -14,15 +14,17 @@ const crypto = require('crypto');
 const { Server } = require('socket.io');
 
 // ===== アカウント =====
-// 保存先: data/accounts.json（パスワードは平文でなく scrypt ハッシュ＋ソルトで保存）
-// 注意: Render無料枠などは再デプロイでファイルが消える。本格運用はDB移行が要る（README参照）。
+// 保存先: 環境変数 DATABASE_URL があれば Postgres（Neon想定）、無ければ data/accounts.json
+// （パスワードは平文でなく scrypt ハッシュ＋ソルトで保存）
+// Render無料枠は再デプロイでファイルが消えるため、本番では DATABASE_URL 設定を推奨（README参照）。
 const DATA_DIR = path.join(__dirname, 'data');
 const ACC_FILE = path.join(DATA_DIR, 'accounts.json');
 let accounts = {}; // usernameLower -> {name, salt, hash, tokenHash, bestWave, gamesPlayed, totalKills, totalWavesCleared, createdAt}
-function loadAccounts() {
+function loadAccountsFromFile() {
   try { accounts = JSON.parse(fs.readFileSync(ACC_FILE, 'utf8')); } catch (e) { accounts = {}; }
+  if (!accounts || typeof accounts !== 'object') accounts = {};
 }
-function saveAccounts() {
+function saveAccountsToFile() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     const tmp = ACC_FILE + '.tmp';
@@ -30,7 +32,100 @@ function saveAccounts() {
     fs.renameSync(tmp, ACC_FILE);
   } catch (e) { console.error('account save failed', e); }
 }
-loadAccounts();
+// --- Postgres（Neon）保存 ---
+// テーブル: accounts(username TEXT PRIMARY KEY, data JSONB, updated_at TIMESTAMPTZ)
+// 既存のアカウントオブジェクトをそのまま JSONB に入れるので形式変更なしで移行できる。
+const DATABASE_URL = process.env.DATABASE_URL || '';
+let pgPool = null;
+if (DATABASE_URL) {
+  try {
+    const { Pool } = require('pg');
+    const isLocal = /@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DATABASE_URL);
+    pgPool = new Pool({
+      connectionString: DATABASE_URL,
+      // NeonはSSL必須。ローカル検証用DBではSSLなし
+      ssl: isLocal ? false : { rejectUnauthorized: false },
+      max: 5,
+      connectionTimeoutMillis: 10000,
+    });
+    pgPool.on('error', (e) => console.error('pg pool error', e.message));
+  } catch (e) {
+    console.error('pg init failed, falling back to file storage', e);
+    pgPool = null;
+  }
+}
+let dbSaveInFlight = false;
+let dbSaveQueued = false;
+let dbRetryNeeded = false;
+let dbReady = false; // テーブル作成＋読み込み完了まではDB保存を保留する
+async function saveAccountsToDb() {
+  if (!pgPool) return;
+  if (dbSaveInFlight) { dbSaveQueued = true; return; }
+  dbSaveInFlight = true;
+  try {
+    const entries = Object.entries(accounts);
+    if (entries.length) {
+      // 全件upsert（アカウント削除機能は無いので削除同期は不要）
+      const values = [];
+      const params = [];
+      entries.forEach(([key, data], i) => {
+        values.push(`($${i * 2 + 1}, $${i * 2 + 2}::jsonb, now())`);
+        params.push(key, JSON.stringify(data));
+      });
+      await pgPool.query(
+        `INSERT INTO accounts (username, data, updated_at) VALUES ${values.join(',')}
+         ON CONFLICT (username) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
+        params
+      );
+    }
+    dbRetryNeeded = false;
+  } catch (e) {
+    // 保存失敗でもゲームは落とさない。数秒後に自動リトライする
+    console.error('account db save failed', e.message);
+    dbRetryNeeded = true;
+  } finally {
+    dbSaveInFlight = false;
+    if (dbSaveQueued) { dbSaveQueued = false; saveAccountsToDb(); }
+  }
+}
+setInterval(() => { if (dbRetryNeeded) saveAccountsToDb(); }, 5000);
+function saveAccounts() {
+  if (pgPool && dbReady) { saveAccountsToDb(); }
+  else if (pgPool) { dbRetryNeeded = true; } // 初期化完了後にリトライ間隔で保存される
+  else { saveAccountsToFile(); }
+}
+// 起動時: まずファイルを読み（移行元/フォールバック）、DBがあればそちらを正とする
+loadAccountsFromFile();
+async function initAccountStore() {
+  if (!pgPool) { console.log('account store: file (data/accounts.json)'); return; }
+  try {
+    await pgPool.query(`CREATE TABLE IF NOT EXISTS accounts (
+      username TEXT PRIMARY KEY,
+      data JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )`);
+    dbReady = true;
+    const res = await pgPool.query('SELECT username, data FROM accounts');
+    if (res.rows.length) {
+      const fromDb = {};
+      for (const row of res.rows) fromDb[row.username] = row.data;
+      accounts = fromDb;
+      console.log(`account store: postgres (${res.rows.length} accounts loaded)`);
+    } else if (Object.keys(accounts).length) {
+      // DBが空でファイルに既存データがあれば移行する
+      console.log(`account store: postgres (migrating ${Object.keys(accounts).length} accounts from file)`);
+      await saveAccountsToDb();
+    } else {
+      console.log('account store: postgres (empty)');
+    }
+    for (const k of Object.keys(accounts)) ensureData(accounts[k]);
+    saveAccounts();
+  } catch (e) {
+    // DBに繋がらなくてもファイル保存で起動を続ける（ゲームを止めない）
+    console.error('account db init failed, falling back to file storage', e.message);
+    pgPool = null;
+  }
+}
 function hashPw(pw, salt) { return crypto.scryptSync(String(pw), salt, 64).toString('hex'); }
 function hashToken(t) { return crypto.createHash('sha256').update(String(t)).digest('hex'); }
 // ===== やりこみ要素（通貨・ガチャ・編成・クエスト）=====
@@ -1002,4 +1097,9 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(PORT, () => console.log('NeonDefense server on port ' + PORT));
+// アカウント読み込み（DB）が終わってから受け付け開始。DBが無応答でも15秒で起動する
+Promise.race([
+  initAccountStore(),
+  new Promise((resolve) => setTimeout(resolve, 15000)),
+]).catch((e) => console.error('account init error', e))
+  .finally(() => server.listen(PORT, () => console.log('NeonDefense server on port ' + PORT)));
