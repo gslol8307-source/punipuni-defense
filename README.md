@@ -99,3 +99,11 @@ npm start
 - `apps-script/` … Apps Script用（Code.gs＋接続先設定済みindex.html）
 - `package.json` … express + socket.io + pg
 - `render.yaml` … Render Blueprint設定
+
+## v2 全面作り替え（2026-12-15）
+- グローバルロビー（オンライン全員が同じ空間）、大きな施設、Playエリアまで歩いてバトル開始
+- レアリティ9種（Common〜Godly / Exclusive / Christmas）、通常ガチャ28体（ピックアップ1時間交代）、Lightning Box、Xmas Box（ジンジャーブレッドToken）
+- ジェム通貨、クエスト3種、ログインボーナス7日、無料バトルパス、トレード（二段階確認）、フレンド招待、エモート
+- ユーザーIDと表示名を分離（表示名はいつでも変更可）。管理者画面は環境変数 `ADMIN_ID`（既定 nubi2079）のアカウントのみ
+- クリスマスイベントは環境変数 `XMAS_EVENT=0` で無効化できる
+- 既存アカウントは自動移行（旧ユニット変換＋移行ボーナス）。保存は従来どおり Neon Postgres（DATABASE_URL）/ ファイルフォールバック
