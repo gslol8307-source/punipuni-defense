@@ -1,6 +1,6 @@
 'use strict';
 /**
- * ぷにぷにディフェンス！ 3D協力プレイ - サーバー本体（権威型）
+ * NEON DEFENSE ―ネオン要塞― 3D協力プレイ - サーバー本体（権威型）
  * - ゲーム進行（敵・タワー・ダメージ・お金・ライフ）は全部このサーバーが計算する
  * - クライアントは「置きたい」「強化したい」という希望を送るだけ → ズルができない
  * - 同期: 内部20tick/秒で計算、状態スナップショットを15回/秒で全員に配信（WebSocket）
@@ -36,21 +36,21 @@ function hashToken(t) { return crypto.createHash('sha256').update(String(t)).dig
 // ===== やりこみ要素（通貨・ガチャ・編成・クエスト）=====
 // 全部サーバー側で計算・保存する。クライアントは希望を送るだけなので改ざんできない。
 const RARITY_LABEL = { N: 'ノーマル', R: 'レア', E: 'エピック', L: 'レジェンダリー' };
-// ユニット一覧（base=見た目の系統: bolt=速射うさぎ / boom=範囲くま / frost=スローねこ）
+// ユニット一覧（base=見た目の系統: bolt=レールガン系 / boom=キャノン系 / frost=クライオ系）
 // IDは既存アカウントの所持・編成を壊さないため従来のまま。初期3体は最初から所持、残りはガチャ
 const UNIT_DEFS = {
-  cam:         { base: 'bolt',  name: 'ぴょんた',       rarity: 'N', icon: '🐰', cost: 100,  range: 11,   dmg: 11,  rate: 0.45, color: '#42a5f5', desc: 'うさぎヒーローの速射ボルト' },
-  cam_gold:    { base: 'bolt',  name: 'きらぴょん',     rarity: 'R', icon: '🌟', cost: 150,  range: 12,   dmg: 18,  rate: 0.4,  color: '#ffb300', desc: 'きらきらボルトで火力UP' },
-  cam_neon:    { base: 'bolt',  name: 'ねおんぴょん',   rarity: 'E', icon: '⚡', cost: 220,  range: 12.5, dmg: 26,  rate: 0.32, splash: 2.5, color: '#00e5ff', desc: '高速連射＋小範囲ボルト' },
-  cam_legend:  { base: 'bolt',  name: '王冠ぴょんた',   rarity: 'L', icon: '👑', cost: 350,  range: 15,   dmg: 55,  rate: 0.28, splash: 3,   color: '#ffd600', desc: '王の連射ボルトで殲滅' },
-  spk:         { base: 'boom',  name: 'ぽんくま',       rarity: 'N', icon: '🐻', cost: 220,  range: 12,   dmg: 9,   rate: 0.7,  splash: 5,   color: '#ab47bc', desc: 'くまヒーローの範囲ボム' },
-  spk_rock:    { base: 'boom',  name: 'どかんくま',     rarity: 'R', icon: '🥁', cost: 300,  range: 12.5, dmg: 16,  rate: 0.65, splash: 6,   color: '#ef5350', desc: 'どかんと広範囲ボム' },
-  spk_party:   { base: 'boom',  name: 'ぱーてぃくま',   rarity: 'E', icon: '🎉', cost: 420,  range: 13,   dmg: 24,  rate: 0.55, splash: 7.5, slow: 0.7, slowDur: 0.6, color: '#ff40a0', desc: 'お祭りボム＋ちょいスロー' },
-  spk_legend:  { base: 'boom',  name: 'ぎんがくま',     rarity: 'L', icon: '🌌', cost: 600,  range: 15,   dmg: 45,  rate: 0.5,  splash: 9,   slow: 0.6, slowDur: 0.8, color: '#aa00ff', desc: '銀河級の衝撃波ボム' },
-  tv:          { base: 'frost', name: 'ゆきねこ',       rarity: 'N', icon: '🐱', cost: 380,  range: 17,   dmg: 42,  rate: 1.15, slow: 0.45, slowDur: 1.1, color: '#26c6da', desc: 'ねこヒーローの高火力＋スロー' },
-  tv_4k:       { base: 'frost', name: 'きららねこ',     rarity: 'R', icon: '❄️', cost: 500,  range: 18,   dmg: 70,  rate: 1.05, slow: 0.4,  slowDur: 1.2, color: '#00bfa5', desc: 'きらら雪玉の高火力' },
-  tv_holo:     { base: 'frost', name: 'ほろねこ',       rarity: 'E', icon: '🔮', cost: 700,  range: 19,   dmg: 110, rate: 0.95, splash: 4, slow: 0.35, slowDur: 1.3, color: '#7c4dff', desc: '範囲＋強スローの雪魔法' },
-  tv_legend:   { base: 'frost', name: 'ゆきの女王ねこ', rarity: 'L', icon: '👸', cost: 1000, range: 22,   dmg: 220, rate: 0.85, splash: 6, slow: 0.25, slowDur: 1.5, color: '#ff6d00', desc: '女王の最強の一撃' },
+  cam:         { base: 'bolt',  name: 'ヴェクター',     rarity: 'N', icon: '🎯', cost: 100,  range: 11,   dmg: 11,  rate: 0.45, color: '#42a5f5', desc: 'レールガンの高速連射' },
+  cam_gold:    { base: 'bolt',  name: 'スティンガー',   rarity: 'R', icon: '⚡', cost: 150,  range: 12,   dmg: 18,  rate: 0.4,  color: '#ffb300', desc: '電撃ボルトで火力を叩き込む' },
+  cam_neon:    { base: 'bolt',  name: 'ファントム',     rarity: 'E', icon: '🥷', cost: 220,  range: 12.5, dmg: 26,  rate: 0.32, splash: 2.5, color: '#00e5ff', desc: '影から放つ高速連射＋小範囲' },
+  cam_legend:  { base: 'bolt',  name: 'ゼロ・カイザー', rarity: 'L', icon: '♠️', cost: 350,  range: 15,   dmg: 55,  rate: 0.28, splash: 3,   color: '#ffd600', desc: '皇帝の連射で戦場を制圧する' },
+  spk:         { base: 'boom',  name: 'バスター',       rarity: 'N', icon: '💥', cost: 220,  range: 12,   dmg: 9,   rate: 0.7,  splash: 5,   color: '#ab47bc', desc: 'キャノン砲の範囲爆撃' },
+  spk_rock:    { base: 'boom',  name: 'クエイク',       rarity: 'R', icon: '🌋', cost: 300,  range: 12.5, dmg: 16,  rate: 0.65, splash: 6,   color: '#ef5350', desc: '大地を揺らす広範囲砲撃' },
+  spk_party:   { base: 'boom',  name: 'ノヴァ',         rarity: 'E', icon: '☄️', cost: 420,  range: 13,   dmg: 24,  rate: 0.55, splash: 7.5, slow: 0.7, slowDur: 0.6, color: '#ff40a0', desc: '超新星ブラスト＋減速フィールド' },
+  spk_legend:  { base: 'boom',  name: 'ギャラクシア',   rarity: 'L', icon: '🌌', cost: 600,  range: 15,   dmg: 45,  rate: 0.5,  splash: 9,   slow: 0.6, slowDur: 0.8, color: '#aa00ff', desc: '銀河級の衝撃波で敵群を粉砕' },
+  tv:          { base: 'frost', name: 'クリオ',         rarity: 'N', icon: '❄️', cost: 380,  range: 17,   dmg: 42,  rate: 1.15, slow: 0.45, slowDur: 1.1, color: '#26c6da', desc: 'クライオ砲の高火力＋凍結減速' },
+  tv_4k:       { base: 'frost', name: 'ブリザード',     rarity: 'R', icon: '🧊', cost: 500,  range: 18,   dmg: 70,  rate: 1.05, slow: 0.4,  slowDur: 1.2, color: '#00bfa5', desc: '吹雪の弾丸で敵を貫く' },
+  tv_holo:     { base: 'frost', name: 'アークティカ',   rarity: 'E', icon: '🔮', cost: 700,  range: 19,   dmg: 110, rate: 0.95, splash: 4, slow: 0.35, slowDur: 1.3, color: '#7c4dff', desc: '絶対零度の範囲凍結' },
+  tv_legend:   { base: 'frost', name: 'フロストクイーン', rarity: 'L', icon: '👑', cost: 1000, range: 22,   dmg: 220, rate: 0.85, splash: 6, slow: 0.25, slowDur: 1.5, color: '#ff6d00', desc: '氷の女王の最強の一撃' },
 };
 const STARTER_UNITS = ['cam', 'spk', 'tv'];
 const GACHA = { cost: 100, tenCost: 900, rates: { R: 70, E: 25, L: 5 }, pityAt: 30, dupShards: { R: 10, E: 30, L: 100 } };
@@ -58,25 +58,25 @@ const GACHA = { cost: 100, tenCost: 900, rates: { R: 70, E: 25, L: 5 }, pityAt: 
 const EVOLUTION = { maxEvo: 2, requiredLv: 10, costs: [50, 120], dmgBonusPerEvo: 0.35 };
 // ステージ（unlock=解放に必要なクリア済みステージ。クリア条件はそのステージでWave10クリア）
 const STAGE_DEFS = {
-  meadow: { id: 'meadow', name: 'ぷにぷに草原', icon: '🌿', hpMul: 1,   rewardMul: 1,   unlock: null,     desc: 'はじまりの草原。まずはここから！' },
-  desert: { id: 'desert', name: 'もふもふ砂漠', icon: '🏜️', hpMul: 1.6, rewardMul: 1.8, unlock: 'meadow', desc: '敵は強いけど報酬もたっぷり' },
-  snow:   { id: 'snow',   name: 'きらきら雪山', icon: '🏔️', hpMul: 2.4, rewardMul: 3,   unlock: 'desert', desc: '最難関！報酬3倍の雪山' },
+  meadow: { id: 'meadow', name: 'ネオンシティ外郭', icon: '🌃', hpMul: 1,   rewardMul: 1,   unlock: null,     desc: '要塞の最前線。まずはここを守れ' },
+  desert: { id: 'desert', name: '紅蓮の荒野', icon: '🔥', hpMul: 1.6, rewardMul: 1.8, unlock: 'meadow', desc: '灼熱の戦場。報酬も跳ね上がる' },
+  snow:   { id: 'snow',   name: '氷結セクター', icon: '🧊', hpMul: 2.4, rewardMul: 3,   unlock: 'desert', desc: '最難関セクター。報酬3倍' },
 };
 // モード（rewardMulはステージ報酬倍率にさらに掛かる）
 const MODE_DEFS = {
-  normal:   { id: 'normal',   name: 'ノーマル',     icon: '🌱', rewardMul: 1,   desc: 'いつものぷにぷに防衛' },
-  endless:  { id: 'endless',  name: 'エンドレス',   icon: '♾️', rewardMul: 1.5, desc: 'Wave11以降も続く！報酬1.5倍' },
-  bossrush: { id: 'bossrush', name: 'ボスラッシュ', icon: '👑', rewardMul: 2,   desc: '毎Waveボス登場！報酬2倍' },
+  normal:   { id: 'normal',   name: 'ノーマル',     icon: '⚔️', rewardMul: 1,   desc: '標準の要塞防衛作戦' },
+  endless:  { id: 'endless',  name: 'エンドレス',   icon: '♾️', rewardMul: 1.5, desc: 'Wave11以降も終わらない。報酬1.5倍' },
+  bossrush: { id: 'bossrush', name: 'ボスラッシュ', icon: '💀', rewardMul: 2,   desc: '毎Wave、タイタン級が襲来。報酬2倍' },
 };
 // アバタースキン（コインで購入。課金なし）
 const SKIN_DEFS = [
-  { id: 'skin_default', name: 'ぷにぷにホワイト', icon: '🫧', color: '#ffffff', price: 0 },
-  { id: 'skin_sakura',  name: 'さくらピンク',     icon: '🌸', color: '#ff9ecb', price: 300 },
-  { id: 'skin_sky',     name: 'そらいろブルー',   icon: '☁️', color: '#54c8ff', price: 300 },
-  { id: 'skin_mint',    name: 'みんとグリーン',   icon: '🌿', color: '#5fe3a1', price: 400 },
-  { id: 'skin_grape',   name: 'ぶどうパープル',   icon: '🍇', color: '#b388ff', price: 500 },
-  { id: 'skin_gold',    name: 'きらきらゴールド', icon: '⭐', color: '#ffd54f', price: 1000 },
-  { id: 'skin_rainbow', name: 'にじいろレインボー', icon: '🌈', color: '#ff8a65', price: 1500 },
+  { id: 'skin_default', name: 'ミッドナイト',   icon: '🌑', color: '#37474f', price: 0 },
+  { id: 'skin_sakura',  name: 'クリムゾン',     icon: '🩸', color: '#d32f2f', price: 300 },
+  { id: 'skin_sky',     name: 'サイバーブルー', icon: '🔷', color: '#00b0ff', price: 300 },
+  { id: 'skin_mint',    name: 'ヴェノム',       icon: '☣️', color: '#00c853', price: 400 },
+  { id: 'skin_grape',   name: 'ヴァイオレット', icon: '🔮', color: '#7c4dff', price: 500 },
+  { id: 'skin_gold',    name: 'ゴールドアーマー', icon: '🏆', color: '#ffb300', price: 1000 },
+  { id: 'skin_rainbow', name: 'プリズム',       icon: '💠', color: '#ff4081', price: 1500 },
 ];
 function stageDefOf(room) { return STAGE_DEFS[room && room.stage] || STAGE_DEFS.meadow; }
 function modeDefOf(room) { return MODE_DEFS[room && room.mode] || MODE_DEFS.normal; }
@@ -98,11 +98,11 @@ const QUEST_DEFS = [
   { id: 'q_units6', daily: false, name: 'ユニットを6種類集める',     stat: 'units',   target: 6,   coins: 400, xp: 200 },
 ];
 const ACH_DEFS = [
-  { id: 'a_first',  name: '🏅 はじめの一歩（初プレイ）', stat: 'games',   target: 1,    coins: 50 },
-  { id: 'a_boss',   name: '👑 ボス討伐者（Wave10到達）', stat: 'bestWave', target: 10,  coins: 200 },
-  { id: 'a_kill1k', name: '🫧 ぷにぷにハンター（1000体撃破）', stat: 'kills', target: 1000, coins: 600 },
+  { id: 'a_first',  name: '🎖️ 初陣（初プレイ）', stat: 'games',   target: 1,    coins: 50 },
+  { id: 'a_boss',   name: '💀 タイタン討伐者（Wave10到達）', stat: 'bestWave', target: 10,  coins: 200 },
+  { id: 'a_kill1k', name: '🌌 ヴォイド・ハンター（1000体撃破）', stat: 'kills', target: 1000, coins: 600 },
   { id: 'a_collect',name: '🃏 コレクター（全12種）',     stat: 'units',   target: 12,   coins: 1000 },
-  { id: 'a_lv10',   name: '⭐ ベテラン（Lv10到達）',     stat: 'level',   target: 10,   coins: 500 },
+  { id: 'a_lv10',   name: '⭐ コマンダー（Lv10到達）',     stat: 'level',   target: 10,   coins: 500 },
 ];
 function todayJST() { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); }
 // ウィークリークエスト用: JST基準のISO週キー（例 '2026-W51'）。週が変わると進捗リセット
@@ -121,12 +121,12 @@ function levelFromXp(xp) { return Math.floor(Math.sqrt(Math.max(0, xp || 0) / 10
 function xpForLevel(lv) { return 100 * (lv - 1) * (lv - 1); }
 function titleFor(a) {
   const lv = levelFromXp(a.xp);
-  if ((a.bestWave || 0) >= 20) return '👑 ぷにぷにの王';
-  if (lv >= 15) return '🌌 レジェンド守護者';
-  if (lv >= 10) return '⭐ ベテラン守護者';
-  if (lv >= 5) return '🛡️ 基地の守り手';
-  if (lv >= 2) return '🔰 駆け出し守護者';
-  return '🥚 新米守護者';
+  if ((a.bestWave || 0) >= 20) return '👑 ヴォイドを砕く者';
+  if (lv >= 15) return '🌌 レジェンド・コマンダー';
+  if (lv >= 10) return '⭐ ベテラン・コマンダー';
+  if (lv >= 5) return '🛡️ 要塞の守護者';
+  if (lv >= 2) return '🔰 ルーキー・ディフェンダー';
+  return '🪖 新兵';
 }
 // 古いアカウントデータでも壊れないよう、足りない項目を補う（既存ユーザーにはお祝いコイン500）
 function ensureData(a) {
@@ -249,7 +249,7 @@ function publicProfile(a) {
 }
 function catalogPayload() {
   return {
-    name: 'ぷにぷにディフェンス！',
+    name: 'NEON DEFENSE ―ネオン要塞―',
     units: UNIT_DEFS, rarityLabel: RARITY_LABEL, gacha: GACHA, evolution: EVOLUTION,
     stages: Object.values(STAGE_DEFS), modes: Object.values(MODE_DEFS), skins: SKIN_DEFS,
   };
@@ -291,12 +291,12 @@ function recordWaveCleared(room, clearedWave) {
     if (clearedWave === 10 && !a.clearedStages.includes(stage.id)) {
       a.clearedStages.push(stage.id);
       stageFirstClear = true;
-      grantReward(p.id, a, Math.round(300 * mul), Math.round(150 * mul), `🎊 ${stage.name} クリア！`);
+      grantReward(p.id, a, Math.round(300 * mul), Math.round(150 * mul), `🏆 ${stage.name} 制圧完了`);
     }
   }
   if (clearedWave === 10) {
     const next = Object.values(STAGE_DEFS).find(s => s.unlock === stage.id);
-    io.to(room.code).emit('notice', `🎊 ステージ「${stage.name}」クリア！${next && stageFirstClear ? ` 「${next.name}」が解放されたよ！` : ''}`);
+    io.to(room.code).emit('notice', `🏆 ステージ「${stage.name}」制圧完了${next && stageFirstClear ? ` ― 「${next.name}」解放` : ''}`);
     io.to(room.code).emit('stageClear', { stage: stage.id, stageName: stage.name, wave: clearedWave });
   }
   saveAccounts();
@@ -359,9 +359,9 @@ function onPath(x, z) {
 }
 
 const UNITS = {
-  bolt:  { name: 'ぴょんた', cost: 100, range: 11, dmg: 11, rate: 0.45 },
-  boom:  { name: 'ぽんくま', cost: 220, range: 12, dmg: 9, rate: 0.7, splash: 5 },
-  frost: { name: 'ゆきねこ', cost: 380, range: 17, dmg: 42, rate: 1.15, slow: 0.45, slowDur: 1.1 },
+  bolt:  { name: 'ヴェクター', cost: 100, range: 11, dmg: 11, rate: 0.45 },
+  boom:  { name: 'バスター', cost: 220, range: 12, dmg: 9, rate: 0.7, splash: 5 },
+  frost: { name: 'クリオ', cost: 380, range: 17, dmg: 42, rate: 1.15, slow: 0.45, slowDur: 1.1 },
 };
 const PLAYER_COLORS = ['#ff5252', '#42a5f5', '#66bb6a', '#ffa726', '#ab47bc', '#26c6da', '#ef9a9a', '#a5d6a7'];
 
@@ -445,7 +445,7 @@ function startWave(room) {
   const comp = waveComp(room.wave, room.mode), q = comp.queue;
   const isBoss = comp.boss > 0;
   room.spawnQueue = q; room.spawnTimer = 0; room.waveTotal = comp.total;
-  io.to(room.code).emit('notice', isBoss ? `⚠️ ボスWave ${room.wave}！ でかぷにボス接近！` : `🌊 Wave ${room.wave} 開始！`);
+  io.to(room.code).emit('notice', isBoss ? `🚨 WARNING ― Wave ${room.wave} ヴォイド・タイタン接近` : `⚔️ Wave ${room.wave} 迎撃開始`);
   if (isBoss) io.to(room.code).emit('bossWave', { wave: room.wave });
 }
 
@@ -505,8 +505,8 @@ function tickRoom(room) {
                 ensureData(owner.data);
                 owner.data.questStats.kills++; owner.data.daily.kills++; owner.data.weekly.kills++; markDirty();
                 const mul = rewardMulOf(room);
-                if (e.kind === 'boss') grantReward(owner.id, owner.data, Math.round(100 * mul), Math.round(50 * mul), 'でかぷにボス撃破');
-                else if (e.kind === 'tank') grantReward(owner.id, owner.data, Math.round(5 * mul), Math.round(2 * mul), 'タンク撃破');
+                if (e.kind === 'boss') grantReward(owner.id, owner.data, Math.round(100 * mul), Math.round(50 * mul), 'ヴォイド・タイタン撃破');
+                else if (e.kind === 'tank') grantReward(owner.id, owner.data, Math.round(5 * mul), Math.round(2 * mul), 'ジャガーノート撃破');
               }
             }
             io.to(t.owner).emit('killReward', { reward: e.reward, x: e.x, z: e.z, kind: e.kind });
@@ -523,7 +523,7 @@ function tickRoom(room) {
       const bonus = Math.round((30 + room.wave * 5) * rewardMulOf(room) * coopMul);
       for (const p of room.players.values()) p.money += bonus;
       const coopText = room.players.size > 1 ? `（協力ボーナス +${(room.players.size - 1) * 25}%）` : '';
-      io.to(room.code).emit('notice', `🎉 Wave ${room.wave} クリア！ 全員にボーナス ${bonus}${coopText}`);
+      io.to(room.code).emit('notice', `🏆 Wave ${room.wave} 殲滅完了 ― 全員にボーナス ${bonus}${coopText}`);
       io.to(room.code).emit('waveClear', { wave: room.wave, bonus, coopMul, players: room.players.size, stage: room.stage, mode: room.mode });
     }
 }
@@ -593,7 +593,7 @@ io.on('connection', (socket) => {
     const a = myData(); ensureData(a);
     const n = count === 10 ? 10 : 1;
     const cost = n === 10 ? GACHA.tenCost : GACHA.cost;
-    if (a.coins < cost) return ack({ ok: false, error: 'コインが足りない（Waveクリアやクエストで貯めよう）', profile: publicProfile(a) });
+    if (a.coins < cost) return ack({ ok: false, error: 'コイン不足（Waveクリアやクエストで補給せよ）', profile: publicProfile(a) });
     a.coins -= cost;
     const pool = Object.keys(UNIT_DEFS).filter(id => UNIT_DEFS[id].rarity !== 'N');
     const results = [];
@@ -620,10 +620,10 @@ io.on('connection', (socket) => {
     if (typeof ack !== 'function') return;
     const a = myData(); ensureData(a);
     const u = a.units[unitId];
-    if (!u || !UNIT_DEFS[unitId]) return ack({ ok: false, error: 'そのユニットを持っていない' });
-    if (u.lv >= 10) return ack({ ok: false, error: '最大レベルだよ' });
+    if (!u || !UNIT_DEFS[unitId]) return ack({ ok: false, error: 'そのユニットは未所持だ' });
+    if (u.lv >= 10) return ack({ ok: false, error: '最大レベルに到達している' });
     const shardCost = 5 * u.lv, coinCost = 30 * u.lv;
-    if (a.shards < shardCost) return ack({ ok: false, error: `欠片が足りない（必要 ${shardCost}）ガチャの被りで集まるよ`, profile: publicProfile(a) });
+    if (a.shards < shardCost) return ack({ ok: false, error: `欠片が足りない（必要 ${shardCost}）ガチャの被りで入手できる`, profile: publicProfile(a) });
     if (a.coins < coinCost) return ack({ ok: false, error: `コインが足りない（必要 ${coinCost}）`, profile: publicProfile(a) });
     a.shards -= shardCost; a.coins -= coinCost; u.lv++;
     saveAccounts();
@@ -635,12 +635,12 @@ io.on('connection', (socket) => {
     const unitId = payload && payload.unitId;
     const a = myData(); ensureData(a);
     const u = a.units[unitId];
-    if (!u || !UNIT_DEFS[unitId]) return ack({ ok: false, error: 'そのユニットを持っていない', profile: publicProfile(a) });
+    if (!u || !UNIT_DEFS[unitId]) return ack({ ok: false, error: 'そのユニットは未所持だ', profile: publicProfile(a) });
     const evo = u.evo || 0;
-    if (evo >= EVOLUTION.maxEvo) return ack({ ok: false, error: 'もう最大進化だよ', profile: publicProfile(a) });
-    if (u.lv < EVOLUTION.requiredLv) return ack({ ok: false, error: `進化にはLv${EVOLUTION.requiredLv}が必要だよ（いまLv${u.lv}）`, profile: publicProfile(a) });
+    if (evo >= EVOLUTION.maxEvo) return ack({ ok: false, error: '最大進化に到達している', profile: publicProfile(a) });
+    if (u.lv < EVOLUTION.requiredLv) return ack({ ok: false, error: `進化にはLv${EVOLUTION.requiredLv}が必要だ（現在Lv${u.lv}）`, profile: publicProfile(a) });
     const shardCost = EVOLUTION.costs[evo];
-    if (a.shards < shardCost) return ack({ ok: false, error: `欠片が足りない（必要 ${shardCost}）ガチャの被りで集まるよ`, profile: publicProfile(a) });
+    if (a.shards < shardCost) return ack({ ok: false, error: `欠片が足りない（必要 ${shardCost}）ガチャの被りで入手できる`, profile: publicProfile(a) });
     a.shards -= shardCost; u.evo = evo + 1;
     saveAccounts();
     ack({ ok: true, unitId, evo: u.evo, profile: publicProfile(a) });
@@ -651,8 +651,8 @@ io.on('connection', (socket) => {
     const skinId = payload && payload.skinId;
     const a = myData(); ensureData(a);
     const def = SKIN_DEFS.find(s => s.id === skinId);
-    if (!def) return ack({ ok: false, error: 'そのスキンはないよ', profile: publicProfile(a) });
-    if (a.skinsOwned.includes(skinId)) return ack({ ok: false, error: 'もう持ってるよ', profile: publicProfile(a) });
+    if (!def) return ack({ ok: false, error: 'そのスキンは存在しない', profile: publicProfile(a) });
+    if (a.skinsOwned.includes(skinId)) return ack({ ok: false, error: 'すでに所持している', profile: publicProfile(a) });
     if (a.coins < def.price) return ack({ ok: false, error: `コインが足りない（必要 ${def.price}）`, profile: publicProfile(a) });
     a.coins -= def.price; a.skinsOwned.push(skinId); a.skin = skinId;
     const lp = lobbyPlayers.get(socket.id); if (lp) lp.skin = skinId;
@@ -666,8 +666,8 @@ io.on('connection', (socket) => {
     if (typeof ack !== 'function') return;
     const skinId = payload && payload.skinId;
     const a = myData(); ensureData(a);
-    if (!SKIN_DEFS.some(s => s.id === skinId)) return ack({ ok: false, error: 'そのスキンはないよ', profile: publicProfile(a) });
-    if (!a.skinsOwned.includes(skinId)) return ack({ ok: false, error: 'まだ持っていないスキンだよ', profile: publicProfile(a) });
+    if (!SKIN_DEFS.some(s => s.id === skinId)) return ack({ ok: false, error: 'そのスキンは存在しない', profile: publicProfile(a) });
+    if (!a.skinsOwned.includes(skinId)) return ack({ ok: false, error: '未所持のスキンだ', profile: publicProfile(a) });
     a.skin = skinId;
     const lp = lobbyPlayers.get(socket.id); if (lp) lp.skin = skinId;
     const room = rooms.get(socket.data.roomCode);
@@ -681,7 +681,7 @@ io.on('connection', (socket) => {
     const a = myData(); ensureData(a);
     if (!Array.isArray(loadout)) return ack({ ok: false, error: '編成がおかしい' });
     const clean = [...new Set(loadout)].filter(id => UNIT_DEFS[id] && a.units[id]).slice(0, 4);
-    if (!clean.length) return ack({ ok: false, error: '最低1体は編成してね' });
+    if (!clean.length) return ack({ ok: false, error: '最低1体の編成が必要だ' });
     a.loadout = clean; saveAccounts();
     ack({ ok: true, profile: publicProfile(a) });
   });
@@ -695,15 +695,15 @@ io.on('connection', (socket) => {
       const claimed = q.daily ? a.claimedQuests[id] === todayJST()
         : q.weekly ? a.claimedQuests[id] === weekKeyJST()
         : !!a.claimedQuests[id];
-      if (claimed) return ack({ ok: false, error: 'もう受け取ってるよ' });
-      if (statValue(a, q.stat) < q.target) return ack({ ok: false, error: 'まだ達成してないよ' });
+      if (claimed) return ack({ ok: false, error: '受取済みだ' });
+      if (statValue(a, q.stat) < q.target) return ack({ ok: false, error: '未達成だ' });
       a.claimedQuests[id] = q.daily ? todayJST() : q.weekly ? weekKeyJST() : true;
       a.coins += q.coins; a.xp += q.xp; saveAccounts();
       return ack({ ok: true, coins: q.coins, xp: q.xp, profile: publicProfile(a) });
     }
     if (ach) {
-      if (a.claimedAch[id]) return ack({ ok: false, error: 'もう受け取ってるよ' });
-      if (statValue(a, ach.stat) < ach.target) return ack({ ok: false, error: 'まだ達成してないよ' });
+      if (a.claimedAch[id]) return ack({ ok: false, error: '受取済みだ' });
+      if (statValue(a, ach.stat) < ach.target) return ack({ ok: false, error: '未達成だ' });
       a.claimedAch[id] = true; a.coins += ach.coins; saveAccounts();
       return ack({ ok: true, coins: ach.coins, xp: 0, profile: publicProfile(a) });
     }
@@ -718,7 +718,7 @@ io.on('connection', (socket) => {
       if (p) stashPlayer(room, p); // 同じ部屋に戻ったらお金・kills・タワーを引き継ぐ
       room.players.delete(socket.id);
       socket.leave(room.code);
-      if (p) io.to(room.code).emit('notice', `👋 ${p.name} がロビーに戻った`);
+      if (p) io.to(room.code).emit('notice', `↩️ ${p.name} がロビーへ帰還`);
       if (room.players.size === 0) rooms.delete(room.code);
     }
     socket.data.roomCode = null;
@@ -729,8 +729,8 @@ io.on('connection', (socket) => {
   socket.on('auth_register', ({ username, password }, ack) => {
     if (typeof ack !== 'function') return;
     username = String(username || '').trim();
-    if (!validUsername(username)) return ack({ ok: false, error: 'ユーザー名は英数字と_で3〜16文字にしてね' });
-    if (String(password || '').length < 4) return ack({ ok: false, error: 'パスワードは4文字以上にしてね' });
+    if (!validUsername(username)) return ack({ ok: false, error: 'ユーザー名は英数字と_で3〜16文字だ' });
+    if (String(password || '').length < 4) return ack({ ok: false, error: 'パスワードは4文字以上だ' });
     const key = username.toLowerCase();
     if (accounts[key]) return ack({ ok: false, error: 'そのユーザー名はもう使われてる' });
     const salt = crypto.randomBytes(16).toString('hex');
@@ -762,7 +762,7 @@ io.on('connection', (socket) => {
   socket.on('auth_token', ({ token }, ack) => {
     if (typeof ack !== 'function') return;
     const acc = findByToken(token);
-    if (!acc) return ack({ ok: false, error: 'ログインし直してね' });
+    if (!acc) return ack({ ok: false, error: '再ログインが必要だ' });
     socket.data.accountKey = acc.name.toLowerCase();
     const loginBonus = applyLoginBonus(acc); saveAccounts();
     ack({ ok: true, profile: publicProfile(acc), loginBonus, catalog: catalogPayload() });
@@ -844,16 +844,16 @@ io.on('connection', (socket) => {
     const data = acc || (socket.data.guestData || (socket.data.guestData = newGuestData()));
     ensureData(data);
     const playerName = acc ? acc.name : String(name || 'ゲスト').slice(0, 12);
-    // ステージ/モードの検証（未解放・不正は草原/ノーマルへフォールバック）
+    // ステージ/モードの検証（未解放・不正はネオンシティ外郭/ノーマルへフォールバック）
     let stage = 'meadow', mode = 'normal', fallbackNotice = '';
     if (stageArg !== undefined && stageArg !== null && stageArg !== '') {
-      if (!STAGE_DEFS[stageArg]) fallbackNotice = '⚠️ そのステージはないので「ぷにぷに草原」になったよ';
+      if (!STAGE_DEFS[stageArg]) fallbackNotice = '⚠️ そのステージは存在しない。「ネオンシティ外郭」で開始する';
       else if (STAGE_DEFS[stageArg].unlock && !data.clearedStages.includes(STAGE_DEFS[stageArg].unlock))
-        fallbackNotice = `⚠️ 「${STAGE_DEFS[stageArg].name}」はまだ解放されていないので「ぷにぷに草原」になったよ（「${STAGE_DEFS[STAGE_DEFS[stageArg].unlock].name}」でWave10クリアで解放）`;
+        fallbackNotice = `⚠️ 「${STAGE_DEFS[stageArg].name}」は未解放。「ネオンシティ外郭」で開始する（「${STAGE_DEFS[STAGE_DEFS[stageArg].unlock].name}」でWave10クリアで解放）`;
       else stage = stageArg;
     }
     if (modeArg !== undefined && modeArg !== null && modeArg !== '') {
-      if (!MODE_DEFS[modeArg]) fallbackNotice = fallbackNotice || '⚠️ そのモードはないので「ノーマル」になったよ';
+      if (!MODE_DEFS[modeArg]) fallbackNotice = fallbackNotice || '⚠️ そのモードは存在しない。「ノーマル」で開始する';
       else mode = modeArg;
     }
     let room = rooms.get(code);
@@ -898,10 +898,10 @@ io.on('connection', (socket) => {
     });
     if (fallbackNotice && isNewRoom) socket.emit('notice', fallbackNotice);
     else if (!isNewRoom && ((stageArg && stageArg !== room.stage) || (modeArg && modeArg !== room.mode)))
-      socket.emit('notice', `ℹ️ この部屋は「${stageDefOf(room).name} / ${modeDefOf(room).name}」だよ`);
+      socket.emit('notice', `ℹ️ この部屋は「${stageDefOf(room).name} / ${modeDefOf(room).name}」だ`);
     io.to(code).emit('notice', restored
-      ? `🔄 ${player.name} が復帰したよ（${room.players.size}人）`
-      : `👋 ${player.name} が参加（${room.players.size}人）`);
+      ? `🔄 ${player.name} が戦線に復帰（${room.players.size}人）`
+      : `⚔️ ${player.name} が参戦（${room.players.size}人）`);
   });
 
   function myRoom() { return rooms.get(socket.data.roomCode); }
@@ -939,7 +939,7 @@ io.on('connection', (socket) => {
   socket.on('place', ({ type, x, z }) => {
     const room = myRoom(); if (!room || room.gameOver) return;
     const p = room.players.get(socket.id); const u = UNIT_DEFS[type]; if (!p || !u) return;
-    if (!p.loadout.includes(type)) return socket.emit('notice', '❌ 編成していないユニットだよ（ロビーで編成してね）');
+    if (!p.loadout.includes(type)) return socket.emit('notice', '❌ 未編成のユニットだ（ロビーで編成せよ）');
     const gx = Math.round(x / TILE) * TILE, gz = Math.round(z / TILE) * TILE;
     if (Math.abs(gx) > 34 || Math.abs(gz) > 20) return socket.emit('notice', '❌ マップの外');
     if (onPath(gx, gz)) return socket.emit('notice', '❌ 道には置けない');
@@ -979,7 +979,7 @@ io.on('connection', (socket) => {
   socket.on('setSpeed', ({ speed }) => {
     const room = myRoom(); if (!room) return;
     room.speed = speed === 2 ? 2 : 1;
-    io.to(room.code).emit('notice', room.speed === 2 ? '⏩ 2倍速！' : '▶ 等速に戻したよ');
+    io.to(room.code).emit('notice', room.speed === 2 ? '⏩ 2倍速モード' : '▶ 等速モード');
   });
 
   socket.on('restart', () => {
@@ -987,7 +987,7 @@ io.on('connection', (socket) => {
     room.towers.clear(); room.enemies.clear(); room.spawnQueue = []; room.disconnected.clear();
     room.wave = 0; room.lives = 20; room.waveActive = false; room.gameOver = false; room.speed = 1; room.waveTotal = 0; room.countedPlay = false;
     for (const p of room.players.values()) { p.money = 250; p.kills = 0; p.statsRecorded = false; }
-    io.to(room.code).emit('notice', '🔄 リスタート！');
+    io.to(room.code).emit('notice', '🔄 作戦リスタート');
   });
 
   socket.on('disconnect', () => {
@@ -997,9 +997,9 @@ io.on('connection', (socket) => {
     if (p) stashPlayer(room, p); // 再接続したらお金・kills・タワーの所有を引き継ぐ
     room.players.delete(socket.id);
     // 抜けた人のタワーは残す（協力の成果を消さない）
-    if (p) io.to(room.code).emit('notice', `👋 ${p.name} が退出`);
+    if (p) io.to(room.code).emit('notice', `↩️ ${p.name} が離脱`);
     if (room.players.size === 0) rooms.delete(room.code);
   });
 });
 
-server.listen(PORT, () => console.log('PuniPuniDefense server on port ' + PORT));
+server.listen(PORT, () => console.log('NeonDefense server on port ' + PORT));

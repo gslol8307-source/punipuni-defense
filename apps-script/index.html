@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ぷにぷにディフェンス！ 3D協力</title>
+<title>NEON DEFENSE ―ネオン要塞― 3D協力</title>
 <style>
  *{box-sizing:border-box}
  body{margin:0;background:#7ec8f7;color:#fff;font-family:"Hiragino Maru Gothic ProN","Rounded Mplus 1c",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
@@ -192,13 +192,109 @@
  #shops{order:1} #waveBtn{order:2;width:min(430px,94vw);padding:12px}
  .sideBtns{flex-direction:row;order:3;gap:5px}
  #notice{bottom:342px} #selPanel{bottom:352px}}
+
+ /* ===== NEON DEFENSE: ダーク＋ネオンUI ===== */
+ body{background:#05070f;color:#e8f6ff;font-family:"Segoe UI","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
+ .pill{background:linear-gradient(180deg,rgba(13,22,44,.92),rgba(8,12,28,.92));color:#e8f6ff;border:1px solid rgba(0,229,255,.55);border-radius:10px;box-shadow:0 0 14px rgba(0,229,255,.35),inset 0 0 18px rgba(0,229,255,.08);letter-spacing:.5px}
+ #moneyStat{color:#ffd54f}
+ #waveBox{border-radius:12px}
+ #waveBarWrap{background:rgba(0,229,255,.15)}
+ #waveBar{background:linear-gradient(90deg,#00e5ff,#ff2ea6);box-shadow:0 0 10px rgba(255,46,166,.8)}
+ #nextWave{color:#9fd8ff}
+ #stageLabel{color:#ff7ad9!important}
+ #players{background:rgba(8,12,28,.9);color:#e8f6ff;border:1px solid rgba(0,229,255,.4);border-radius:10px;box-shadow:0 0 12px rgba(0,229,255,.25)}
+ button.shop{background:linear-gradient(180deg,rgba(16,26,52,.95),rgba(8,12,28,.95));color:#e8f6ff;border:2px solid rgba(0,229,255,.35);border-radius:10px;box-shadow:0 0 10px rgba(0,229,255,.18)}
+ button.shop .st{color:#9fd8ff}
+ button.shop .cost{color:#ffd54f}
+ button.shop .key{background:#00e5ff;color:#04121f}
+ button.shop.sel{border-color:#ff2ea6;box-shadow:0 0 18px rgba(255,46,166,.75)}
+ button.shop.cant .cost{color:#ff5252}
+ #waveBtn{background:linear-gradient(180deg,#ff2ea6,#b4006e);border:2px solid #ff7ad9;border-radius:10px;box-shadow:0 0 20px rgba(255,46,166,.65);letter-spacing:1px}
+ #waveBtn:disabled{background:linear-gradient(180deg,#37474f,#263238);border-color:#546e7a;box-shadow:none}
+ .sub{background:rgba(10,18,40,.92);color:#cfefff;border:1px solid rgba(0,229,255,.45);border-radius:8px;box-shadow:0 0 8px rgba(0,229,255,.2)}
+ #selPanel{background:linear-gradient(180deg,rgba(16,26,52,.97),rgba(8,12,28,.97));color:#e8f6ff;border:1px solid rgba(255,46,166,.55);border-radius:12px;box-shadow:0 0 18px rgba(255,46,166,.35)}
+ #selPanel .info{color:#9fd8ff}
+ #upBtn{background:linear-gradient(180deg,#00e5ff,#0083b0);box-shadow:0 0 12px rgba(0,229,255,.6)}
+ #sellBtn{background:linear-gradient(180deg,#ff5252,#b71c1c);box-shadow:0 0 12px rgba(255,82,82,.5)}
+ #chatLog div{background:rgba(5,10,24,.72);border:1px solid rgba(0,229,255,.25);border-radius:6px}
+ #chatInput{background:rgba(8,14,32,.92);color:#e8f6ff;border:1px solid rgba(0,229,255,.45);border-radius:8px}
+ #stick{background:rgba(0,229,255,.08);border-color:rgba(0,229,255,.5)}
+ #knob{background:rgba(0,229,255,.75);box-shadow:0 0 14px rgba(0,229,255,.8)}
+ #jumpBtn{background:rgba(10,18,40,.92);color:#00e5ff;border:2px solid rgba(0,229,255,.6);box-shadow:0 0 14px rgba(0,229,255,.4)}
+ #lobbyHud{color:#e8f6ff}
+ #lobbyHudBtns button{background:rgba(10,18,40,.92);color:#cfefff;border:1px solid rgba(0,229,255,.45);border-radius:8px;box-shadow:0 0 8px rgba(0,229,255,.2)}
+ #lobbyMenuBar button{border-radius:9px;border:1px solid rgba(255,255,255,.35);letter-spacing:.5px}
+ #interactPrompt span{background:rgba(5,10,24,.92);border:1px solid #00e5ff;border-radius:8px;box-shadow:0 0 16px rgba(0,229,255,.6);color:#cfefff}
+ #interactBtn{background:linear-gradient(180deg,#ff2ea6,#b4006e);border-color:#ff7ad9;box-shadow:0 0 18px rgba(255,46,166,.7)}
+ #panelOverlay{background:rgba(2,4,12,.66)}
+ .panelCard{background:linear-gradient(180deg,rgba(14,22,48,.98),rgba(7,10,26,.98));color:#e8f6ff;border:1px solid rgba(0,229,255,.55);border-radius:14px;box-shadow:0 0 30px rgba(0,229,255,.35)}
+ .panelCard input{background:#050a1c;color:#e8f6ff;border:2px solid rgba(0,229,255,.4);border-radius:8px}
+ #panelClose{background:#16224a;color:#cfefff}
+ .choiceBtn{border:2px solid rgba(0,229,255,.3);border-radius:10px;background:rgba(10,18,40,.9);color:#e8f6ff}
+ .choiceBtn small{color:#9fd8ff}
+ .choiceBtn.sel{border-color:#ff2ea6;background:rgba(60,8,44,.9);box-shadow:0 0 14px rgba(255,46,166,.55)}
+ .evoBtn{background:linear-gradient(180deg,#ffd54f,#ff8f00)}
+ #notice span{background:rgba(5,10,24,.92);border:1px solid rgba(0,229,255,.6);border-radius:8px;box-shadow:0 0 16px rgba(0,229,255,.45);color:#e8f6ff}
+ #banner span{border:3px solid #00e5ff;border-radius:10px;letter-spacing:2px;text-shadow:0 0 18px rgba(0,229,255,.9)}
+ #banner.clear span{background:linear-gradient(180deg,rgba(0,60,80,.92),rgba(0,30,50,.92));box-shadow:0 0 34px rgba(0,229,255,.8)}
+ #banner.boss span{background:linear-gradient(180deg,rgba(90,0,20,.94),rgba(40,0,10,.94));border-color:#ff1744;box-shadow:0 0 40px rgba(255,23,68,.9);text-shadow:0 0 18px rgba(255,23,68,.95)}
+ #gameOver{background:rgba(10,0,8,.72)}
+ #gameOver .box{background:linear-gradient(180deg,#1a0b22,#0a0616);color:#ffe8f4;border:1px solid #ff1744;border-radius:14px;box-shadow:0 0 36px rgba(255,23,68,.55)}
+ #gameOver .wave{color:#ff7ad9}
+ #gameOver button{background:linear-gradient(180deg,#ff2ea6,#b4006e);border-radius:10px;box-shadow:0 0 18px rgba(255,46,166,.65)}
+ #help{background:rgba(2,4,12,.7)}
+ #help .box{background:linear-gradient(180deg,#0e1634,#070a1c);color:#e8f6ff;border:1px solid rgba(0,229,255,.55);border-radius:14px;box-shadow:0 0 28px rgba(0,229,255,.35)}
+ #help button{background:linear-gradient(180deg,#00e5ff,#0083b0);border-radius:9px}
+ #helpBtn{background:rgba(10,18,40,.92);color:#00e5ff;border:1px solid rgba(0,229,255,.6);box-shadow:0 0 12px rgba(0,229,255,.4)}
+ #join{background:linear-gradient(180deg,rgba(4,6,20,.25),rgba(2,3,10,.62))}
+ .logo{font-style:italic;letter-spacing:3px;color:#e8f6ff;text-shadow:0 0 6px #00e5ff,0 0 22px rgba(0,229,255,.85),0 0 46px rgba(255,46,166,.6);transform:skewX(-6deg)}
+ .logo .hl{color:#ff2ea6;text-shadow:0 0 6px #ff2ea6,0 0 26px rgba(255,46,166,.9)}
+ .tagline{background:rgba(5,10,24,.85);border:1px solid rgba(0,229,255,.55);border-radius:6px;color:#cfefff;letter-spacing:1px}
+ #join .box{background:linear-gradient(180deg,rgba(14,22,48,.96),rgba(7,10,26,.96));color:#e8f6ff;border:1px solid rgba(0,229,255,.55);border-radius:14px;box-shadow:0 0 30px rgba(0,229,255,.35)}
+ #join input{background:#050a1c;color:#e8f6ff;border:2px solid rgba(0,229,255,.4);border-radius:8px}
+ #join input:focus{border-color:#ff2ea6}
+ .bigBtn{background:linear-gradient(180deg,#ff2ea6,#b4006e);border-radius:10px;box-shadow:0 0 20px rgba(255,46,166,.6);letter-spacing:2px}
+ .bigBtn:active{box-shadow:0 0 8px rgba(255,46,166,.5)}
+ .blueBtn{background:linear-gradient(180deg,#00b0ff,#0057b8);box-shadow:0 0 18px rgba(0,176,255,.55)}
+ .howto div{background:rgba(8,14,34,.9);color:#cfefff;border:1px solid rgba(0,229,255,.4);border-radius:10px;box-shadow:0 0 12px rgba(0,229,255,.25)}
+ #boardBox .row{background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.2);border-radius:6px}
+ .diceBtn{background:linear-gradient(180deg,#ffd54f,#ff8f00);border-radius:9px;box-shadow:0 0 12px rgba(255,180,0,.5)}
+ #profileCard{background:linear-gradient(135deg,rgba(20,10,44,.96),rgba(8,16,40,.96));border:1px solid rgba(255,46,166,.6);border-radius:12px;box-shadow:0 0 18px rgba(255,46,166,.3)}
+ #profileCard .ptitle{color:#ff7ad9}
+ .xpWrap{background:rgba(0,229,255,.15)}
+ .xpBar{background:linear-gradient(90deg,#00e5ff,#ff2ea6);box-shadow:0 0 10px rgba(255,46,166,.7)}
+ .wallet span{background:rgba(5,10,24,.85);border-radius:8px;box-shadow:inset 0 0 0 1px rgba(255,213,79,.55)}
+ .menuBtn{border-radius:10px;border:1px solid rgba(255,255,255,.3)}
+ .mbPlay{background:linear-gradient(180deg,#ff2ea6,#b4006e);box-shadow:0 0 18px rgba(255,46,166,.6)}
+ .mbGacha{background:linear-gradient(180deg,#ff6d00,#bf360c);box-shadow:0 0 14px rgba(255,109,0,.5)}
+ .mbUnit{background:linear-gradient(180deg,#00b0ff,#0057b8);box-shadow:0 0 14px rgba(0,176,255,.5)}
+ .mbQuest{background:linear-gradient(180deg,#aa00ff,#4a148c);box-shadow:0 0 14px rgba(170,0,255,.5)}
+ .mbRank{background:linear-gradient(180deg,#ffb300,#e65100);box-shadow:0 0 14px rgba(255,179,0,.5)}
+ .backBtn{background:#16224a;color:#cfefff;border:1px solid rgba(0,229,255,.35);border-radius:9px}
+ .gachaBtns button{border-radius:10px;border:1px solid rgba(255,255,255,.35)}
+ #gacha1{background:linear-gradient(180deg,#ff6d00,#bf360c);box-shadow:0 0 16px rgba(255,109,0,.55)}
+ #gacha10{background:linear-gradient(180deg,#ffd54f,#ff8f00);box-shadow:0 0 18px rgba(255,180,0,.6)}
+ .rates{color:#9fd8ff}
+ .gcard{border-radius:10px;border:1px solid rgba(255,255,255,.4)}
+ .rarN{background:linear-gradient(180deg,#455a64,#263238)} .rarR{background:linear-gradient(180deg,#0277bd,#013a63);box-shadow:0 0 12px rgba(0,176,255,.5)}
+ .rarE{background:linear-gradient(180deg,#8e24aa,#38006b);box-shadow:0 0 16px rgba(170,0,255,.65)}
+ .rarL{background:linear-gradient(180deg,#ffb300,#e65100);box-shadow:0 0 26px 5px rgba(255,179,0,.8)}
+ .ucard{border-radius:10px;border:1px solid rgba(255,255,255,.3)}
+ .equipBtn{background:#e8f6ff;color:#0a1230} .equipBtn.on{background:#00e5ff;color:#04121f;box-shadow:0 0 12px rgba(0,229,255,.8)}
+ .questRow{background:rgba(0,229,255,.07);border:1px solid rgba(0,229,255,.22);border-radius:9px}
+ .questRow .qr{color:#ffd54f}
+ .qbarWrap{background:rgba(0,229,255,.14)}
+ .qbar{background:linear-gradient(90deg,#00e5ff,#69f0ae);box-shadow:0 0 8px rgba(0,229,255,.7)}
+ .claimBtn{background:linear-gradient(180deg,#ffd54f,#ff8f00);border-radius:8px;box-shadow:0 0 12px rgba(255,180,0,.55)}
+ .claimBtn:disabled{background:#37474f}
+ #lobbyMsg{color:#ff7ad9}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 // ===== 接続先サーバー設定 =====
 // 空文字 = 同一オリジン（Renderで直接開く場合）。Apps Script等、別オリジンに画面を置く場合は
 // ここにRenderのURLを入れる（例: 'https://web-toilet-td.onrender.com'）。?server=URL でも上書き可。
-window.GAME_SERVER_URL='https://punipuni-defense.onrender.com'; // ★★★ ここをRenderのURLに書き換える（この1か所だけ）★★★
+window.GAME_SERVER_URL='https://punipuni-defense.onrender.com';
 try{ var _sp=new URLSearchParams(location.search).get('server'); if(_sp) window.GAME_SERVER_URL=_sp; }catch(e){}
 </script>
 <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
@@ -211,7 +307,7 @@ try{ var _sp=new URLSearchParams(location.search).get('server'); if(_sp) window.
 </div>
 <button id="helpBtn" onclick="document.getElementById('help').style.display='flex'">?</button>
 <div id="waveBox" class="pill">
-  <div class="wtitle">🌊 Wave <span id="wave">0</span>　👾 残り <span id="left">0</span></div>
+  <div class="wtitle">⚔️ Wave <span id="wave">0</span>　👾 残り <span id="left">0</span></div>
   <div id="waveBarWrap"><div id="waveBar"></div></div>
   <div id="stageLabel" style="font-size:12.5px;font-weight:900;color:#7b1fa2"></div><div id="nextWave">次Wave予告: -</div>
 </div>
@@ -241,23 +337,23 @@ try{ var _sp=new URLSearchParams(location.search).get('server'); if(_sp) window.
     <button class="sub" onclick="if(confirm('全員分リスタートします'))socket.emit('restart')">🔄 リスタート</button>
     <button class="sub" id="demoBtn" onclick="toggleDemo()">🤖 デモ: OFF</button>
     <button class="sub" onclick="toggleRecording()">🎬 撮影モード</button>
-    <button class="sub" onclick="backToLobby()">🏠 ロビー</button>
+    <button class="sub" onclick="backToLobby()">🏙️ ロビー</button>
   </div>
 </div>
 <div id="gameOver"><div class="box">
-  <h2>💀 ゲームオーバー</h2>
+  <h2>💀 要塞陥落</h2>
   <div class="wave" id="goWave">Wave 0 まで守った！</div>
-  <button onclick="socket.emit('restart');document.getElementById('gameOver').style.display='none'">🔄 もう一回あそぶ</button>
+  <button onclick="socket.emit('restart');document.getElementById('gameOver').style.display='none'">🔄 再出撃</button>
 </div></div>
 <div id="help"><div class="box">
-  <h3>🎮 あそびかた</h3>
+  <h3>🎮 作戦マニュアル</h3>
   ① 下のカードでタワーを選ぶ（キー1/2/3でもOK）<br>
   ② マップをタップして配置（緑の丸が射程）<br>
-  ③ 「▶ Wave開始」でぷるぷるスライムの群れを止めよう！<br>
-  👾 敵が基地に着くとライフが減る。0でゲームオーバー<br>
-  🏘️ ロビーでは歩き回って施設に近づき、Eキー／タップで開けるよ<br>
+  ③ 「▶ Wave開始」でヴォイド軍勢を迎撃せよ<br>
+  👾 敵がコアに到達するとライフが減る。0で要塞陥落<br>
+  🏙️ ロビーでは歩き回って施設に近づき、Eキー／タップでアクセスできる<br>
   ⬆️ 自分のタワーをタップで強化・売却できる<br>
-  👥 同じルームコードで友達と協力プレイ！<br>
+  👥 同じルームコードで友達と協力防衛<br>
   🏃 WASD移動 / Spaceジャンプ / Shiftダッシュ<br>
   📷 ドラッグでカメラ回転、ホイール・ピンチでズーム、Cキーで視点切替
   <button onclick="document.getElementById('help').style.display='none'">とじる</button>
@@ -273,27 +369,27 @@ try{ var _sp=new URLSearchParams(location.search).get('server'); if(_sp) window.
 <div id="interactPrompt"><span></span></div>
 <button id="interactBtn" onclick="interactNearest()">🖐️ 開く</button>
 <div id="lobbyMenuBar">
-  <button class="mbPlay" style="grid-column:auto" onclick="showPanel('panelPlay')">🚪 あそぶ</button>
+  <button class="mbPlay" style="grid-column:auto" onclick="showPanel('panelPlay')">🚪 出撃</button>
   <button class="mbGacha" onclick="showPanel('panelGacha')">🎰 ガチャ</button>
-  <button class="mbUnit" onclick="showPanel('panelUnits')">🃏 ユニット</button>
+  <button class="mbUnit" onclick="showPanel('panelUnits')">🃏 部隊</button>
   <button class="mbQuest" onclick="showPanel('panelQuests')">📋 クエスト</button>
-  <button class="mbRank" onclick="showPanel('panelRank')">🏆 ランク</button>
+  <button class="mbRank" onclick="showPanel('panelRank')">🏆 戦績</button>
 </div>
 <div id="panelOverlay"><div class="panelCard">
   <button id="panelClose" onclick="showPanel(null)">✕</button>
   <div id="lobbyMsg"></div>
   <div class="panel" id="panelPlay">
-    <h3>🚪 あそぶ</h3>
+    <h3>🚪 出撃</h3>
     <div style="font-weight:900;font-size:15px">🗺️ ステージ</div>
     <div class="choiceGrid" id="stageList"></div>
     <div style="font-weight:900;font-size:15px;margin-top:8px">🎮 モード</div>
     <div class="choiceGrid" id="modeList"></div>
-    <div style="font-weight:900;font-size:15px;text-align:center;margin-top:10px">🏠 ルームコード（友達と同じコードで協力！）</div>
+    <div style="font-weight:900;font-size:15px;text-align:center;margin-top:10px">🔑 ルームコード（友達と同じコードで協力防衛）</div>
     <div class="roomRow">
       <input id="room" maxlength="6" value="MAIN">
       <button class="diceBtn" title="ランダムなコード" onclick="randomRoom()">🎲</button>
     </div>
-    <button class="bigBtn" onclick="joinGame()">▶ ゲームに入る</button>
+    <button class="bigBtn" onclick="joinGame()">▶ 出撃する</button>
     <button class="backBtn" onclick="showPanel(null)">← ロビーに戻る</button>
   </div>
   <div class="panel" id="panelGacha">
@@ -301,19 +397,19 @@ try{ var _sp=new URLSearchParams(location.search).get('server'); if(_sp) window.
     <div class="rates" id="gachaRates"></div>
     <div class="gachaBtns" style="margin-top:10px">
       <button id="gacha1" onclick="pullGacha(1)">1回引く<small>🪙100</small></button>
-      <button id="gacha10" onclick="pullGacha(10)">10連！<small>🪙900（お得）</small></button>
+      <button id="gacha10" onclick="pullGacha(10)">10連<small>🪙900</small></button>
     </div>
     <div id="gachaResults"></div>
     <button class="backBtn" onclick="showPanel(null)">← ロビーに戻る</button>
   </div>
   <div class="panel" id="panelUnits">
-    <h3>🃏 ユニット（編成は最大4体）</h3>
+    <h3>🃏 部隊編成（最大4体）</h3>
     <div class="unitGrid" id="unitGrid"></div>
-    <button class="backBtn" onclick="showPanel('panelDex')">📖 コレクション図鑑を見る</button>
+    <button class="backBtn" onclick="showPanel('panelDex')">📖 データベースを見る</button>
     <button class="backBtn" onclick="showPanel(null)">← ロビーに戻る</button>
   </div>
   <div class="panel" id="panelDex">
-    <h3>📖 コレクション図鑑</h3>
+    <h3>📖 ユニットデータベース</h3>
     <div id="dexCount" style="text-align:center;font-weight:900;color:#7b1fa2;margin-bottom:9px"></div>
     <div class="dexGrid" id="dexGrid"></div>
     <button class="backBtn" onclick="showPanel(null)">← ロビーに戻る</button>
@@ -329,22 +425,22 @@ try{ var _sp=new URLSearchParams(location.search).get('server'); if(_sp) window.
     <button class="backBtn" onclick="showPanel(null)">← ロビーに戻る</button>
   </div>
   <div class="panel" id="panelRank">
-    <h3>🏆 ランキング（最高Wave）</h3>
+    <h3>🏆 戦績ランキング（最高Wave）</h3>
     <div id="boardBox"></div>
     <button class="backBtn" onclick="showPanel(null)">← ロビーに戻る</button>
   </div>
 </div></div>
 <div id="join"><div class="wrap">
-  <div class="logo">🟢 ぷにぷに<br><span class="hl">ディフェンス！</span></div>
-  <div><span class="tagline">友達と協力してぷるぷるスライムの大群から基地を守れ！</span></div>
+  <div class="logo">NEON<br><span class="hl">DEFENSE</span></div>
+  <div><span class="tagline">― ネオン要塞 ― 仲間と共にヴォイド軍勢を迎撃せよ</span></div>
   <div class="howto">
-    <div><span class="n">🐰</span>ヒーローを置く</div>
-    <div><span class="n">🌊</span>Wave開始</div>
-    <div><span class="n">👑</span>ボスを倒す</div>
+    <div><span class="n">🎯</span>ユニット配置</div>
+    <div><span class="n">⚔️</span>Wave開始</div>
+    <div><span class="n">💀</span>タイタン撃破</div>
   </div>
   <div class="box">
   <div id="authArea">
-    <div style="color:#5b7a90;font-size:13.5px;font-weight:bold">アカウントでログインすると記録・コイン・ユニットが残るよ</div>
+    <div style="color:#5b7a90;font-size:13.5px;font-weight:bold">アカウントでログインすると記録・コイン・ユニットが保存される</div>
     <input id="username" maxlength="16" placeholder="ユーザー名（英数字と_）" autocomplete="username">
     <input id="password" type="password" maxlength="64" placeholder="パスワード（4文字以上）" autocomplete="current-password">
     <button class="bigBtn" onclick="doLogin()">▶ ロビーに入る</button>
@@ -367,20 +463,20 @@ var currentStage=null, currentMode=null, currentStageName='';
 var LOBBY={x:0,z:300};
 var lastJoin=null, inGameIntent=false, lobbyMyId=null, lobbyJoined=false, everConnected=false;
 var DEFAULT_STAGES=[
- {id:'grass',name:'ぷにぷに草原',icon:'🌿',desc:'はじまりの草原'},
- {id:'desert',name:'カラカラ砂漠',icon:'🏜️',desc:'砂のスライム注意'},
- {id:'snow',name:'キラキラ雪山',icon:'❄️',desc:'つるつる雪山'}];
+ {id:'grass',name:'ネオンシティ外郭',icon:'🌃',desc:'要塞の最前線'},
+ {id:'desert',name:'紅蓮の荒野',icon:'🔥',desc:'灼熱の戦場'},
+ {id:'snow',name:'氷結セクター',icon:'🧊',desc:'絶対零度の戦域'}];
 var DEFAULT_MODES=[
- {id:'normal',name:'ノーマル',icon:'🌊',desc:'Waveを守りきろう'},
+ {id:'normal',name:'ノーマル',icon:'⚔️',desc:'標準の防衛作戦'},
  {id:'endless',name:'エンドレス',icon:'♾️',desc:'どこまで耐えられる？'},
- {id:'bossrush',name:'ボスラッシュ',icon:'👑',desc:'ボスが次々来る！'}];
+ {id:'bossrush',name:'ボスラッシュ',icon:'💀',desc:'タイタン級が次々襲来'}];
 var DEFAULT_SKINS=[
- {id:'default',name:'いつもの',icon:'⭐',color:'#ff5252',price:0,desc:'基本のすがた'},
- {id:'sky',name:'そらいろ',icon:'☁️',color:'#29b6f6',price:300,desc:'さわやかブルー'},
- {id:'mint',name:'ミント',icon:'🌿',color:'#26a69a',price:300,desc:'すっきりグリーン'},
- {id:'grape',name:'グレープ',icon:'🍇',color:'#8e24aa',price:600,desc:'あま〜いパープル'},
- {id:'gold',name:'ゴールドキング',icon:'👑',color:'#ffb300',price:2000,desc:'王冠つきの金ピカ',hat:'crown'},
- {id:'cat',name:'ねこみみ',icon:'🐱',color:'#ff8a65',price:800,desc:'ねこ耳フード',hat:'ears'}];
+ {id:'default',name:'ミッドナイト',icon:'🌑',color:'#37474f',price:0,desc:'標準アーマー'},
+ {id:'sky',name:'サイバーブルー',icon:'🔷',color:'#00b0ff',price:300,desc:'電脳ブルー'},
+ {id:'mint',name:'ヴェノム',icon:'☣️',color:'#00c853',price:300,desc:'毒々しいグリーン'},
+ {id:'grape',name:'ヴァイオレット',icon:'🔮',color:'#7c4dff',price:600,desc:'深淵のパープル'},
+ {id:'gold',name:'ゴールドアーマー',icon:'🏆',color:'#ffb300',price:2000,desc:'黄金の装甲',hat:'crown'},
+ {id:'cat',name:'クリムゾン',icon:'🩸',color:'#d32f2f',price:800,desc:'真紅の戦装束',hat:'ears'}];
 function normalizeList(x,defaults){
   var out=[];
   if(Array.isArray(x)) out=x.map(function(v){ return (v&&typeof v==='object')?v:{id:String(v)}; });
@@ -426,11 +522,11 @@ function baseOf(type){
 }
 function emitAck(event,payload,cb,timeoutMs){
   var done=false;
-  var timer=setTimeout(function(){ if(!done){done=true; cb({ok:false,error:'サーバーがまだ対応してないみたい…（準備中）',timeout:true});} },timeoutMs||3500);
+  var timer=setTimeout(function(){ if(!done){done=true; cb({ok:false,error:'サーバー応答なし（準備中）',timeout:true});} },timeoutMs||3500);
   try{ socket.emit(event,payload,function(res){ if(!done){done=true; clearTimeout(timer); cb(res||{ok:false,error:'エラー'});} }); }
   catch(e){ if(!done){done=true; clearTimeout(timer); cb({ok:false,error:'送信できなかった'});} }
 }
-function unitIcon(id){ return (CATALOG[id]&&CATALOG[id].icon)||(UNITS&&UNITS[id]&&UNITS[id].icon)||'🐰'; }
+function unitIcon(id){ return (CATALOG[id]&&CATALOG[id].icon)||(UNITS&&UNITS[id]&&UNITS[id].icon)||'🎯'; }
 function addChat(m){
   var log=document.getElementById('chatLog'); if(!log) return;
   var div=document.createElement('div');
@@ -445,27 +541,27 @@ socket=io(window.GAME_SERVER_URL||undefined,{transports:['websocket','polling']}
 socket.on('catalog',function(d){ applyCatalogData(d); });
 socket.on('profileUpdate',function(d){ if(d.profile){ myProfile=d.profile; renderLobby(); } });
 socket.on('reward',function(d){
-  if(d.coins||d.xp) notice('🎁 '+d.reason+' 報酬 🪙+'+d.coins+(d.xp?' ⭐XP+'+d.xp:''));
+  if(d.coins||d.xp) notice('🎁 '+d.reason+' ― 報酬 🪙+'+d.coins+(d.xp?' ⭐XP+'+d.xp:''));
 });
 socket.on('state',function(s){ state=s; syncMeshes(s); syncAvatars(s); updateHud(s); });
 socket.on('chat',addChat);
 socket.on('lobby_chat',addChat);
 socket.on('lobby_state',function(d){ syncLobbyPlayers((d&&d.players)||[]); });
-socket.on('disconnect',function(){ lobbyJoined=false; if(appMode!=='auth') notice('⚠️ 接続が切れたよ…再接続中'); });
+socket.on('disconnect',function(){ lobbyJoined=false; if(appMode!=='auth') notice('⚠️ 接続断。再接続中…'); });
 socket.on('notice',notice);
 socket.on('shot',function(sh){
   var t=towerMeshes[sh.towerId]; if(!t) return;
   spawnShot(t,sh);
 });
-socket.on('bossWave',function(d){ showBanner('boss','⚠️ ボス接近！ Wave '+d.wave+' 👑'); sfx('boss'); });
-socket.on('waveClear',function(d){ showBanner('clear','🎉 Wave '+d.wave+' クリア！ +💰'+d.bonus); sfx('clear'); });
+socket.on('bossWave',function(d){ showBanner('boss','🚨 WARNING ― タイタン接近 Wave '+d.wave); sfx('boss'); });
+socket.on('waveClear',function(d){ showBanner('clear','🏆 Wave '+d.wave+' 殲滅完了 +💰'+d.bonus); sfx('clear'); });
 socket.on('killReward',function(d){ popupText('+💰'+d.reward, d.x, d.kind==='boss'?5:2.6, d.z, '#ffd600', d.kind==='boss'?1.8:1); });
-socket.on('placed',function(d){ burst(new THREE.Vector3(d.x,0.6,d.z),0x8be04e,16,4,0.2); shockRing(new THREE.Vector3(d.x,0,d.z),0x37c978,2.2); if(d.owner===myId) sfx('place'); });
+socket.on('placed',function(d){ burst(new THREE.Vector3(d.x,0.6,d.z),0x00e5ff,20,5,0.2); shockRing(new THREE.Vector3(d.x,0,d.z),0x00e5ff,2.6); if(d.owner===myId) sfx('place'); });
 socket.on('upgraded',function(d){ burst(new THREE.Vector3(d.x,2.4,d.z),0xffd600,22,5,0.22); popupText('Lv'+d.lv+' ⬆️',d.x,4.2,d.z,'#ffb300',1.2); if(d.owner===myId) sfx('upgrade'); });
 socket.on('sold',function(d){ popupText('+💰'+d.refund,d.x,2.6,d.z,'#ffd600',1.1); sfx('sell'); });
 socket.on('leak',function(d){ popupText('-❤️'+d.dmg,32,5.5,16,'#ff5252',1.5); flashVignette(); sfx('leak'); });
 socket.on('gameOver',function(d){
-  document.getElementById('goWave').textContent='Wave '+d.wave+' まで守った！（記録は保存されたよ）';
+  document.getElementById('goWave').textContent='Wave '+d.wave+' まで要塞を守り抜いた（記録保存済み）';
   document.getElementById('gameOver').style.display='flex'; sfx('over');
 });
 socket.on('joined',function(d){
@@ -482,7 +578,7 @@ socket.on('joined',function(d){
   lobbyAvatar.visible=false;
   myPos.set(0,0,20); myVel.x=0; myVel.z=0; myVy=0;
   var md=modeDef(currentMode);
-  notice('🏠 ルーム '+d.code+(currentStageName?' / '+currentStageName:'')+(md?' / '+md.name:'')+' に入ったよ！ ①ヒーロー選択 ②タップで配置 ③Wave開始');
+  notice('⚔️ ルーム '+d.code+(currentStageName?' / '+currentStageName:'')+(md?' / '+md.name:'')+' 参戦 ― ①ユニット選択 ②タップで配置 ③Wave開始');
 });
 socket.on('connect',function(){
   var first=!everConnected; everConnected=true;
@@ -494,7 +590,7 @@ socket.on('connect',function(){
   if(token){
     socket.emit('auth_token',{token:token},function(res){
       if(res.ok){ myProfile=res.profile; applyCatalog(res); afterAuth(); }
-      else { safeStore.clear(); if(!first) notice('⚠️ ログインが切れたよ。もう一度ログインしてね'); }
+      else { safeStore.clear(); if(!first) notice('⚠️ セッション切断。再ログインが必要だ'); }
     });
   } else if(!first&&isGuest&&myProfile){
     socket.emit('guest_init',function(res){
@@ -543,7 +639,7 @@ function enterLobby(loginBonus){
   refreshMyLobbyAvatar();
   lobbyAvatar.visible=true;
   renderLobby(); renderStageMode();
-  if(loginBonus){ lobbyMsg('🎁 ログインボーナス 🪙+'+loginBonus+'（連続ログイン中！）'); notice('🎁 ログインボーナス 🪙+'+loginBonus); }
+  if(loginBonus){ lobbyMsg('🎁 ログインボーナス 🪙+'+loginBonus+'（連続ログイン中）'); notice('🎁 ログインボーナス 🪙+'+loginBonus); }
   var token=isGuest?null:safeStore.get();
   emitAck('lobby_join',{name:myProfile?myProfile.name:'ゲスト',token:token},function(res){
     if(res&&res.ok){ lobbyJoined=true; lobbyMyId=(res.you&&res.you.id)||res.you||null;
@@ -553,7 +649,7 @@ function enterLobby(loginBonus){
   socket.emit('leaderboard',function(res){
     if(res&&res.ok&&res.list&&res.list.length){
       document.getElementById('boardBox').innerHTML=res.list.map(function(p,i){return '<div class="row"><span>'+(['🥇','🥈','🥉'][i]||'')+' '+(i+1)+'位 '+escapeHtml(p.name)+' <small>'+escapeHtml(p.title||'')+'</small></span><span>Wave '+p.bestWave+'</span></div>';}).join('');
-    } else document.getElementById('boardBox').innerHTML='<div style="text-align:center;font-weight:bold;color:#5b7a90">まだ記録がないよ。1位を目指そう！</div>';
+    } else document.getElementById('boardBox').innerHTML='<div style="text-align:center;font-weight:bold;color:#5b7a90">記録なし。トップを目指せ</div>';
   });
 }
 function lobbyMsg(t){ var el=document.getElementById('lobbyMsg'); if(el) el.textContent=t||''; }
@@ -585,7 +681,7 @@ function renderStageMode(){
   }).join('');
 }
 function selectStage(id,idx){
-  if(!stageUnlocked(idx)){ lobbyMsg('🔒 このステージは前のステージをクリアすると解放されるよ'); sfx('click'); return; }
+  if(!stageUnlocked(idx)){ lobbyMsg('🔒 前のステージを制圧すると解放される'); sfx('click'); return; }
   selStage=id; sfx('click'); renderStageMode();
 }
 function selectMode(id){ selMode=id; sfx('click'); renderStageMode(); }
@@ -626,7 +722,7 @@ function pullGacha(n){
         +(r.shards?'<span class="gdup">被り 💎+'+r.shards+'</span>':'')
         +'</div>';
     }).join('');
-    var best=res.results.some(function(r){return r.rarity==='L';})?'🌌 レジェンダリー出た！！':(res.results.some(function(r){return r.rarity==='E';})?'✨ エピック出た！':'🎰 ガチャ結果！');
+    var best=res.results.some(function(r){return r.rarity==='L';})?'🌌 レジェンダリー降臨':(res.results.some(function(r){return r.rarity==='E';})?'✨ エピック獲得':'🎰 ガチャ結果');
     lobbyMsg(best);
     sfx(res.results.some(function(r){return r.rarity==='L'||r.rarity==='E';})?'clear':'upgrade');
     renderLobby();
@@ -661,24 +757,24 @@ function renderUnits(){
 function toggleEquip(id){
   var lo=(myProfile.loadout||[]).slice();
   var i=lo.indexOf(id);
-  if(i>=0){ if(lo.length<=1){ lobbyMsg('❌ 最低1体は編成してね'); return; } lo.splice(i,1); }
-  else { if(lo.length>=4){ lobbyMsg('❌ 編成は最大4体まで。先に1体外してね'); return; } lo.push(id); }
+  if(i>=0){ if(lo.length<=1){ lobbyMsg('❌ 最低1体の編成が必要だ'); return; } lo.splice(i,1); }
+  else { if(lo.length>=4){ lobbyMsg('❌ 編成上限は4体。先に1体外せ'); return; } lo.push(id); }
   socket.emit('loadout_set',{loadout:lo},function(res){
-    if(res.ok){ myProfile=res.profile; lobbyMsg('🃏 編成を更新したよ（'+lo.length+'体）'); sfx('click'); }
+    if(res.ok){ myProfile=res.profile; lobbyMsg('🃏 編成更新（'+lo.length+'体）'); sfx('click'); }
     else lobbyMsg('❌ '+res.error);
     renderLobby();
   });
 }
 function upgradeUnit(id){
   socket.emit('unit_upgrade',{unitId:id},function(res){
-    if(res.ok){ myProfile=res.profile; lobbyMsg('⬆️ ユニットを強化した！攻撃力UP'); sfx('upgrade'); }
+    if(res.ok){ myProfile=res.profile; lobbyMsg('⬆️ ユニット強化完了 ― 攻撃力UP'); sfx('upgrade'); }
     else { lobbyMsg('❌ '+res.error); if(res.profile) myProfile=res.profile; }
     renderLobby();
   });
 }
 function evolveUnit(id){
   emitAck('unit_evolve',{unitId:id},function(res){
-    if(res.ok){ if(res.profile) myProfile=res.profile; lobbyMsg('🌟 進化した！！見た目もパワーもアップ！'); sfx('clear'); }
+    if(res.ok){ if(res.profile) myProfile=res.profile; lobbyMsg('🌟 進化完了 ― 外装と出力が強化された'); sfx('clear'); }
     else { lobbyMsg('❌ '+res.error); if(res.profile) myProfile=res.profile; }
     renderLobby();
   });
@@ -693,13 +789,13 @@ function renderDex(){
     var evo=owned?(owned.evo||0):0;
     if(!owned) return '<div class="ucard rar'+u.rarity+' locked" style="text-align:center">'
       +'<span class="ui" style="filter:brightness(0);opacity:.55">'+u.icon+'</span>'
-      +'<div class="un">？？？</div><div class="us">'+(RARITY_LABEL[u.rarity]||u.rarity)+'<br>🎰 ガチャで出会えるかも</div></div>';
+      +'<div class="un">？？？</div><div class="us">'+(RARITY_LABEL[u.rarity]||u.rarity)+'<br>🎰 ガチャで入手可能</div></div>';
     return '<div class="ucard rar'+u.rarity+'"><span class="ui">'+u.icon+'</span> <span class="un">'+escapeHtml(u.name)+'</span>'
       +'<div class="us">'+(RARITY_LABEL[u.rarity]||u.rarity)+'　Lv.'+owned.lv+'　進化 '+('★★'.slice(0,evo)+'☆☆'.slice(0,2-evo))
       +'<br>攻撃'+Math.round(u.dmg*(1+0.12*(owned.lv-1)))+' 射程'+u.range+'<br>'+escapeHtml(u.desc||'')+'</div></div>';
   }).join('');
   var dc=document.getElementById('dexCount');
-  if(dc) dc.textContent='あつめたヒーロー '+ownedCount+' / '+ids.length+'体'+(ownedCount===ids.length&&ids.length?'　🎉 コンプリート！':'');
+  if(dc) dc.textContent='収集ユニット '+ownedCount+' / '+ids.length+'体'+(ownedCount===ids.length&&ids.length?'　🏆 コンプリート':'' );
 }
 function skinPrice(sk){ return (sk.price!==undefined?sk.price:(sk.cost!==undefined?sk.cost:(sk.coins||0))); }
 function renderSkins(){
@@ -723,7 +819,7 @@ function renderSkins(){
 }
 function buySkin(id){
   emitAck('skin_buy',{skinId:id},function(res){
-    if(res.ok){ if(res.profile) myProfile=res.profile; lobbyMsg('🎨 スキンをGET！'); sfx('clear');
+    if(res.ok){ if(res.profile) myProfile=res.profile; lobbyMsg('🎨 スキン入手'); sfx('clear');
       if(!res.profile&&myProfile){ myProfile.skinsOwned=(myProfile.skinsOwned||[]).concat([id]); } }
     else { lobbyMsg('❌ '+res.error); if(res.profile) myProfile=res.profile; }
     renderLobby();
@@ -732,7 +828,7 @@ function buySkin(id){
 function setSkin(id){
   emitAck('skin_set',{skinId:id},function(res){
     if(res.ok){ if(res.profile) myProfile=res.profile; else if(myProfile) myProfile.skin=id;
-      lobbyMsg('🎨 スキンを着替えたよ！'); sfx('upgrade'); }
+      lobbyMsg('🎨 スキン変更完了'); sfx('upgrade'); }
     else { lobbyMsg('❌ '+res.error); if(res.profile) myProfile=res.profile; }
     renderLobby(); refreshMyLobbyAvatar(true);
   });
@@ -761,7 +857,7 @@ function renderQuests(){
 }
 function claimQuest(id){
   socket.emit('quest_claim',{id:id},function(res){
-    if(res.ok){ myProfile=res.profile; lobbyMsg('🎁 報酬GET！ 🪙+'+res.coins+(res.xp?' ⭐XP+'+res.xp:'')); sfx('clear'); }
+    if(res.ok){ myProfile=res.profile; lobbyMsg('🎁 報酬獲得 🪙+'+res.coins+(res.xp?' ⭐XP+'+res.xp:'')); sfx('clear'); }
     else lobbyMsg('❌ '+res.error);
     renderLobby();
   });
@@ -798,7 +894,7 @@ function notice(t){
   var el=document.getElementById('notice'); el.innerHTML='<span>'+t+'</span>';
   clearTimeout(notice._t); notice._t=setTimeout(function(){el.innerHTML='';},3200);
 }
-var RAR_COLOR={N:'#607d8b',R:'#1565c0',E:'#6a1b9a',L:'#ff8f00'};
+var RAR_COLOR={N:'#90a4ae',R:'#00b0ff',E:'#d500f9',L:'#ffb300'};
 function buildShops(){
   var el=document.getElementById('shops'); el.innerHTML='';
   UNIT_ORDER.forEach(function(k,idx){
@@ -829,15 +925,15 @@ function updateHud(s){
   document.getElementById('left').textContent=s.enemiesLeft;
   var pct=s.waveTotal>0?Math.round((1-s.enemiesLeft/s.waveTotal)*100):0;
   document.getElementById('waveBar').style.width=(s.waveActive?pct:0)+'%';
-  if(s.nextWave){ var nw=s.nextWave, parts=['🟢×'+nw.normal];
-    if(nw.fast) parts.push('⚡速い×'+nw.fast);
-    if(nw.tank) parts.push('🛡️装甲×'+nw.tank);
-    if(nw.boss) parts.push('👑ボス！');
+  if(s.nextWave){ var nw=s.nextWave, parts=['👾×'+nw.normal];
+    if(nw.fast) parts.push('⚡ラプター×'+nw.fast);
+    if(nw.tank) parts.push('🛡️ジャガーノート×'+nw.tank);
+    if(nw.boss) parts.push('💀タイタン襲来');
     document.getElementById('nextWave').textContent='次Wave '+(nw.wave)+' 予告: '+parts.join(' ');
   }
   var wb=document.getElementById('waveBtn');
   if(s.gameOver){ wb.disabled=true; wb.textContent='💀 ゲームオーバー'; wb.classList.remove('ready'); }
-  else if(s.waveActive){ wb.disabled=true; wb.textContent='🌊 Wave '+s.wave+' 戦闘中… 残り'+s.enemiesLeft; wb.classList.remove('ready'); }
+  else if(s.waveActive){ wb.disabled=true; wb.textContent='⚔️ Wave '+s.wave+' 交戦中… 残り'+s.enemiesLeft; wb.classList.remove('ready'); }
   else { wb.disabled=false; wb.textContent='▶ Wave '+(s.wave+1)+' 開始'; wb.classList.add('ready'); }
   document.getElementById('speedBtn').textContent=s.speed===2?'▶ 等速に戻す':'⏩ 2倍速';
   if(s.stage&&s.stage!==currentStage){ currentStage=s.stage; var _sd=stageDef(s.stage); currentStageName=s.stageName||(_sd?_sd.name:currentStageName); applyStageTheme(currentStageName||s.stage); }
@@ -931,10 +1027,10 @@ addEventListener('keydown',function(e){
   if(digit>=0&&UNIT_ORDER[digit]) selectShop(UNIT_ORDER[digit]);
 });
 function toggleDemo(){
-  if(appMode!=='game'){ notice('🤖 デモはゲーム中だけだよ'); return; }
+  if(appMode!=='game'){ notice('🤖 デモはゲーム中のみ有効'); return; }
   demoOn=!demoOn;
   document.getElementById('demoBtn').textContent='🤖 デモ: '+(demoOn?'ON':'OFF');
-  notice(demoOn?'🤖 デモ開始（自動で配置＆Wave開始）':'🤖 デモ終了');
+  notice(demoOn?'🤖 デモ開始（自動配置＆Wave開始）':'🤖 デモ終了');
 }
 // 全てタイル(4の倍数)にスナップ済み＆道から離れた配置スポット
 var DEMO_SPOTS=[[12,-8],[12,-20],[-12,-8],[-12,8],[8,8],[8,-8],[-24,8],[-24,-8],[24,8],[24,-8],[0,-20],[0,8],[-28,8],[28,-8],[-28,-20],[28,8],[0,-8],[-4,12],[16,12],[-28,20]];
@@ -961,23 +1057,27 @@ setInterval(function(){
 },1200);
 
 // ===== Three.js =====
-var scene=new THREE.Scene(); scene.background=new THREE.Color(0x8fd8ff); scene.fog=new THREE.Fog(0xbfeaff,110,220);
+var scene=new THREE.Scene(); scene.background=new THREE.Color(0x05070f); scene.fog=new THREE.Fog(0x0a1024,90,210);
 // グラデーション空（大きな球の内側）
 var skyMesh=null, sunBallMesh=null;
 (function(){ var cv=document.createElement('canvas'); cv.width=16; cv.height=256; var x=cv.getContext('2d');
-  var gr=x.createLinearGradient(0,0,0,256); gr.addColorStop(0,'#2f9df4'); gr.addColorStop(0.55,'#8fd8ff'); gr.addColorStop(1,'#e8fbff');
+  var gr=x.createLinearGradient(0,0,0,256); gr.addColorStop(0,'#02030a'); gr.addColorStop(0.5,'#0d1440'); gr.addColorStop(0.82,'#1c0733'); gr.addColorStop(1,'#0a0518');
   x.fillStyle=gr; x.fillRect(0,0,16,256);
   var sky=new THREE.Mesh(new THREE.SphereGeometry(260,24,16),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),side:THREE.BackSide,fog:false}));
   scene.add(sky); skyMesh=sky;
-  // 太陽
-  var sunBall=new THREE.Mesh(new THREE.SphereGeometry(9,20,16),new THREE.MeshBasicMaterial({color:0xfff59d,fog:false}));
+  // 月
+  var sunBall=new THREE.Mesh(new THREE.SphereGeometry(9,20,16),new THREE.MeshBasicMaterial({color:0xe8f6ff,fog:false}));
   sunBall.position.set(90,95,-140); scene.add(sunBall); sunBallMesh=sunBall;
 })();
 var camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,0.1,400);
 var renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true});
 renderer.setSize(innerWidth,innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-scene.add(new THREE.HemisphereLight(0xcfefff,0x7ec850,0.95));
-var sun=new THREE.DirectionalLight(0xfff2cc,0.75); sun.position.set(35,55,20); scene.add(sun);
+scene.add(new THREE.HemisphereLight(0x8fb8ff,0x1a1033,0.55));
+var sun=new THREE.DirectionalLight(0xbfe3ff,0.6); sun.position.set(35,55,20); scene.add(sun);
+var neonLightA=new THREE.PointLight(0xff2ea6,0.85,90); neonLightA.position.set(-26,16,-18); scene.add(neonLightA);
+var neonLightB=new THREE.PointLight(0x00e5ff,0.85,90); neonLightB.position.set(28,16,22); scene.add(neonLightB);
+// 星空
+(function(){ var n=420,pos=new Float32Array(n*3); for(var i=0;i<n;i++){ var a=Math.random()*Math.PI*2,e=Math.random()*0.9+0.12,r=230; pos[i*3]=Math.cos(a)*Math.cos(e)*r; pos[i*3+1]=Math.sin(e)*r*0.55+8; pos[i*3+2]=Math.sin(a)*Math.cos(e)*r; } var g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); var stars=new THREE.Points(g,new THREE.PointsMaterial({color:0xcfefff,size:1.5,sizeAttenuation:false,fog:false,transparent:true,opacity:0.9})); scene.add(stars); window._stars=stars; })();
 if(renderer.outputEncoding!==undefined) renderer.outputEncoding=THREE.sRGBEncoding;
 
 function checkerTexture(c1,c2,n){
@@ -985,24 +1085,24 @@ function checkerTexture(c1,c2,n){
   x.fillStyle=c1; x.fillRect(0,0,128,128); x.fillStyle=c2; x.fillRect(0,0,64,64); x.fillRect(64,64,64,64);
   var t=new THREE.CanvasTexture(cv); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(n,n); return t;
 }
-var groundMat=new THREE.MeshLambertMaterial({map:checkerTexture('#79c94f','#69ba43',19)});
+var groundMat=new THREE.MeshLambertMaterial({map:checkerTexture('#0a1128','#070d20',19)});
 var ground=new THREE.Mesh(new THREE.BoxGeometry(76,1,46),groundMat);
 ground.position.y=-0.5; scene.add(ground);
 // マップ外周の土台（箱庭感）
-var rimMat=new THREE.MeshLambertMaterial({color:0x8a5a33});
+var rimMat=new THREE.MeshLambertMaterial({color:0x131c3d});
 var rim=new THREE.Mesh(new THREE.BoxGeometry(80,2.4,50),rimMat);
 rim.position.y=-1.7; scene.add(rim);
 var pathMats=[];
 var PATHD=[[-32,-14],[18,-14],[18,2],[-18,2],[-18,16],[34,16]];
 var STAGE_THEMES={
- grass:{g1:'#79c94f',g2:'#69ba43',p1:'#e8cf9a',p2:'#dfc084',rim:0x8a5a33,fog:0xbfeaff},
- desert:{g1:'#ecca7f',g2:'#dfb45e',p1:'#c98f4e',p2:'#b97f3e',rim:0xa9713a,fog:0xffe3b3},
- snow:{g1:'#f4fbff',g2:'#d7ecfa',p1:'#a9cbe4',p2:'#93b9d6',rim:0x8fa8ba,fog:0xeaf7ff}};
+ grass:{g1:'#0a1128',g2:'#070d20',p1:'#14204a',p2:'#0f193c',rim:0x131c3d,fog:0x0a1024},
+ desert:{g1:'#1c0a16',g2:'#150711',p1:'#33121c',p2:'#28101a',rim:0x2a0f1c,fog:0x1c0812},
+ snow:{g1:'#0a1a30',g2:'#071426',p1:'#142c4c',p2:'#10243f',rim:0x12283f,fog:0x0a1830}};
 var currentTheme='grass';
 function applyStageTheme(stageKey){
   var k=String(stageKey||'').toLowerCase(), theme='grass';
-  if(/desert|sand|砂/.test(k)) theme='desert';
-  else if(/snow|ice|雪/.test(k)) theme='snow';
+  if(/desert|sand|砂|荒野|紅蓮/.test(k)) theme='desert';
+  else if(/snow|ice|雪|氷結/.test(k)) theme='snow';
   if(theme===currentTheme&&applyStageTheme._done) return;
   currentTheme=theme; applyStageTheme._done=true;
   var t=STAGE_THEMES[theme];
@@ -1024,7 +1124,7 @@ for(var i=0;i<PATHD.length-1;i++){
   var horiz=Math.abs(b[0]-a[0])>0;
   var segLen=Math.hypot(b[0]-a[0],b[1]-a[1]);
   var segRep=Math.max(2,Math.round(segLen/4));
-  var segMat=new THREE.MeshLambertMaterial({map:checkerTexture('#e8cf9a','#dfc084',segRep)});
+  var segMat=new THREE.MeshLambertMaterial({map:checkerTexture('#14204a','#0f193c',segRep)});
   pathMats.push({mat:segMat,rep:segRep});
   var seg=new THREE.Mesh(new THREE.BoxGeometry(horiz?segLen+5.4:5.4,0.14,horiz?5.4:segLen+5.4),segMat);
   seg.position.set((a[0]+b[0])/2,0.07,(a[1]+b[1])/2); scene.add(seg);
@@ -1034,8 +1134,8 @@ for(var i=0;i<PATHD.length-1;i++){
     var t=steps?k/steps:0, px=a[0]+(b[0]-a[0])*t, pz=a[1]+(b[1]-a[1])*t;
     var ox=horiz?0:3, oz=horiz?3:0;
     [[px+ox,pz+oz],[px-ox,pz-oz]].forEach(function(q){
-      var st=new THREE.Mesh(new THREE.SphereGeometry(0.32,8,6),new THREE.MeshLambertMaterial({color:0xb0bec5}));
-      st.position.set(q[0],0.18,q[1]); st.scale.y=0.6; scene.add(st);
+      var st=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.22,0.55),new THREE.MeshBasicMaterial({color:0x00e5ff}));
+      st.position.set(q[0],0.2,q[1]); scene.add(st);
     });
   }
 }
@@ -1052,19 +1152,19 @@ function cyl(rt,rb,h,color,x,y,z,parent){
   m.position.set(x,y,z); (parent||scene).add(m); return m;
 }
 function blobShadow(r,parent,y){
-  var m=new THREE.Mesh(new THREE.CircleGeometry(r,20),new THREE.MeshBasicMaterial({color:0x1b3a1b,transparent:true,opacity:0.28}));
+  var m=new THREE.Mesh(new THREE.CircleGeometry(r,20),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.45}));
   m.rotation.x=-Math.PI/2; m.position.y=(y===undefined?0.16:y); (parent||scene).add(m); return m;
 }
 // 決定的な疑似乱数（全員同じマップに見える）
 var seed=1234567; function rnd(){ seed=(seed*1103515245+12345)%2147483648; return seed/2147483648; }
 function makeTree(x,z,big){
   var g=new THREE.Group(); g.position.set(x,0,z); var sc=big?1.35:0.9+rnd()*0.5; g.scale.setScalar(sc);
-  cyl(0.28,0.38,1.6,0x8a5a33,0,0.8,0,g);
-  var greens=[0x2e9e4f,0x43b85c,0x1f8a43];
-  ball(1.35,greens[Math.floor(rnd()*3)],0,2.5,0,g);
-  ball(0.95,greens[Math.floor(rnd()*3)],0.85,1.95,0.3,g);
-  ball(0.85,greens[Math.floor(rnd()*3)],-0.8,2.05,-0.3,g);
-  if(rnd()<0.5){ ball(0.18,0xff5252,0.6,2.3,1.05,g); ball(0.18,0xff5252,-0.9,2.7,0.6,g); }
+  cyl(0.28,0.38,1.6,0x1a1430,0,0.8,0,g);
+  var greens=[0x0d3b4c,0x0a2e44,0x123a5c];
+  [[1.5,2.2,2.4],[1.15,1.9,3.3],[0.75,1.6,4.2]].forEach(function(q){
+    var cone=new THREE.Mesh(new THREE.ConeGeometry(q[0],q[1],8),new THREE.MeshLambertMaterial({color:greens[Math.floor(rnd()*3)]}));
+    cone.position.y=q[2]; g.add(cone); });
+  if(rnd()<0.7){ var o1=ball(0.16,0x00e5ff,0.6,2.3,1.05,g); o1.material=new THREE.MeshBasicMaterial({color:0x00e5ff}); var o2=ball(0.16,0xff2ea6,-0.9,2.7,0.6,g); o2.material=new THREE.MeshBasicMaterial({color:0xff2ea6}); }
   blobShadow(1.5,g); scene.add(g);
 }
 function makeHouse(x,z,wall,roof){
@@ -1072,8 +1172,9 @@ function makeHouse(x,z,wall,roof){
   box(3.4,2.4,3,wall,0,1.2,0,g);
   var rf=new THREE.Mesh(new THREE.ConeGeometry(3,1.7,4),new THREE.MeshLambertMaterial({color:roof}));
   rf.position.y=3.25; rf.rotation.y=Math.PI/4; rf.scale.set(1,1,0.88); g.add(rf);
-  box(0.85,1.5,0.12,0x6d4c2f,0,0.75,1.56,g);
-  box(0.75,0.75,0.12,0xb3e5fc,-1.05,1.55,1.56,g); box(0.75,0.75,0.12,0xb3e5fc,1.05,1.55,1.56,g);
+  box(0.85,1.5,0.12,0x0a0f24,0,0.75,1.56,g);
+  var w1=box(0.75,0.75,0.12,0x00e5ff,-1.05,1.55,1.56,g); w1.material=new THREE.MeshBasicMaterial({color:0x00e5ff});
+  var w2=box(0.75,0.75,0.12,0xff2ea6,1.05,1.55,1.56,g); w2.material=new THREE.MeshBasicMaterial({color:0xff2ea6});
   blobShadow(2.6,g); scene.add(g);
 }
 // 装飾配置（道から離れた場所だけ。タワー配置マス中心は避ける）
@@ -1086,53 +1187,53 @@ for(var di=0;di<260 && decorSpots.length<70;di++){
   decorSpots.push([dx,dz]);
 }
 decorSpots.forEach(function(q,idx){
-  if(idx%11===0) makeHouse(q[0],q[1],[0xfff3e0,0xffe0ec,0xe3f2fd,0xfffde7][idx%4],[0xe53935,0xfb8c00,0x5e35b1,0x00897b][idx%4]);
+  if(idx%11===0) makeHouse(q[0],q[1],[0x16224a,0x1d1440,0x0f2a44,0x241038][idx%4],[0x0a0f24,0x120a30,0x081c33,0x1c0830][idx%4]);
   else if(idx%3===0) makeTree(q[0],q[1],idx%9===0);
   else if(idx%3===1){ // 花畑
     for(var f=0;f<5;f++){ var fx=q[0]+(rnd()-0.5)*2.4, fz=q[1]+(rnd()-0.5)*2.4;
-      cyl(0.05,0.05,0.5,0x2e9e4f,fx,0.25,fz);
-      ball(0.22,[0xff6fa5,0xffd54f,0xffffff,0xba68c8][Math.floor(rnd()*4)],fx,0.58,fz); }
-  } else { var rk=ball(0.5+rnd()*0.5,0x90a4ae,q[0],0.3,q[1]); rk.scale.y=0.65; }
+      var cr=new THREE.Mesh(new THREE.OctahedronGeometry(0.3),new THREE.MeshBasicMaterial({color:[0x00e5ff,0xff2ea6,0xaa00ff,0x69f0ae][Math.floor(rnd()*4)]})); cr.position.set(fx,0.55,fz); cr.scale.y=1.7; scene.add(cr); }
+  } else { var rk=ball(0.5+rnd()*0.5,0x2a3557,q[0],0.3,q[1]); rk.scale.y=0.65; }
 });
 // 雲（ゆっくり流れる）
 var clouds=[];
 for(var ci=0;ci<9;ci++){
   var cg=new THREE.Group();
   ball(2.6,0xffffff,0,0,0,cg); ball(1.9,0xffffff,2.4,-0.3,0.4,cg); ball(1.7,0xffffff,-2.3,-0.35,-0.3,cg);
-  cg.children.forEach(function(m){m.material=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.92}); m.scale.y=0.55;});
+  cg.children.forEach(function(m){m.material=new THREE.MeshBasicMaterial({color:0x1a2450,transparent:true,opacity:0.55}); m.scale.y=0.55;});
   cg.position.set(-70+rnd()*140,36+rnd()*12,-55+rnd()*90); cg.scale.setScalar(0.8);
   scene.add(cg); clouds.push(cg);
 }
 // 基地（お城風ハウス）
 (function(){
   var g=new THREE.Group(); g.position.set(34,0,16);
-  box(4.4,3,4.4,0xfff8e1,0,1.5,0,g);
-  var rf=new THREE.Mesh(new THREE.ConeGeometry(3.9,2.4,4),new THREE.MeshLambertMaterial({color:0xe53935}));
+  box(4.4,3,4.4,0x16224a,0,1.5,0,g);
+  var rf=new THREE.Mesh(new THREE.ConeGeometry(3.9,2.4,4),new THREE.MeshLambertMaterial({color:0x0a0f24}));
   rf.position.y=4.2; rf.rotation.y=Math.PI/4; g.add(rf);
-  box(1.1,1.9,0.15,0x6d4c2f,-1,0.95,-2.25,g);
-  box(0.9,0.9,0.15,0xb3e5fc,1.1,1.9,-2.25,g);
-  cyl(0.07,0.07,2.2,0x8a5a33,0,6,0,g);
-  var flag=box(1.3,0.75,0.06,0xffd600,0.68,6.65,0,g); g.userData.flag=flag;
+  box(1.1,1.9,0.15,0x05070f,-1,0.95,-2.25,g);
+  var bw=box(0.9,0.9,0.15,0x00e5ff,1.1,1.9,-2.25,g); bw.material=new THREE.MeshBasicMaterial({color:0x00e5ff});
+  var core=new THREE.Mesh(new THREE.OctahedronGeometry(0.85),new THREE.MeshBasicMaterial({color:0x00e5ff})); core.position.set(0,5.6,0); g.add(core); window._baseCore=core;
+  cyl(0.07,0.07,2.2,0x37474f,0,6,0,g);
+  var flag=box(1.3,0.75,0.06,0xff2ea6,0.68,6.65,0,g); flag.material=new THREE.MeshBasicMaterial({color:0xff2ea6}); g.userData.flag=flag;
   blobShadow(3.4,g); scene.add(g); window._baseFlag=flag;
 })();
-var baseLabel=makeLabel('🏠 基地'); baseLabel.position.set(34,8,16); scene.add(baseLabel);
+var baseLabel=makeLabel('🏯 ネオンコア'); baseLabel.position.set(34,8,16); scene.add(baseLabel);
 // 出現ゲート（紫のポータル）
 (function(){
   var g=new THREE.Group(); g.position.set(-32,0,-14);
-  box(0.9,5.4,0.9,0x5e35b1,-2.2,2.7,0,g); box(0.9,5.4,0.9,0x5e35b1,2.2,2.7,0,g);
-  box(5.6,1,1.1,0x7e57c2,0,5.6,0,g);
+  box(0.9,5.4,0.9,0x1a0b33,-2.2,2.7,0,g); box(0.9,5.4,0.9,0x1a0b33,2.2,2.7,0,g);
+  box(5.6,1,1.1,0x2a0a44,0,5.6,0,g);
   var portal=new THREE.Mesh(new THREE.PlaneGeometry(3.8,4.6),
-    new THREE.MeshBasicMaterial({color:0xb388ff,transparent:true,opacity:0.55,side:THREE.DoubleSide}));
+    new THREE.MeshBasicMaterial({color:0xff1744,transparent:true,opacity:0.5,side:THREE.DoubleSide}));
   portal.position.y=2.5; g.add(portal); window._portal=portal;
-  ball(0.55,0xffd600,-2.2,5.9,0,g); ball(0.55,0xffd600,2.2,5.9,0,g);
+  var s1=ball(0.5,0xff1744,-2.2,5.9,0,g); s1.material=new THREE.MeshBasicMaterial({color:0xff1744}); var s2=ball(0.5,0xff1744,2.2,5.9,0,g); s2.material=new THREE.MeshBasicMaterial({color:0xff1744});
   blobShadow(3.2,g); scene.add(g);
 })();
-var spawnLabel=makeLabel('👾 スライム出現'); spawnLabel.position.set(-32,7.4,-14); scene.add(spawnLabel);
+var spawnLabel=makeLabel('🌀 ヴォイドゲート'); spawnLabel.position.set(-32,7.4,-14); scene.add(spawnLabel);
 // 配置グリッド（うっすら）
 (function(){
-  var grid=new THREE.GridHelper(72,18,0xffffff,0xffffff);
+  var grid=new THREE.GridHelper(72,18,0x00e5ff,0x1d3a6e);
   grid.scale.z=40/72; grid.position.y=0.17;
-  grid.material.transparent=true; grid.material.opacity=0.13;
+  grid.material.transparent=true; grid.material.opacity=0.22;
   scene.add(grid);
 })();
 // 道の進行方向アロー（敵の進む向きが分かる）
@@ -1145,7 +1246,7 @@ var pathArrows=[];
   for(var k=0;k<16;k++){
     var geo=new THREE.ConeGeometry(0.62,1.5,4); geo.rotateX(Math.PI/2);
     var cone=new THREE.Mesh(geo,
-      new THREE.MeshBasicMaterial({color:0xff7043,transparent:true,opacity:0.8}));
+      new THREE.MeshBasicMaterial({color:0xff2ea6,transparent:true,opacity:0.85}));
     cone.scale.y=0.32; cone.position.y=0.3;
     scene.add(cone); pathArrows.push({m:cone,off:k/16*total});
   }
@@ -1163,85 +1264,113 @@ function makeLabel(text,color){
   var cv=document.createElement('canvas'); cv.width=256; cv.height=64; var x=cv.getContext('2d');
   x.font='900 32px sans-serif'; x.textAlign='center';
   var w=Math.min(248,x.measureText(text).width+44);
-  x.fillStyle=color||'rgba(23,50,74,.72)';
+  x.fillStyle=color||'rgba(5,10,24,.82)';
   x.beginPath();
   var rx=(256-w)/2;
   if(x.roundRect) x.roundRect(rx,8,w,48,24); else x.rect(rx,8,w,48);
-  x.fill();
-  x.fillStyle='#fff'; x.fillText(text,128,44);
+  x.fill(); x.strokeStyle='rgba(0,229,255,.85)'; x.lineWidth=3; x.stroke();
+  x.fillStyle='#e8f6ff'; x.fillText(text,128,44);
   var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true}));
   sp.scale.set(5,1.25,1); return sp;
 }
-// 敵: ぷるぷるスライム系オリキャラ（種類で見た目が変わる）
+// 敵: ヴォイド軍勢（ダークモンスター／ロボット系オリキャラ）
 function makeSlime(scale,kind){
   var g=new THREE.Group();
   var body=new THREE.Group(); g.add(body); g.userData.body=body;
-  var mainCol = kind==='fast'?0x4fc3f7 : kind==='tank'?0x78909c : kind==='boss'?0x7e57c2 : 0x66bb4a;
-  var bellyCol= kind==='fast'?0xd8f4ff : kind==='tank'?0xb0bec5 : kind==='boss'?0xd1c4e9 : 0xd9f2c2;
-  // ぷにぷにボディ（つぶれた球＋おなか）
-  var blob=ball(1.0,mainCol,0,0.95,0,body); blob.scale.set(1,0.88,0.95);
-  var belly=ball(0.68,bellyCol,0,0.78,0.42,body); belly.scale.set(1,0.85,0.7);
-  var shine=ball(0.3,0xffffff,-0.38,1.45,0.62,body); shine.scale.set(1,0.6,0.4);
-  shine.material=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.75});
-  // 目・口・ほっぺ
-  ball(0.17,0xffffff,-0.34,1.12,0.82,body); ball(0.17,0xffffff,0.34,1.12,0.82,body);
-  var eyeC=kind==='boss'?0xd50000:0x263238;
-  ball(0.09,eyeC,-0.34,1.12,0.97,body); ball(0.09,eyeC,0.34,1.12,0.97,body);
-  ball(0.035,0xffffff,-0.37,1.18,1.04,body); ball(0.035,0xffffff,0.31,1.18,1.04,body);
-  var mouth=box(0.3,0.09,0.06,0x6d4c2f,0,0.82,0.95,body); mouth.rotation.x=0.2;
-  ball(0.15,0xffa4b8,-0.62,0.9,0.68,body); ball(0.15,0xffa4b8,0.62,0.9,0.68,body);
-  if(kind==='tank'||kind==='boss'){ // 怒り眉
-    var b1=box(0.36,0.1,0.06,0x333333,-0.36,1.42,0.88,body); b1.rotation.z=-0.5;
-    var b2=box(0.36,0.1,0.06,0x333333,0.36,1.42,0.88,body); b2.rotation.z=0.5;
+  var armor = kind==='fast'?0x123a5c : kind==='tank'?0x2a2f3a : kind==='boss'?0x1c0b33 : 0x1d2438;
+  var accent= kind==='fast'?0x00e5ff : kind==='tank'?0xffab40 : kind==='boss'?0xff1744 : 0xaa00ff;
+  var dark=0x0a0e1c;
+  function glowBall(r,color,x,y,z,parent){
+    var m=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),new THREE.MeshBasicMaterial({color:color}));
+    m.position.set(x,y,z); (parent||body).add(m); return m;
   }
-  // 小さい手足（歩行アニメ用）
-  var armL=ball(0.24,mainCol,-1.02,0.85,0.1,body), armR=ball(0.24,mainCol,1.02,0.85,0.1,body);
-  var footL=box(0.46,0.24,0.72,0x37474f,-0.42,0.12,0.3,body), footR=box(0.46,0.24,0.72,0x37474f,0.42,0.12,0.3,body);
-  g.userData.parts={armL:armL,armR:armR,legL:footL,legR:footR};
-  if(kind==='fast'){ // 羽根付き水色スライム（羽根はパタパタ）
+  function glowBox(w,h,d,color,x,y,z,parent){
+    var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({color:color}));
+    m.position.set(x,y,z); (parent||body).add(m); return m;
+  }
+  // 装甲ボディ（角ばった胴体＋発光コア）
+  var torso=new THREE.Mesh(new THREE.CylinderGeometry(0.72,1.0,1.5,6),new THREE.MeshLambertMaterial({color:armor}));
+  torso.position.y=1.15; torso.rotation.y=Math.PI/6; body.add(torso);
+  var chest=box(1.15,0.85,0.35,dark,0,1.35,0.62,body); chest.rotation.x=-0.12;
+  var core=new THREE.Mesh(new THREE.OctahedronGeometry(0.3),new THREE.MeshBasicMaterial({color:accent}));
+  core.position.set(0,1.35,0.88); body.add(core); g.userData.gem=core;
+  glowBox(0.95,0.1,0.08,accent,0,0.92,0.8);
+  // 頭部（バイザー型の発光アイ＋角）
+  var head=box(0.95,0.8,0.9,armor,0,2.25,0.05,body);
+  glowBox(0.72,0.16,0.08,accent,0,2.32,0.52);
+  box(0.8,0.22,0.7,dark,0,1.92,0.18,body); // 顎
+  [-1,1].forEach(function(sd){
+    var horn=new THREE.Mesh(new THREE.ConeGeometry(0.17,0.85,6),new THREE.MeshLambertMaterial({color:dark}));
+    horn.position.set(0.52*sd,2.85,-0.05); horn.rotation.z=-0.45*sd; body.add(horn);
+    var spike=new THREE.Mesh(new THREE.ConeGeometry(0.14,0.6,6),new THREE.MeshLambertMaterial({color:dark}));
+    spike.position.set(0.45*sd,1.75,-0.62); spike.rotation.x=-0.7; body.add(spike);
+  });
+  // 肩アーマー＋腕（クロー）
+  var armL=new THREE.Group(); armL.position.set(-0.95,1.75,0); body.add(armL);
+  var armR=new THREE.Group(); armR.position.set(0.95,1.75,0); body.add(armR);
+  [armL,armR].forEach(function(arm,idx){
+    var sd=idx===0?-1:1;
+    var pad=ball(0.42,armor,0.12*sd,0.12,0,arm); pad.scale.set(1,0.8,1);
+    glowBall(0.11,accent,0.3*sd,0.3,0.3,arm);
+    box(0.34,0.95,0.4,armor,0.18*sd,-0.5,0.05,arm);
+    for(var ci=0;ci<3;ci++){
+      var claw=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.5,6),new THREE.MeshLambertMaterial({color:0xb0bec5}));
+      claw.position.set(0.18*sd+(ci-1)*0.16,-1.2,0.18); claw.rotation.x=Math.PI; arm.add(claw);
+    }
+  });
+  // 脚（歩行アニメ用）
+  var legL=box(0.42,0.75,0.5,dark,-0.42,0.38,0,body), legR=box(0.42,0.75,0.5,dark,0.42,0.38,0,body);
+  glowBox(0.44,0.1,0.72,accent,-0.42,0.06,0.1); glowBox(0.44,0.1,0.72,accent,0.42,0.06,0.1);
+  g.userData.parts={armL:armL,armR:armR,legL:legL,legR:legR};
+  if(kind==='fast'){ // ラプター: ネオンウィング＋スラスター
     function wing(side){
-      var pivot=new THREE.Group(); pivot.position.set(0.85*side,1.35,-0.25); body.add(pivot);
-      var w=ball(0.55,0xe1f5fe,0.55*side,0.15,0,pivot); w.scale.set(1.25,0.32,0.62); w.rotation.z=0.45*side;
-      var w2=ball(0.4,0xb3e5fc,0.45*side,-0.18,-0.1,pivot); w2.scale.set(1.2,0.3,0.55); w2.rotation.z=0.2*side;
+      var pivot=new THREE.Group(); pivot.position.set(0.7*side,1.9,-0.4); body.add(pivot);
+      var w=box(1.5,0.08,0.62,0x0d2a44,0.85*side,0.25,0,pivot); w.rotation.z=0.4*side;
+      var tip=glowBox(0.5,0.1,0.64,0x00e5ff,1.5*side,0.55,0,pivot); tip.rotation.z=0.4*side;
+      var w2=box(1.05,0.07,0.5,0x0d2a44,0.6*side,-0.25,-0.1,pivot); w2.rotation.z=0.15*side;
       return pivot;
     }
     g.userData.wings=[wing(-1),wing(1)];
-    box(0.9,0.16,0.5,0x00b0ff,0,1.78,0.45,body); // バイザー
+    glowBox(0.8,0.14,0.1,0x00e5ff,0,2.62,0.35); // バイザーライン
+    var th=glowBall(0.2,0x00e5ff,0,0.75,-0.75); th.scale.z=1.8;
   }
-  if(kind==='tank'){ // 装甲ゴーレム風（兜＋肩当て＋盾）
-    var helm=ball(1.04,0x546e7a,0,1.28,-0.08,body); helm.scale.set(1,0.62,0.98);
-    box(2.15,0.34,0.5,0xffb300,0,1.62,0.55,body); // 兜の縁
-    ball(0.42,0x78909c,-1.05,1.35,0,body); ball(0.42,0x78909c,1.05,1.35,0,body); // 肩当て
-    var shield=box(1.25,1.35,0.22,0x90a4ae,0,0.85,1.05,body); shield.rotation.x=-0.08;
-    box(1.25,0.3,0.26,0xffb300,0,1.35,1.06,body);
-    ball(0.26,0xffd600,0,0.9,1.2,body);
-    box(0.3,0.7,0.3,0xe53935,0,2.05,-0.1,body); // 兜の飾り
+  if(kind==='tank'){ // ジャガーノート: 重装甲＋大型シールド
+    var helm=box(1.25,0.55,1.1,0x37474f,0,2.62,0,body);
+    glowBox(1.28,0.14,0.5,0xffab40,0,2.4,0.42);
+    ball(0.55,0x37474f,-1.15,1.95,0,body); ball(0.55,0x37474f,1.15,1.95,0,body);
+    var shield=box(1.7,1.9,0.24,0x455a64,0,1.15,1.05,body); shield.rotation.x=-0.06;
+    glowBox(1.72,0.16,0.28,0xffab40,0,1.95,1.06);
+    glowBall(0.3,0xffab40,0,1.15,1.22);
+    box(0.34,0.9,0.34,0xb71c1c,0,3.15,-0.1,body); // 背のブレード
   }
-  if(kind==='boss'){ // 巨大スライムキング＋王冠＋マント
-    cyl(0.66,0.8,0.5,0xffd600,0,2.0,0,body);
-    for(var ci=0;ci<5;ci++){ var ang=ci/5*Math.PI*2;
-      var spike=new THREE.Mesh(new THREE.ConeGeometry(0.18,0.55,6),new THREE.MeshLambertMaterial({color:0xffd600}));
-      spike.position.set(Math.cos(ang)*0.62,2.5,Math.sin(ang)*0.62); body.add(spike); }
-    ball(0.2,0xff1744,0,2.0,0.72,body);
-    var cape=box(1.95,2.1,0.12,0xc62828,0,1.0,-0.95,body); cape.rotation.x=0.14;
-    var gem=new THREE.Mesh(new THREE.OctahedronGeometry(0.3),new THREE.MeshLambertMaterial({color:0xea80fc}));
-    gem.position.set(0,1.55,0.85); body.add(gem); g.userData.gem=gem;
+  if(kind==='boss'){ // ヴォイド・タイタン: 巨大角＋マント＋紫の核
+    [-1,1].forEach(function(sd){
+      var bh=new THREE.Mesh(new THREE.ConeGeometry(0.26,1.7,6),new THREE.MeshLambertMaterial({color:0x12061f}));
+      bh.position.set(0.78*sd,3.15,-0.1); bh.rotation.z=-0.65*sd; body.add(bh);
+      var wingB=box(2.2,0.1,1.0,0x1c0b33,1.7*sd,2.2,-0.75,body); wingB.rotation.z=0.5*sd; wingB.rotation.y=-0.35*sd;
+      glowBox(0.7,0.12,1.02,0xff1744,2.65*sd,2.75,-0.95).rotation.z=0.5*sd;
+    });
+    var cape=box(2.1,2.5,0.12,0x2a0a44,0,1.25,-0.85,body); cape.rotation.x=0.16;
+    glowBox(2.12,0.16,0.14,0xff1744,0,0.08,-1.05);
+    var crown=new THREE.Mesh(new THREE.OctahedronGeometry(0.42),new THREE.MeshBasicMaterial({color:0xff1744}));
+    crown.position.set(0,3.15,0.25); body.add(crown); g.userData.crown=crown;
+    ball(0.62,0x2a0a44,-1.25,2.0,0,body); ball(0.62,0x2a0a44,1.25,2.0,0,body);
   }
-  if(kind==='normal'){ // 葉っぱの髪飾り
-    var leaf=ball(0.32,0x2e9e4f,0.15,1.85,0,body); leaf.scale.set(1.3,0.35,0.7); leaf.rotation.z=-0.5;
-    cyl(0.05,0.05,0.35,0x6d4c2f,0,1.78,0,body);
+  if(kind==='normal'){ // 背のクリスタル
+    var cr=new THREE.Mesh(new THREE.OctahedronGeometry(0.34),new THREE.MeshBasicMaterial({color:0xaa00ff}));
+    cr.position.set(0,2.0,-0.62); cr.scale.y=1.8; cr.rotation.x=-0.4; body.add(cr);
   }
-  blobShadow(kind==='boss'?2.2:1.25,g,0.1);
-  var barW=kind==='boss'?3.4:2;
-  var barBg=new THREE.Sprite(new THREE.SpriteMaterial({color:0x222222})); barBg.scale.set(barW,0.26,1); barBg.position.y=kind==='boss'?3.3:2.5; g.add(barBg);
-  var barFg=new THREE.Sprite(new THREE.SpriteMaterial({color:0x4caf50})); barFg.scale.set(barW,0.26,1); barFg.position.y=barBg.position.y; g.add(barFg);
+  blobShadow(kind==='boss'?2.4:1.3,g,0.08);
+  var barW=kind==='boss'?3.6:2.1;
+  var barBg=new THREE.Sprite(new THREE.SpriteMaterial({color:0x05070f})); barBg.scale.set(barW,0.26,1); barBg.position.y=kind==='boss'?4.1:3.35; g.add(barBg);
+  var barFg=new THREE.Sprite(new THREE.SpriteMaterial({color:0x69f0ae})); barFg.scale.set(barW,0.26,1); barFg.position.y=barBg.position.y; g.add(barFg);
   g.userData.barFg=barFg; g.userData.barW=barW;
-  g.scale.setScalar(kind==='boss'?2.35:(scale||1));
+  g.scale.setScalar(kind==='boss'?2.3:(scale||1));
   return g;
 }
 var makeToilet=makeSlime; // 旧名互換
 var TOWER_COLOR={cam:0x42a5f5,spk:0xab47bc,tv:0x26c6da};
-var RAR_HEX={N:0x90a4ae,R:0x42a5f5,E:0xba68c8,L:0xffd600};
+var RAR_HEX={N:0x90a4ae,R:0x00b0ff,E:0xaa00ff,L:0xffb300};
 function makeTower(type,ownerColor,unitColor,rarity,evo){
   var base=baseOf(type);
   evo=evo||0;
@@ -1249,91 +1378,91 @@ function makeTower(type,ownerColor,unitColor,rarity,evo){
   var owner=parseInt(String(ownerColor).slice(1),16);
   var suit=unitColor?parseInt(String(unitColor).slice(1),16):owner;
   var trim=RAR_HEX[rarity]||0xffffff;
-  cyl(1.45,1.65,0.4,0xfff3e0,0,0.2,0,g);                 // 台座
-  var ring=new THREE.Mesh(new THREE.RingGeometry(1.5,1.78,28),new THREE.MeshBasicMaterial({color:owner,side:THREE.DoubleSide,transparent:true,opacity:0.85}));
+  var armorDark=0x141c33;
+  function glowBall(r,color,x,y,z,parent){
+    var m=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),new THREE.MeshBasicMaterial({color:color}));
+    m.position.set(x,y,z); (parent||g).add(m); return m;
+  }
+  function glowBox(w,h,d,color,x,y,z,parent){
+    var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({color:color}));
+    m.position.set(x,y,z); (parent||g).add(m); return m;
+  }
+  // 要塞プラットフォーム（発光リング付き）
+  cyl(1.5,1.75,0.42,armorDark,0,0.21,0,g);
+  var platRing=new THREE.Mesh(new THREE.TorusGeometry(1.62,0.07,8,36),new THREE.MeshBasicMaterial({color:suit}));
+  platRing.rotation.x=Math.PI/2; platRing.position.y=0.44; g.add(platRing);
+  var ring=new THREE.Mesh(new THREE.RingGeometry(1.55,1.85,28),new THREE.MeshBasicMaterial({color:owner,side:THREE.DoubleSide,transparent:true,opacity:0.9}));
   ring.rotation.x=-Math.PI/2; ring.position.y=0.1; g.add(ring);
-  blobShadow(1.7,g,0.06);
-  // ちびヒーローの体（ユニット色の服＋レアリティ色のスカーフ）
-  var bodyB=ball(0.78,suit,0,1.12,0,g); bodyB.scale.set(1,1.05,0.88);
-  var belly=ball(0.5,0xffffff,0,1.0,0.42,g); belly.scale.set(1,1.1,0.62);
-  var scarf=new THREE.Mesh(new THREE.TorusGeometry(0.52,0.17,10,22),new THREE.MeshLambertMaterial({color:trim}));
-  scarf.rotation.x=Math.PI/2-0.25; scarf.position.set(0,1.78,0.08); g.add(scarf);
-  box(0.42,0.5,0.55,0x37474f,-0.3,0.42,0.08,g); box(0.42,0.5,0.55,0x37474f,0.3,0.42,0.08,g); // くつ
-  var armL=box(0.3,0.95,0.4,suit,-0.8,1.22,0.15,g), armR=box(0.3,0.95,0.4,suit,0.8,1.22,0.15,g);
+  blobShadow(1.8,g,0.06);
+  // メカヒーローの胴体（装甲＋発光コア＋肩アーマー）
+  var torso=box(1.05,1.15,0.72,armorDark,0,1.35,0,g);
+  box(1.2,0.5,0.82,suit,0,1.72,0,g);                       // 胸アーマー
+  var core=new THREE.Mesh(new THREE.OctahedronGeometry(0.24),new THREE.MeshBasicMaterial({color:trim}));
+  core.position.set(0,1.72,0.48); g.add(core);
+  glowBox(0.9,0.09,0.06,suit,0,1.08,0.4);
+  ball(0.4,armorDark,-0.78,1.85,0,g); ball(0.4,armorDark,0.78,1.85,0,g); // 肩
+  glowBall(0.12,trim,-0.78,2.05,0.3); glowBall(0.12,trim,0.78,2.05,0.3);
+  box(0.42,0.62,0.55,armorDark,-0.32,0.62,0.05,g); box(0.42,0.62,0.55,armorDark,0.32,0.62,0.05,g); // 脚
+  glowBox(0.46,0.12,0.8,suit,-0.32,0.3,0.12); glowBox(0.46,0.12,0.8,suit,0.32,0.3,0.12);           // ブーツライン
+  // 背部スラスター
+  box(0.7,0.85,0.32,armorDark,0,1.55,-0.55,g);
+  glowBall(0.13,0x00e5ff,-0.2,1.05,-0.72); glowBall(0.13,0x00e5ff,0.2,1.05,-0.72);
+  var armL=box(0.32,1.0,0.42,armorDark,-0.82,1.3,0.18,g), armR=box(0.32,1.0,0.42,armorDark,0.82,1.3,0.18,g);
   armL.rotation.x=-0.7; armR.rotation.x=-0.7;
-  var head=new THREE.Group(); head.position.y=2.32; g.add(head);
-  var fur = base==='bolt'?0xffffff : base==='boom'?0xa9744f : 0xf3e5d8;
-  var face=ball(0.66,fur,0,0.12,0,head); face.scale.set(1,0.95,0.95);
-  ball(0.085,0x263238,-0.24,0.2,0.58,head); ball(0.085,0x263238,0.24,0.2,0.58,head);
-  ball(0.13,0xffa4b8,-0.44,0.0,0.5,head); ball(0.13,0xffa4b8,0.44,0.0,0.5,head);
-  box(0.24,0.08,0.05,0xb5654d,0,-0.08,0.62,head);
-  if(base==='bolt'){ // うさぎ耳＋ボウガン
+  // ヘルメット（バイザー＋フィン）
+  var head=new THREE.Group(); head.position.y=2.45; g.add(head);
+  var helm=ball(0.62,armorDark,0,0.1,0,head); helm.scale.set(1,0.98,0.98);
+  box(0.95,0.5,0.7,suit,0,0.38,-0.08,head);                 // ヘルメット上部
+  glowBox(0.78,0.17,0.08,trim,0,0.12,0.56,head);            // バイザー
+  box(0.6,0.3,0.45,armorDark,0,-0.32,0.28,head);            // マスク
+  glowBox(0.4,0.07,0.06,suit,0,-0.32,0.52,head);
+  if(base==='bolt'){ // レールガン＋アンテナフィン
+    var fin=box(0.08,0.85,0.7,suit,0,0.95,-0.12,head); fin.rotation.x=-0.25;
+    glowBall(0.09,trim,0,1.35,-0.3,head);
+    var gun=new THREE.Group(); gun.position.set(0.45,1.55,0.75); g.add(gun);
+    box(0.24,0.3,1.7,armorDark,0,0,0.35,gun);                       // 本体
+    glowBox(0.1,0.1,1.5,0x00e5ff,0,0.2,0.4,gun);                    // レール発光
+    box(0.34,0.42,0.5,suit,0,-0.05,-0.35,gun);
+    var muzzle=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.45,8),new THREE.MeshBasicMaterial({color:0x00e5ff}));
+    muzzle.rotation.x=Math.PI/2; muzzle.position.set(0,0,1.4); gun.add(muzzle);
+    g.userData.weapon=gun;
+  } else if(base==='boom'){ // キャノン砲＋重装フィン
     [-1,1].forEach(function(sd){
-      var ear=ball(0.24,0xffffff,0.3*sd,1.05,-0.05,head); ear.scale.set(0.75,2.6,0.5); ear.rotation.z=-0.16*sd;
-      var inner=ball(0.14,0xffa4b8,0.3*sd,1.05,0.1,head); inner.scale.set(0.7,2.3,0.35); inner.rotation.z=-0.16*sd;
+      var fin2=box(0.5,0.7,0.1,suit,0.55*sd,0.62,-0.15,head); fin2.rotation.z=-0.5*sd;
     });
-    ball(0.11,0xff8fab,0,0.06,0.64,head); // 鼻
-    var bow=new THREE.Group(); bow.position.set(0,1.28,0.95); g.add(bow);
-    box(0.2,0.24,1.15,0x8a5a33,0,0,0,bow);                       // 本体
-    var arc=new THREE.Mesh(new THREE.TorusGeometry(0.78,0.09,8,20,Math.PI),new THREE.MeshLambertMaterial({color:0x6d4c2f}));
-    arc.rotation.z=Math.PI/2; arc.rotation.y=Math.PI/2; arc.position.z=0.42; bow.add(arc);
-    var boltM=cyl(0.05,0.05,0.95,0xffd54f,0,0.14,0.35,bow); boltM.rotation.x=Math.PI/2;
-    var tip=new THREE.Mesh(new THREE.ConeGeometry(0.13,0.34,8),new THREE.MeshLambertMaterial({color:0xeceff1}));
-    tip.rotation.x=Math.PI/2; tip.position.set(0,0.14,0.95); bow.add(tip);
-    g.userData.weapon=bow;
-  } else if(base==='boom'){ // くま耳＋太鼓
+    var cannon=new THREE.Group(); cannon.position.set(0,1.5,0.8); g.add(cannon);
+    var barrel=cyl(0.34,0.42,1.5,armorDark,0,0,0.4,cannon); barrel.rotation.x=Math.PI/2;
+    var mouth=cyl(0.4,0.34,0.35,suit,0,0,1.2,cannon); mouth.rotation.x=Math.PI/2;
+    glowBall(0.2,0xff6d00,0,0,1.42,cannon);
+    box(0.85,0.7,0.8,armorDark,0,-0.15,-0.3,cannon);
+    glowBox(0.87,0.12,0.5,0xff6d00,0,0.28,-0.3,cannon);
+    g.userData.weapon=cannon;
+  } else { // クライオランス＋クリスタル
     [-1,1].forEach(function(sd){
-      ball(0.27,0xa9744f,0.48*sd,0.62,-0.05,head);
-      ball(0.15,0xe8c39e,0.48*sd,0.62,0.14,head);
+      var horn=new THREE.Mesh(new THREE.ConeGeometry(0.14,0.8,6),new THREE.MeshLambertMaterial({color:suit}));
+      horn.position.set(0.5*sd,0.72,-0.08); horn.rotation.z=-0.55*sd; head.add(horn);
     });
-    var muzzle=ball(0.34,0xe8c39e,0,-0.08,0.5,head); muzzle.scale.set(1.15,0.8,0.8);
-    ball(0.12,0x4e342e,0,0.02,0.78,head);
-    var drum=new THREE.Group(); drum.position.set(0,1.05,0.92); g.add(drum);
-    var drumBody=cyl(0.72,0.72,0.62,suit,0,0,0,drum); drumBody.rotation.x=Math.PI/2;
-    var drumSkin=cyl(0.66,0.66,0.08,0xfff8e1,0,0,0.33,drum); drumSkin.rotation.x=Math.PI/2;
-    ball(0.2,trim,0,0,0.4,drum);
-    [-1,1].forEach(function(sd){
-      var stick=cyl(0.05,0.05,0.8,0x8a5a33,0.55*sd,0.55,0.25,drum); stick.rotation.z=0.7*sd; stick.rotation.x=-0.5;
-      ball(0.13,0xffffff,0.82*sd,0.85,0.42,drum);
-    });
-    g.userData.weapon=drum;
-  } else { // ねこ耳＋杖
-    [-1,1].forEach(function(sd){
-      var ear=new THREE.Mesh(new THREE.ConeGeometry(0.3,0.72,4),new THREE.MeshLambertMaterial({color:0xf3e5d8}));
-      ear.position.set(0.42*sd,0.78,-0.02); ear.rotation.z=-0.22*sd; ear.scale.z=0.55; head.add(ear);
-      var inner=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.42,4),new THREE.MeshLambertMaterial({color:0xffa4b8}));
-      inner.position.set(0.42*sd,0.72,0.12); inner.rotation.z=-0.22*sd; inner.scale.z=0.4; head.add(inner);
-      // ひげ
-      var w1=box(0.42,0.035,0.03,0x90a4ae,0.62*sd,0.02,0.52,head); w1.rotation.z=0.15*sd;
-      var w2=box(0.42,0.035,0.03,0x90a4ae,0.62*sd,-0.12,0.52,head); w2.rotation.z=-0.15*sd;
-    });
-    ball(0.09,0xff8fab,0,0.02,0.64,head);
-    var staff=new THREE.Group(); staff.position.set(0.85,1.35,0.55); staff.rotation.z=-0.18; g.add(staff);
-    cyl(0.07,0.09,2.3,0x6d4c2f,0,0,0,staff);
-    var crystal=new THREE.Mesh(new THREE.OctahedronGeometry(0.42),new THREE.MeshLambertMaterial({color:0x81d4fa}));
-    crystal.position.y=1.45; staff.add(crystal); g.userData.crystal=crystal;
-    var halo=new THREE.Mesh(new THREE.TorusGeometry(0.55,0.06,8,24),new THREE.MeshBasicMaterial({color:0xb3e5fc,transparent:true,opacity:0.8}));
-    halo.rotation.x=Math.PI/2.4; halo.position.y=1.45; staff.add(halo);
+    var staff=new THREE.Group(); staff.position.set(0.88,1.45,0.5); staff.rotation.z=-0.16; g.add(staff);
+    cyl(0.06,0.08,2.5,armorDark,0,0,0,staff);
+    var crystal=new THREE.Mesh(new THREE.OctahedronGeometry(0.45),new THREE.MeshBasicMaterial({color:0x82f4ff}));
+    crystal.position.y=1.55; crystal.scale.y=1.6; staff.add(crystal); g.userData.crystal=crystal;
+    var halo=new THREE.Mesh(new THREE.TorusGeometry(0.58,0.05,8,24),new THREE.MeshBasicMaterial({color:0x00e5ff,transparent:true,opacity:0.85}));
+    halo.rotation.x=Math.PI/2.4; halo.position.y=1.55; staff.add(halo);
     g.userData.weapon=staff;
   }
-  // レアリティ/進化の見た目変化
-  if(rarity==='L'||evo>=1){ // 王冠（進化1 or レジェンダリー）
-    var crownY=base==='bolt'?0.62:0.82;
-    cyl(0.4,0.48,0.3,0xffd600,0,crownY,-0.05,head);
-    for(var ci=0;ci<4;ci++){ var ang=ci/4*Math.PI*2+0.4;
-      var spike=new THREE.Mesh(new THREE.ConeGeometry(0.11,0.34,6),new THREE.MeshLambertMaterial({color:0xffd600}));
-      spike.position.set(Math.cos(ang)*0.38,crownY+0.3,-0.05+Math.sin(ang)*0.38); head.add(spike); }
-    ball(0.11,0xff1744,0,crownY,0.42,head);
-  }
-  if(evo>=2){ // 進化2: オーラリング＋少し大きく
-    var aura=new THREE.Mesh(new THREE.TorusGeometry(1.55,0.09,8,36),
-      new THREE.MeshBasicMaterial({color:0xffd600,transparent:true,opacity:0.75}));
+  // レアリティ/進化のオーラ（E以上は常時、進化で強化）
+  if(rarity==='E'||rarity==='L'||evo>=1){
+    var aura=new THREE.Mesh(new THREE.TorusGeometry(1.6,0.07,8,36),
+      new THREE.MeshBasicMaterial({color:trim,transparent:true,opacity:rarity==='L'?0.95:0.65}));
     aura.rotation.x=Math.PI/2; aura.position.y=0.55; g.add(aura); g.userData.aura=aura;
-    var aura2=new THREE.Mesh(new THREE.TorusGeometry(1.25,0.06,8,36),
-      new THREE.MeshBasicMaterial({color:trim,transparent:true,opacity:0.7}));
-    aura2.rotation.x=Math.PI/2.6; aura2.position.y=1.5; g.add(aura2); g.userData.aura2=aura2;
-    g.scale.setScalar(1.14);
-  } else if(evo===1){ g.scale.setScalar(1.07); }
+  }
+  if(rarity==='L'||evo>=2){
+    var aura2=new THREE.Mesh(new THREE.TorusGeometry(1.3,0.06,8,36),
+      new THREE.MeshBasicMaterial({color:suit,transparent:true,opacity:0.8}));
+    aura2.rotation.x=Math.PI/2.6; aura2.position.y=1.6; g.add(aura2); g.userData.aura2=aura2;
+  }
+  if(evo>=2){ g.scale.setScalar(1.14); }
+  else if(evo===1){ g.scale.setScalar(1.07); }
   g.userData.head=head; g.userData.parts={armL:armL,armR:armR};
   g.userData.base=base; g.userData.evo=evo; g.userData.rarity=rarity;
   return g;
@@ -1342,50 +1471,57 @@ function makeTower(type,ownerColor,unitColor,rarity,evo){
 // ===== アバター（ロブロ風ブロックキャラ）=====
 function makeAvatar(color,skin){
   var sk=skinDef(skin);
-  var bodyCol=(sk&&sk.color)?sk.color:(color||'#ff5252');
+  var bodyCol=(sk&&sk.color)?sk.color:(color||'#37474f');
   var g=new THREE.Group();
   var mat=parseInt(String(bodyCol).slice(1),16);
-  var accent=(sk&&sk.accent)?parseInt(String(sk.accent).slice(1),16):(/rainbow/.test(String((sk&&sk.id)||skin||''))?0xff40a0:0xffb300);
-  box(1.15,1.2,0.62,mat,0,1.18,0,g);                      // 胴体（スキン色の服）
-  box(0.7,0.7,0.12,0xffffff,0,1.25,0.34,g);               // 胸のワンポイント
-  box(0.85,1.0,0.4,accent,0,1.2,-0.52,g);                 // リュック
-  var head=new THREE.Mesh(new THREE.BoxGeometry(0.82,0.82,0.82),new THREE.MeshLambertMaterial({color:0xffd9b3}));
+  var accent=(sk&&sk.accent)?parseInt(String(sk.accent).slice(1),16):(/rainbow|prism/.test(String((sk&&sk.id)||skin||''))?0xff2ea6:0x00e5ff);
+  var armorDark=0x141c33;
+  box(1.15,1.2,0.62,armorDark,0,1.18,0,g);                 // 胴体アーマー
+  box(1.2,0.55,0.68,mat,0,1.5,0,g);                        // 胸プレート（スキン色）
+  var core=new THREE.Mesh(new THREE.OctahedronGeometry(0.17),new THREE.MeshBasicMaterial({color:accent}));
+  core.position.set(0,1.5,0.4); g.add(core);
+  box(0.85,1.0,0.4,armorDark,0,1.25,-0.52,g);              // ジェットパック
+  var th1=new THREE.Mesh(new THREE.SphereGeometry(0.13,10,8),new THREE.MeshBasicMaterial({color:0x00e5ff}));
+  th1.position.set(-0.22,0.72,-0.72); g.add(th1);
+  var th2=th1.clone(); th2.position.x=0.22; g.add(th2);
+  var head=new THREE.Mesh(new THREE.BoxGeometry(0.82,0.82,0.82),new THREE.MeshLambertMaterial({color:0x1a2440}));
   head.position.y=2.22; g.add(head);
+  var visor=new THREE.Mesh(new THREE.BoxGeometry(0.66,0.16,0.06),new THREE.MeshBasicMaterial({color:accent}));
+  visor.position.set(0,2.3,0.43); g.add(visor);
+  box(0.5,0.24,0.4,armorDark,0,1.98,0.28,g);               // マスク
   var hat=(sk&&sk.hat)||'';
   var skinId=String((sk&&sk.id)||skin||'');
   if(!hat&&/gold|king|crown/.test(skinId)) hat='crown';
   if(!hat&&/cat|rabbit|ears/.test(skinId)) hat='ears';
   if(hat==='crown'){
-    cyl(0.42,0.5,0.34,0xffd600,0,2.78,0,g);
+    cyl(0.42,0.5,0.34,0xffb300,0,2.78,0,g);
     for(var ci=0;ci<4;ci++){ var ang=ci/4*Math.PI*2+0.4;
-      var spike=new THREE.Mesh(new THREE.ConeGeometry(0.12,0.36,6),new THREE.MeshLambertMaterial({color:0xffd600}));
+      var spike=new THREE.Mesh(new THREE.ConeGeometry(0.12,0.36,6),new THREE.MeshLambertMaterial({color:0xffb300}));
       spike.position.set(Math.cos(ang)*0.4,3.1,Math.sin(ang)*0.4); g.add(spike); }
-    ball(0.12,0xff1744,0,2.78,0.48,g);
-  } else if(hat==='ears'){
+    var gem=new THREE.Mesh(new THREE.SphereGeometry(0.12,10,8),new THREE.MeshBasicMaterial({color:0xff1744}));
+    gem.position.set(0,2.78,0.48); g.add(gem);
+  } else if(hat==='ears'){ // ブレードホーン
     [-1,1].forEach(function(sd){
-      var ear=new THREE.Mesh(new THREE.ConeGeometry(0.26,0.66,4),new THREE.MeshLambertMaterial({color:mat}));
-      ear.position.set(0.3*sd,2.85,0); ear.rotation.z=-0.2*sd; ear.scale.z=0.55; g.add(ear);
-      var inner=new THREE.Mesh(new THREE.ConeGeometry(0.13,0.38,4),new THREE.MeshLambertMaterial({color:0xffa4b8}));
-      inner.position.set(0.3*sd,2.8,0.13); inner.rotation.z=-0.2*sd; inner.scale.z=0.4; g.add(inner);
+      var horn=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.85,6),new THREE.MeshLambertMaterial({color:mat}));
+      horn.position.set(0.38*sd,2.9,-0.05); horn.rotation.z=-0.5*sd; g.add(horn);
     });
   } else {
-    box(0.9,0.3,0.9,(bodyCol==='#ffffff'?parseInt(String(color||'#ff5252').slice(1),16):mat),0,2.68,0,g); // キャップ
-    box(0.85,0.12,0.55,accent,0,2.55,0.62,g);             // つば
+    box(0.9,0.34,0.9,mat,0,2.68,0,g);                      // ヘルメット上部
+    var fin=box(0.08,0.55,0.75,accent,0,3.05,-0.08,g); fin.rotation.x=-0.2;
+    fin.material=new THREE.MeshBasicMaterial({color:accent});
   }
-  ball(0.075,0x222222,-0.18,2.28,0.43,g); ball(0.075,0x222222,0.18,2.28,0.43,g);
-  ball(0.11,0xffa4b8,-0.32,2.08,0.4,g); ball(0.11,0xffa4b8,0.32,2.08,0.4,g);
-  box(0.3,0.08,0.06,0xb5654d,0,2.02,0.43,g);              // 口
-  var armL=box(0.34,1.05,0.46,mat,-0.76,1.22,0,g), armR=box(0.34,1.05,0.46,mat,0.76,1.22,0,g);
-  ball(0.2,0xffd9b3,-0.76,0.62,0,g); ball(0.2,0xffd9b3,0.76,0.62,0,g);
-  var legL=box(0.44,0.6,0.55,0x3f51b5,-0.28,0.35,0,g), legR=box(0.44,0.6,0.55,0x3f51b5,0.28,0.35,0,g);
-  box(0.48,0.22,0.78,0xffffff,-0.28,0.1,0.1,g); box(0.48,0.22,0.78,0xffffff,0.28,0.1,0.1,g); // スニーカー
+  var armL=box(0.34,1.05,0.46,armorDark,-0.76,1.22,0,g), armR=box(0.34,1.05,0.46,armorDark,0.76,1.22,0,g);
+  ball(0.2,mat,-0.76,1.72,0,g); ball(0.2,mat,0.76,1.72,0,g); // 肩
+  var legL=box(0.44,0.6,0.55,armorDark,-0.28,0.35,0,g), legR=box(0.44,0.6,0.55,armorDark,0.28,0.35,0,g);
+  var b1=box(0.48,0.2,0.78,accent,-0.28,0.1,0.1,g); b1.material=new THREE.MeshBasicMaterial({color:accent});
+  var b2=box(0.48,0.2,0.78,accent,0.28,0.1,0.1,g); b2.material=new THREE.MeshBasicMaterial({color:accent});
   blobShadow(0.95,g,0.05);
   g.userData.parts={armL:armL,armR:armR,legL:legL,legR:legR};
   return g;
 }
 var avatarMeshes={};
 // 自分のアバター（3Dロビーで操作する）
-var lobbyAvatar=makeAvatar('#ff5252');
+var lobbyAvatar=makeAvatar('#00b0ff');
 lobbyAvatar.position.set(LOBBY.x,0,LOBBY.z+13); scene.add(lobbyAvatar);
 var lobbyAvatarKey='';
 function refreshMyLobbyAvatar(force){
@@ -1396,9 +1532,9 @@ function refreshMyLobbyAvatar(force){
   lobbyAvatarKey=key;
   var pos=lobbyAvatar.position.clone(), rot=lobbyAvatar.rotation.y, vis=lobbyAvatar.visible;
   scene.remove(lobbyAvatar);
-  lobbyAvatar=makeAvatar('#ff5252',skin);
+  lobbyAvatar=makeAvatar('#00b0ff',skin);
   lobbyAvatar.position.copy(pos); lobbyAvatar.rotation.y=rot; lobbyAvatar.visible=vis;
-  var tag=makeLabel('⭐ '+name); tag.scale.set(3.6,0.9,1); tag.position.y=3.45; lobbyAvatar.add(tag);
+  var tag=makeLabel('◆ '+name); tag.scale.set(3.6,0.9,1); tag.position.y=3.45; lobbyAvatar.add(tag);
   scene.add(lobbyAvatar);
 }
 var myPos=new THREE.Vector3(0,0,20), myVy=0, myRy=0, onGround=true, walkPhase=0;
@@ -1426,44 +1562,43 @@ var facilities=[], facilityHitMeshes=[], lobbyMeshes={}, lobbyAnim={};
 var nearestFacility=null;
 (function buildLobby(){
   var OX=LOBBY.x, OZ=LOBBY.z;
-  var grass=new THREE.Mesh(new THREE.CircleGeometry(38,40),new THREE.MeshLambertMaterial({color:0x63b84a}));
+  var grass=new THREE.Mesh(new THREE.CircleGeometry(38,40),new THREE.MeshLambertMaterial({color:0x070d20}));
   grass.rotation.x=-Math.PI/2; grass.position.set(OX,-0.06,OZ); scene.add(grass);
   var plaza=new THREE.Mesh(new THREE.CircleGeometry(26,44),
-    new THREE.MeshLambertMaterial({map:checkerTexture('#ffe0a3','#f2c979',9)}));
+    new THREE.MeshLambertMaterial({map:checkerTexture('#0d1734','#091126',9)}));
   plaza.rotation.x=-Math.PI/2; plaza.position.set(OX,0.02,OZ); scene.add(plaza);
   var rimRing=new THREE.Mesh(new THREE.RingGeometry(25.4,26.3,48),
-    new THREE.MeshBasicMaterial({color:0xffb300,side:THREE.DoubleSide}));
+    new THREE.MeshBasicMaterial({color:0x00e5ff,side:THREE.DoubleSide}));
   rimRing.rotation.x=-Math.PI/2; rimRing.position.set(OX,0.06,OZ); scene.add(rimRing);
   // 噴水
   var f=new THREE.Group(); f.position.set(OX,0,OZ); scene.add(f);
-  cyl(3.4,3.7,0.9,0xeceff1,0,0.45,0,f);
-  var water=cyl(3.05,3.05,0.22,0x4fc3f7,0,0.92,0,f);
-  water.material=new THREE.MeshBasicMaterial({color:0x4fc3f7,transparent:true,opacity:0.85});
-  cyl(0.45,0.7,2.2,0xcfd8dc,0,1.6,0,f);
-  cyl(1.25,0.8,0.4,0xeceff1,0,2.75,0,f);
-  var drop=ball(0.42,0x81d4fa,0,3.45,0,f);
-  drop.material=new THREE.MeshBasicMaterial({color:0x81d4fa,transparent:true,opacity:0.9});
+  cyl(3.4,3.7,0.9,0x16224a,0,0.45,0,f);
+  var water=cyl(3.05,3.05,0.22,0x00e5ff,0,0.92,0,f);
+  water.material=new THREE.MeshBasicMaterial({color:0x00e5ff,transparent:true,opacity:0.35});
+  cyl(0.45,0.7,2.2,0x1d2b57,0,1.6,0,f);
+  cyl(1.25,0.8,0.4,0x16224a,0,2.75,0,f);
+  var drop=new THREE.Mesh(new THREE.OctahedronGeometry(0.62),new THREE.MeshBasicMaterial({color:0xff2ea6}));
+  drop.position.y=3.6; drop.scale.y=1.6; f.add(drop);
   lobbyAnim.fountainWater=water; lobbyAnim.fountainDrop=drop;
   blobShadow(4,f,0.05);
   // 木・家・街灯・花
   [[-22,-14],[22,-14],[-24,8],[24,8],[-14,-21],[14,-21],[0,-24],[-23,-3],[23,-3]].forEach(function(q,i){
     if(i%3===0){ var h=new THREE.Group(); h.position.set(OX+q[0],0,OZ+q[1]); h.rotation.y=Math.atan2(-q[0],-q[1]);
-      box(4.2,3,3.6,[0xfff3e0,0xffe0ec,0xe3f2fd][i%3],0,1.5,0,h);
-      var rf=new THREE.Mesh(new THREE.ConeGeometry(3.6,2,4),new THREE.MeshLambertMaterial({color:[0xe53935,0xfb8c00,0x5e35b1][i%3]}));
+      box(4.2,3,3.6,[0x16224a,0x1d1440,0x0f2a44][i%3],0,1.5,0,h);
+      var rf=new THREE.Mesh(new THREE.ConeGeometry(3.6,2,4),new THREE.MeshLambertMaterial({color:[0x0a0f24,0x120a30,0x081c33][i%3]}));
       rf.position.y=4; rf.rotation.y=Math.PI/4; h.add(rf);
-      box(1,1.8,0.14,0x6d4c2f,0,0.9,1.85,h); box(0.85,0.85,0.14,0xb3e5fc,-1.2,1.8,1.85,h); box(0.85,0.85,0.14,0xb3e5fc,1.2,1.8,1.85,h);
+      box(1,1.8,0.14,0x05070f,0,0.9,1.85,h); var lw1=box(0.85,0.85,0.14,0x00e5ff,-1.2,1.8,1.85,h); lw1.material=new THREE.MeshBasicMaterial({color:0x00e5ff}); var lw2=box(0.85,0.85,0.14,0xff2ea6,1.2,1.8,1.85,h); lw2.material=new THREE.MeshBasicMaterial({color:0xff2ea6});
       blobShadow(3.2,h); scene.add(h);
     } else makeTree(OX+q[0],OZ+q[1],i%2===0);
   });
   for(var li=0;li<8;li++){ var la=li/8*Math.PI*2+0.4, lx=OX+Math.cos(la)*21, lz=OZ+Math.sin(la)*21;
-    cyl(0.09,0.12,3.4,0x546e7a,lx,1.7,lz);
-    var lamp=ball(0.34,0xfff59d,lx,3.6,lz);
-    lamp.material=new THREE.MeshBasicMaterial({color:0xfff59d});
+    cyl(0.09,0.12,3.4,0x2a3557,lx,1.7,lz);
+    var lamp=ball(0.3,0x00e5ff,lx,3.6,lz);
+    lamp.material=new THREE.MeshBasicMaterial({color:0x00e5ff});
   }
   for(var fi=0;fi<46;fi++){ var fa=rnd()*Math.PI*2, fr=17+rnd()*8;
     var fx=OX+Math.cos(fa)*fr, fz=OZ+Math.sin(fa)*fr;
-    cyl(0.04,0.04,0.45,0x2e9e4f,fx,0.22,fz);
-    ball(0.2,[0xff6fa5,0xffd54f,0xffffff,0xba68c8][fi%4],fx,0.52,fz);
+    var lcr=new THREE.Mesh(new THREE.OctahedronGeometry(0.26),new THREE.MeshBasicMaterial({color:[0x00e5ff,0xff2ea6,0xaa00ff,0x69f0ae][fi%4]})); lcr.position.set(fx,0.5,fz); lcr.scale.y=1.8; scene.add(lcr);
   }
   function addFacility(id,panel,label,x,z,build,labelY){
     var g=new THREE.Group(); g.position.set(OX+x,0,OZ+z);
@@ -1478,49 +1613,48 @@ var nearestFacility=null;
     hit.userData.facility=fac; facilityHitMeshes.push(hit); facilities.push(fac);
     return fac;
   }
-  addFacility('play','panelPlay','🚪 あそぶ',0,-17.5,function(g){ // 光るプレイポータル
-    box(1.1,6.4,1.1,0x5e35b1,-2.6,3.2,0,g); box(1.1,6.4,1.1,0x5e35b1,2.6,3.2,0,g);
-    box(6.6,1.2,1.3,0x7e57c2,0,6.7,0,g);
+  addFacility('play','panelPlay','🚪 出撃',0,-17.5,function(g){ // 光るプレイポータル
+    box(1.1,6.4,1.1,0x141c33,-2.6,3.2,0,g); box(1.1,6.4,1.1,0x141c33,2.6,3.2,0,g);
+    box(6.6,1.2,1.3,0x1d2b57,0,6.7,0,g);
     var portal=new THREE.Mesh(new THREE.PlaneGeometry(4.3,5.6),
-      new THREE.MeshBasicMaterial({color:0x69f0ae,transparent:true,opacity:0.55,side:THREE.DoubleSide}));
+      new THREE.MeshBasicMaterial({color:0x00e5ff,transparent:true,opacity:0.45,side:THREE.DoubleSide}));
     portal.position.y=3; g.add(portal); lobbyAnim.portal=portal;
     var ringM=new THREE.Mesh(new THREE.TorusGeometry(2.5,0.16,10,36),
-      new THREE.MeshBasicMaterial({color:0xffd600}));
+      new THREE.MeshBasicMaterial({color:0xff2ea6}));
     ringM.position.y=3.1; g.add(ringM); lobbyAnim.portalRing=ringM;
-    ball(0.6,0xffd600,-2.6,7.6,0,g); ball(0.6,0xffd600,2.6,7.6,0,g);
+    var pb1=ball(0.5,0x00e5ff,-2.6,7.6,0,g); pb1.material=new THREE.MeshBasicMaterial({color:0x00e5ff}); var pb2=ball(0.5,0xff2ea6,2.6,7.6,0,g); pb2.material=new THREE.MeshBasicMaterial({color:0xff2ea6});
   },8.9);
   addFacility('gacha','panelGacha','🎰 ガチャ',-13,-10,function(g){ // ガチャ台
-    box(2.6,2.2,2.6,0xe64a19,0,1.1,0,g);
+    box(2.6,2.2,2.6,0x2a1030,0,1.1,0,g);
     var glass=ball(1.65,0xb3e5fc,0,3.7,0,g);
-    glass.material=new THREE.MeshBasicMaterial({color:0xb3e5fc,transparent:true,opacity:0.35});
+    glass.material=new THREE.MeshBasicMaterial({color:0x00e5ff,transparent:true,opacity:0.22});
     var balls=new THREE.Group(); balls.position.y=3.55; g.add(balls);
-    var cols=[0xff5252,0xffd54f,0x69f0ae,0x40c4ff,0xea80fc,0xffab40];
+    var cols=[0xff1744,0xffb300,0x69f0ae,0x00e5ff,0xd500f9,0xff6d00];
     for(var bi=0;bi<14;bi++){ var ba=rnd()*Math.PI*2, br=rnd()*1.05;
       ball(0.34,cols[bi%6],Math.cos(ba)*br,(rnd()-0.5)*1.5,Math.sin(ba)*br,balls); }
     lobbyAnim.gachaBalls=balls;
-    cyl(1.1,1.35,0.5,0xffb300,0,5.35,0,g);
-    ball(0.5,0xffd600,0,5.9,0,g);
-    box(1.1,0.8,0.2,0x37474f,0,1.35,1.35,g);
-    var crank=cyl(0.34,0.34,0.3,0xffd600,0,0.75,1.4,g); crank.rotation.x=Math.PI/2;
+    cyl(1.1,1.35,0.5,0x141c33,0,5.35,0,g);
+    var gtop=ball(0.5,0xff2ea6,0,5.9,0,g); gtop.material=new THREE.MeshBasicMaterial({color:0xff2ea6});
+    box(1.1,0.8,0.2,0x05070f,0,1.35,1.35,g);
+    var crank=cyl(0.34,0.34,0.3,0xffb300,0,0.75,1.4,g); crank.rotation.x=Math.PI/2;
   },7.5);
-  addFacility('units','panelUnits','🃏 ユニット',13,-10,function(g){ // ユニット台座
-    cyl(1.9,2.3,1.1,0x0288d1,0,0.55,0,g);
-    cyl(1.55,1.55,0.35,0xffd600,0,1.25,0,g);
-    var hero=makeTower('bolt','#ffffff','#42a5f5','R',1);
+  addFacility('units','panelUnits','🃏 部隊編成',13,-10,function(g){ // ユニット台座
+    cyl(1.9,2.3,1.1,0x141c33,0,0.55,0,g);
+    var ped=cyl(1.55,1.55,0.35,0x00e5ff,0,1.25,0,g); ped.material=new THREE.MeshBasicMaterial({color:0x00e5ff});
+    var hero=makeTower('bolt','#ffffff','#00b0ff','L',1);
     hero.position.y=1.42; hero.scale.setScalar(1.15); g.add(hero);
     lobbyAnim.unitHero=hero;
   });
   addFacility('quests','panelQuests','📋 クエスト',-16.5,2,function(g){ // 掲示板
-    box(0.35,4.6,0.35,0x8a5a33,-1.9,2.3,0,g); box(0.35,4.6,0.35,0x8a5a33,1.9,2.3,0,g);
-    box(4.6,3,0.3,0xa9744f,0,3.1,0,g);
-    var roof=box(5.2,0.3,1.6,0x7b1fa2,0,4.85,0.2,g); roof.rotation.x=0.18;
+    box(0.35,4.6,0.35,0x2a3557,-1.9,2.3,0,g); box(0.35,4.6,0.35,0x2a3557,1.9,2.3,0,g);
+    box(4.6,3,0.3,0x101a38,0,3.1,0,g);
+    var roof=box(5.2,0.3,1.6,0xaa00ff,0,4.85,0.2,g); roof.rotation.x=0.18; roof.material=new THREE.MeshBasicMaterial({color:0xaa00ff});
     [[-1.4,3.7],[0,3.85],[1.4,3.65],[-0.75,2.55],[0.8,2.5]].forEach(function(q,i){
-      var paper=box(1.05,1.25,0.08,i%2?0xfff8e1:0xffffff,q[0],q[1],0.22,g); paper.rotation.z=(i-2)*0.06;
-      ball(0.09,0xe53935,q[0],q[1]+0.55,0.3,g);
+      var paper=box(1.05,1.25,0.08,i%2?0x00e5ff:0xff2ea6,q[0],q[1],0.22,g); paper.rotation.z=(i-2)*0.06; paper.material=new THREE.MeshBasicMaterial({color:i%2?0x00e5ff:0xff2ea6,transparent:true,opacity:0.75});
     });
   });
-  addFacility('rank','panelRank','🏆 ランキング',16.5,2,function(g){ // トロフィー
-    box(3.6,0.8,3.6,0xfb8c00,0,0.4,0,g); box(2.7,0.8,2.7,0xffb300,0,1.2,0,g);
+  addFacility('rank','panelRank','🏆 戦績',16.5,2,function(g){ // トロフィー
+    box(3.6,0.8,3.6,0x141c33,0,0.4,0,g); box(2.7,0.8,2.7,0x1d2b57,0,1.2,0,g);
     cyl(0.4,0.65,0.9,0xffd600,0,2.05,0,g);
     cyl(1.35,0.75,1.7,0xffd600,0,3.35,0,g);
     [-1,1].forEach(function(sd){
@@ -1532,23 +1666,22 @@ var nearestFacility=null;
     star.position.y=4.85; g.add(star); lobbyAnim.rankStar=star;
   });
   addFacility('skins','panelSkins','🎨 スキン',-11,11.5,function(g){ // 鏡
-    box(0.35,3.6,0.35,0x8a5a33,-1.5,1.8,0,g); box(0.35,3.6,0.35,0x8a5a33,1.5,1.8,0,g);
-    var frame=new THREE.Mesh(new THREE.TorusGeometry(1.65,0.24,10,32),new THREE.MeshLambertMaterial({color:0xff40a0}));
+    box(0.35,3.6,0.35,0x2a3557,-1.5,1.8,0,g); box(0.35,3.6,0.35,0x2a3557,1.5,1.8,0,g);
+    var frame=new THREE.Mesh(new THREE.TorusGeometry(1.65,0.24,10,32),new THREE.MeshBasicMaterial({color:0xff2ea6}));
     frame.position.y=3.3; g.add(frame);
     var mirror=new THREE.Mesh(new THREE.CircleGeometry(1.55,32),
-      new THREE.MeshBasicMaterial({color:0xcfefff,transparent:true,opacity:0.85,side:THREE.DoubleSide}));
+      new THREE.MeshBasicMaterial({color:0x9fd8ff,transparent:true,opacity:0.5,side:THREE.DoubleSide}));
     mirror.position.y=3.3; g.add(mirror); lobbyAnim.mirror=mirror;
-    ball(0.34,0xffd54f,0,5.25,0,g);
+    var sm=ball(0.34,0x00e5ff,0,5.25,0,g); sm.material=new THREE.MeshBasicMaterial({color:0x00e5ff});
   });
-  addFacility('dex','panelDex','📖 図鑑',11,11.5,function(g){ // 大きな本
-    cyl(1.5,1.9,1,0x00897b,0,0.5,0,g);
+  addFacility('dex','panelDex','📖 データベース',11,11.5,function(g){ // 大きな本
+    cyl(1.5,1.9,1,0x141c33,0,0.5,0,g);
     var book=new THREE.Group(); book.position.y=2.2; book.rotation.x=-0.35; g.add(book);
-    var coverL=box(1.9,2.5,0.22,0x00695c,-0.92,0,0,book); coverL.rotation.y=0.32;
-    var coverR=box(1.9,2.5,0.22,0x00695c,0.92,0,0,book); coverR.rotation.y=-0.32;
-    var pageL=box(1.65,2.25,0.1,0xfff8e1,-0.85,0,0.16,book); pageL.rotation.y=0.32;
-    var pageR=box(1.65,2.25,0.1,0xffffff,0.85,0,0.16,book); pageR.rotation.y=-0.32;
-    ball(0.42,0x66bb4a,-0.85,0.35,0.35,book); ball(0.3,0xffd54f,0.85,0.4,0.35,book);
-    var emblem=new THREE.Mesh(new THREE.OctahedronGeometry(0.55),new THREE.MeshLambertMaterial({color:0xffd600}));
+    var coverL=box(1.9,2.5,0.22,0x101a38,-0.92,0,0,book); coverL.rotation.y=0.32;
+    var coverR=box(1.9,2.5,0.22,0x101a38,0.92,0,0,book); coverR.rotation.y=-0.32;
+    var pageL=box(1.65,2.25,0.1,0x00e5ff,-0.85,0,0.16,book); pageL.rotation.y=0.32; pageL.material=new THREE.MeshBasicMaterial({color:0x00e5ff,transparent:true,opacity:0.55});
+    var pageR=box(1.65,2.25,0.1,0xff2ea6,0.85,0,0.16,book); pageR.rotation.y=-0.32; pageR.material=new THREE.MeshBasicMaterial({color:0xff2ea6,transparent:true,opacity:0.55});
+    var emblem=new THREE.Mesh(new THREE.OctahedronGeometry(0.55),new THREE.MeshBasicMaterial({color:0x00e5ff}));
     emblem.position.set(0,0.3,-0.45); book.add(emblem);
     lobbyAnim.dexBook=book;
   });
@@ -1679,7 +1812,7 @@ function stepAvatar(dt){
   var wasAir=!onGround;
   myVy-=26*dt; myPos.y+=myVy*dt;
   if(myPos.y<=0){ myPos.y=0; myVy=0; onGround=true;
-    if(wasAir){ squash=0.3; burst(new THREE.Vector3(myPos.x,0.25,myPos.z),0xffffff,7,2.2,0.14); } }
+    if(wasAir){ squash=0.3; burst(new THREE.Vector3(myPos.x,0.25,myPos.z),0x00e5ff,9,2.4,0.14); } }
   squash+=(0-squash)*Math.min(1,dt*10);
   var mine=appMode==='lobby'?{g:lobbyAvatar}:avatarMeshes[myId];
   if(mine&&mine.g){
@@ -1712,20 +1845,20 @@ function popupText(text,x,y,z,color,scale){
   // 文字色を変えるため描き直し
   var cv=document.createElement('canvas'); cv.width=256; cv.height=64; var c=cv.getContext('2d');
   c.font='900 36px sans-serif'; c.textAlign='center';
-  c.lineWidth=8; c.strokeStyle='rgba(23,50,74,.85)'; c.strokeText(text,128,44);
+  c.lineWidth=8; c.strokeStyle='rgba(2,4,12,.9)'; c.strokeText(text,128,44);
   c.fillStyle=color||'#ffd600'; c.fillText(text,128,44);
   sp.material.map=new THREE.CanvasTexture(cv); sp.material.needsUpdate=true;
   var sc=scale||1; sp.scale.set(3.4*sc,0.85*sc,1); sp.position.set(x,y,z);
   scene.add(sp); popups.push({m:sp,life:1.15});
 }
 var projectiles=[], particles=[];
-var SHOT_COLOR={bolt:0xffeb3b,boom:0xffab40,frost:0x64ffda,cam:0xffeb3b,spk:0xea80fc,tv:0x64ffda};
+var SHOT_COLOR={bolt:0x00e5ff,boom:0xff6d00,frost:0x82f4ff,cam:0x00e5ff,spk:0xff2ea6,tv:0x82f4ff};
 function spawnShot(t,sh){
   sfx('shot');
   var from=new THREE.Vector3(t.position.x,2.7,t.position.z);
   var to=new THREE.Vector3(sh.x,1.3,sh.z);
   var color=SHOT_COLOR[baseOf(sh.type)]||SHOT_COLOR[sh.type]||0xffeb3b;
-  tracers.push({from:from,to:to,life:0.1,color:color});
+  tracers.push({from:from,to:to,life:0.16,color:color});
   var m=new THREE.Mesh(new THREE.SphereGeometry(baseOf(sh.type)==='frost'?0.34:(baseOf(sh.type)==='boom'?0.4:0.24),10,8),
     new THREE.MeshBasicMaterial({color:color}));
   m.position.copy(from); scene.add(m);
@@ -1750,12 +1883,12 @@ function syncMeshes(s){
   var seenE={}, seenT={};
   s.enemies.forEach(function(e){
     seenE[e.id]=true;
-    if(!enemyMeshes[e.id]){ var m=makeSlime(e.r,e.kind); scene.add(m); enemyMeshes[e.id]={g:m,tx:e.x,tz:e.z,ang:e.ang,kind:e.kind,phase:Math.random()*6}; m.position.set(e.x,0,e.z); if(e.kind==='boss'){ burst(new THREE.Vector3(e.x,2,e.z),0xffd600,26,6,0.28); shockRing(new THREE.Vector3(e.x,0,e.z),0xff5252,7); } }
+    if(!enemyMeshes[e.id]){ var m=makeSlime(e.r,e.kind); scene.add(m); enemyMeshes[e.id]={g:m,tx:e.x,tz:e.z,ang:e.ang,kind:e.kind,phase:Math.random()*6}; m.position.set(e.x,0,e.z); if(e.kind==='boss'){ burst(new THREE.Vector3(e.x,2.5,e.z),0xff1744,42,8,0.3); shockRing(new THREE.Vector3(e.x,0,e.z),0xff1744,8); shockRing(new THREE.Vector3(e.x,0,e.z),0xaa00ff,5.5); } }
     var o=enemyMeshes[e.id]; o.tx=e.x; o.tz=e.z; o.ang=e.ang;
     var pct=Math.max(0,e.hp/e.maxHp), fg=o.g.userData.barFg;
-    fg.scale.x=(o.g.userData.barW||2)*Math.max(0.02,pct); fg.material.color.setHex(pct>0.4?0x4caf50:0xf44336);
+    fg.scale.x=(o.g.userData.barW||2)*Math.max(0.02,pct); fg.material.color.setHex(pct>0.4?0x69f0ae:0xff1744);
   });
-  Object.keys(enemyMeshes).forEach(function(id){ if(!seenE[id]){ var o=enemyMeshes[id]; burst(o.g.position.clone().add(new THREE.Vector3(0,1.4,0)),o.kind==='boss'?0xffd600:0xffffff,o.kind==='boss'?40:12,o.kind==='boss'?8:4,0.22); scene.remove(o.g); delete enemyMeshes[id];} });
+  Object.keys(enemyMeshes).forEach(function(id){ if(!seenE[id]){ var o=enemyMeshes[id]; burst(o.g.position.clone().add(new THREE.Vector3(0,1.4,0)),o.kind==='boss'?0xff1744:(o.kind==='tank'?0xffab40:0xaa00ff),o.kind==='boss'?60:16,o.kind==='boss'?9:5,0.24); if(o.kind==='boss') shockRing(o.g.position.clone(),0xffd600,9); scene.remove(o.g); delete enemyMeshes[id];} });
   s.towers.forEach(function(t){
     seenT[t.id]=true;
     var tEvo=(t.evo!==undefined?t.evo:((t.owner===myId&&myProfile&&myProfile.units&&myProfile.units[t.unitId])?(myProfile.units[t.unitId].evo||0):0));
@@ -1829,7 +1962,7 @@ function handleTap(e){
   var p=groundPoint(e); if(!p) return;
   var gx=Math.round(p.x/4)*4, gz=Math.round(p.z/4)*4;
   for(var i=0;i<state.towers.length;i++){ var t=state.towers[i];
-    if(Math.hypot(t.x-gx,t.z-gz)<2.1){ selectedTowerId=t.id; notice((t.owner===myId?'自分の':'友達の')+'ヒーロー Lv'+t.lv+(t.owner===myId?'':'（操作は持ち主だけ）')); refreshSelButtons(); showRange(t); return; } }
+    if(Math.hypot(t.x-gx,t.z-gz)<2.1){ selectedTowerId=t.id; notice((t.owner===myId?'自軍':'味方')+'ユニット Lv'+t.lv+(t.owner===myId?'':'（操作は所有者のみ）')); refreshSelButtons(); showRange(t); return; } }
   selectedTowerId=null; hideRange();
   socket.emit('place',{type:selectedShop,x:gx,z:gz});
 }
@@ -1856,7 +1989,7 @@ function updateGhost(e){
   var ok=Math.abs(gx)<=34&&Math.abs(gz)<=20&&distToPath(gx,gz)>=3.2&&!occupied&&myMoney()>=u.cost;
   ghostGroup.position.set(gx,0,gz);
   ghostRing.scale.set(u.range,u.range,1);
-  var col=ok?0x37c978:0xe53935;
+  var col=ok?0x00e5ff:0xff1744;
   ghostBox.material.color.setHex(col); ghostRing.material.color.setHex(col);
   ghostGroup.visible=true;
 }
@@ -1864,8 +1997,8 @@ addEventListener('pointermove',function(e){ if(!dragging) updateGhost(e); });
 var rangeRing=null;
 function showRange(t){
   hideRange();
-  rangeRing=new THREE.Mesh(new THREE.RingGeometry(t.range-0.25,t.range,40),new THREE.MeshBasicMaterial({color:0xffe082,side:THREE.DoubleSide,transparent:true,opacity:0.7}));
-  var fill=new THREE.Mesh(new THREE.CircleGeometry(t.range,40),new THREE.MeshBasicMaterial({color:0xffe082,transparent:true,opacity:0.1}));
+  rangeRing=new THREE.Mesh(new THREE.RingGeometry(t.range-0.25,t.range,40),new THREE.MeshBasicMaterial({color:0x00e5ff,side:THREE.DoubleSide,transparent:true,opacity:0.8}));
+  var fill=new THREE.Mesh(new THREE.CircleGeometry(t.range,40),new THREE.MeshBasicMaterial({color:0x00e5ff,transparent:true,opacity:0.08}));
   fill.rotation.x=-Math.PI/2; fill.position.y=-0.02; rangeRing.add(fill);
   rangeRing.rotation.x=-Math.PI/2; rangeRing.position.set(t.x,0.15,t.z); scene.add(rangeRing);
 }
@@ -1887,7 +2020,7 @@ function loop(){
   requestAnimationFrame(loop);
   var dt=Math.min(clock.getDelta(),0.05);
   stepAvatar(dt);
-  // 敵の補間（カクつき防止）＋ぷるぷる歩行
+  // 敵の補間（カクつき防止）＋歩行アニメ
   var smooth=1-Math.exp(-dt*13);
   Object.keys(enemyMeshes).forEach(function(id){ var o=enemyMeshes[id];
     if(Math.hypot(o.tx-o.g.position.x,o.tz-o.g.position.z)>9){ o.g.position.x=o.tx; o.g.position.z=o.tz; }
@@ -1897,7 +2030,7 @@ function loop(){
     o.phase+=dt*(o.kind==='fast'?16:(o.kind==='boss'?5:10));
     var bd=o.g.userData.body, sq=Math.sin(o.phase);
     if(bd){ bd.position.y=Math.abs(sq)*0.22;
-      bd.scale.set(1+sq*0.09,1-sq*0.13,1+sq*0.09); // 潰れ伸び
+      bd.scale.set(1+sq*0.03,1-sq*0.045,1+sq*0.03); // 重厚な上下動
       bd.rotation.z=sq*0.06; }
     if(o.g.userData.wings){ var flap=Math.sin(o.phase*2.2)*0.75;
       o.g.userData.wings[0].rotation.z=flap; o.g.userData.wings[1].rotation.z=-flap; }
@@ -1912,7 +2045,7 @@ function loop(){
     if(lobbyAnim.gachaBalls) lobbyAnim.gachaBalls.rotation.y+=dt*0.9;
     if(lobbyAnim.unitHero) lobbyAnim.unitHero.rotation.y+=dt*1.1;
     if(lobbyAnim.rankStar){ lobbyAnim.rankStar.rotation.y+=dt*2.4; lobbyAnim.rankStar.position.y=4.85+Math.sin(lt*3)*0.16; }
-    if(lobbyAnim.fountainDrop) lobbyAnim.fountainDrop.position.y=3.45+Math.abs(Math.sin(lt*4))*0.35;
+    if(lobbyAnim.fountainDrop){ lobbyAnim.fountainDrop.position.y=3.6+Math.abs(Math.sin(lt*4))*0.35; lobbyAnim.fountainDrop.rotation.y+=dt*2.6; }
     if(lobbyAnim.fountainWater){ var ws=1+Math.sin(lt*3)*0.03; lobbyAnim.fountainWater.scale.set(ws,1,ws); }
     if(lobbyAnim.dexBook) lobbyAnim.dexBook.rotation.y=Math.sin(lt*1.4)*0.22;
     if(appMode==='lobby') updateNearestFacility();
@@ -1932,6 +2065,8 @@ function loop(){
   // 雲・ポータル・旗のアニメーション
   clouds.forEach(function(c,i){ c.position.x+=dt*(1.1+i*0.12); if(c.position.x>85) c.position.x=-85; });
   if(window._portal) window._portal.material.opacity=0.42+Math.sin(performance.now()*0.005)*0.18;
+  if(window._baseCore){ window._baseCore.rotation.y+=dt*2.2; window._baseCore.position.y=5.6+Math.sin(performance.now()*0.003)*0.25; }
+  if(window._stars) window._stars.position.set(camera.position.x,0,camera.position.z);
   if(window._baseFlag) window._baseFlag.rotation.y=Math.sin(performance.now()*0.006)*0.35;
   // 道アローの流れ
   var arrowT=(performance.now()*0.004)%window._pathTotal;
@@ -1946,9 +2081,9 @@ function loop(){
   // 弾
   for(var pi=projectiles.length-1;pi>=0;pi--){ var pr=projectiles[pi]; pr.t+=dt/pr.dur;
     if(pr.t>=1){ scene.remove(pr.m);
-      burst(pr.to,pr.slow?0x81d4fa:0xffd54f,pr.splash?16:7,pr.splash?5:3,0.17);
-      if(pr.splash) shockRing(pr.to,0xea80fc,pr.splash);
-      if(pr.slow) shockRing(pr.to,0x4fc3f7,2.6);
+      burst(pr.to,pr.slow?0x82f4ff:0xffab40,pr.splash?22:10,pr.splash?6:3.6,0.19);
+      if(pr.splash) shockRing(pr.to,0xff6d00,pr.splash);
+      if(pr.slow) shockRing(pr.to,0x00e5ff,2.8);
       projectiles.splice(pi,1); }
     else { pr.m.position.lerpVectors(pr.from,pr.to,pr.t); pr.m.position.y+=Math.sin(pr.t*Math.PI)*0.7; } }
   // パーティクル
