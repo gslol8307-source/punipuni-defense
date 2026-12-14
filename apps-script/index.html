@@ -65,7 +65,8 @@ h2.ptitle .accent{color:var(--cyan)}
 #connState{text-align:center;font-size:12px;color:var(--muted)}
 
 /* ---------- top bar ---------- */
-#topBar{position:fixed;top:10px;right:10px;z-index:20;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;max-width:78vw}
+#topBar{position:fixed;top:54px;left:88px;z-index:20;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-start;max-width:calc(100vw - 98px)}
+body.battleMode #topBar{display:none!important}
 .cur{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;
   font-weight:800;font-size:14px;display:flex;gap:6px;align-items:center}
 .cur .ic{font-size:13px}
@@ -199,12 +200,12 @@ table.rank th{color:var(--muted);font-size:12px;letter-spacing:.1em}
 .placeCard .cost{font-size:12px;font-weight:900;color:var(--gold)}
 #waveBtns{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
 #waveBtns .btn{padding:8px 14px}
-#towerPanel{position:fixed;right:12px;bottom:118px;z-index:21;background:var(--panel);
+#towerPanel{position:fixed;left:50%;transform:translateX(-50%);bottom:118px;z-index:21;background:var(--panel);
   border:1px solid var(--cyan);border-radius:14px;padding:14px 16px;width:230px;
   box-shadow:0 0 20px rgba(34,211,238,.35)}
 #towerPanel h4{margin:0 0 4px;font-size:16px}
-#camBtn{position:fixed;right:12px;top:108px;z-index:20}
-#leaveBtn{position:fixed;right:12px;top:150px;z-index:20}
+#camBtn{position:fixed;left:88px;top:54px;z-index:20}
+#leaveBtn{position:fixed;left:88px;top:96px;z-index:20}
 
 /* ---------- prompt / toasts / announce ---------- */
 #prompt{position:fixed;bottom:24%;left:50%;transform:translateX(-50%);z-index:22;background:var(--panel);
@@ -276,17 +277,9 @@ table.rank th{color:var(--muted);font-size:12px;letter-spacing:.1em}
 .touchBtn{position:fixed;right:20px;z-index:24;width:74px;height:74px;border-radius:50%;
   background:rgba(13,21,40,.85);border:2px solid var(--cyan);color:var(--text);font-weight:900;
   font-size:13px;letter-spacing:.05em;display:none;touch-action:none}
-#jumpBtn{bottom:26px}
+#jumpBtn{bottom:26px;right:auto;left:50%;margin-left:-37px}
 #interactBtn{bottom:116px;width:62px;height:62px;right:104px;border-color:var(--pink)}
 body.touch #stickBase,body.touch .touchBtn{display:block}
-#emoteBar{position:fixed;right:12px;bottom:14px;z-index:20;display:flex;gap:6px}
-body.touch #emoteBar{bottom:212px;right:10px;flex-direction:column}
-#emoteBar button{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:10px;
-  padding:7px 11px;font-weight:800;font-size:12px}
-#emoteBar button:hover{border-color:var(--pink)}
-#hint{position:fixed;bottom:58px;right:12px;z-index:15;font-size:11px;color:var(--muted);
-  text-align:right;line-height:1.6;pointer-events:none}
-body.touch #hint{display:none}
 @media (min-width:761px){body.battleMode #chatBox{bottom:122px}}
 
 @media (max-width:760px){
@@ -308,7 +301,8 @@ body.touch #hint{display:none}
   #towerPanel{bottom:262px;width:200px}
   #panelBody{padding:12px 14px 16px}
   .grid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
-  #camBtn{top:96px}#leaveBtn{top:138px}
+  #topBar{left:66px;top:48px;flex-direction:column;align-items:flex-start;gap:6px;max-width:46vw}
+  #camBtn{left:66px;top:48px}#leaveBtn{left:66px;top:90px}
 }
 </style>
 </head>
@@ -354,14 +348,7 @@ body.touch #hint{display:none}
   <input id="chatInp" class="inp" placeholder="チャット (Enterで送信)" maxlength="200" autocomplete="off">
 </div>
 
-<div id="emoteBar" class="hudEl hidden">
-  <button data-emote="wave">👋 手を振る</button>
-  <button data-emote="spin">🌀 回転</button>
-  <button data-emote="dance">💃 ダンス</button>
-</div>
-
 <div id="prompt" class="hudEl hidden"><span class="key">E</span><span id="promptTxt"></span></div>
-<div id="hint" class="hudEl hidden">WASD 移動 / Shift ダッシュ / Space ジャンプ<br>ドラッグ 視点 / ホイール ズーム / E 施設 / H UI非表示</div>
 
 <div id="stickBase" class="hudEl"><div id="stickKnob"></div></div>
 <button id="jumpBtn" class="touchBtn hudEl">JUMP</button>
@@ -1901,9 +1888,6 @@ addEventListener('touchend',stickEnd);
 addEventListener('touchcancel',stickEnd);
 $('jumpBtn').addEventListener('touchstart',e=>{e.preventDefault();tryJump();},{passive:false});
 $('interactBtn').addEventListener('touchstart',e=>{e.preventDefault();interact();},{passive:false});
-document.querySelectorAll('#emoteBar button').forEach(b=>{
-  b.addEventListener('click',()=>doEmote(b.dataset.emote));
-});
 
 /* ================= main loop ================= */
 let lastT=performance.now(),moveTimer=0;
@@ -2486,7 +2470,7 @@ function onAuth(res,silent){
   S.mode='lobby';
   document.body.classList.remove('loginMode');
   $('loginScr').classList.add('hidden');
-  ['modeLabel','topBar','rail','chatBox','emoteBar','hint'].forEach(id=>$(id).classList.remove('hidden'));
+  ['modeLabel','topBar','rail','chatBox'].forEach(id=>$(id).classList.remove('hidden'));
   $('modeSub').textContent='ロビー';
   if(first){
     buildLobby();
