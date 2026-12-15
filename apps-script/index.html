@@ -67,6 +67,8 @@ h2.ptitle .accent{color:var(--cyan)}
 /* ---------- top bar ---------- */
 #topBar{position:fixed;top:54px;left:88px;z-index:20;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-start;max-width:calc(100vw - 98px)}
 body.battleMode #topBar{display:none!important}
+/* battle: shop/loadout/event/admin rail hidden; panels are lobby-only */
+body.battleMode #rail{display:none!important}
 .cur{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;
   font-weight:800;font-size:14px;display:flex;gap:6px;align-items:center}
 .cur .ic{font-size:13px}
@@ -3054,6 +3056,7 @@ function updateFacilities(){
   }else $('prompt').classList.add('hidden');
 }
 function interact(){
+  if(S.mode!=='lobby')return;
   if(nearFacility&&!S.panel){SE.click();openPanel(nearFacility.action);}
 }
 $('prompt').addEventListener('click',interact);
@@ -3607,7 +3610,7 @@ function renderPlaceBar(){
       '<div class="nm">'+(i+1)+'. '+esc(u.name)+'</div>'+
       '<div class="cost">● '+fmt(u.cost)+'</div></button>';
   });
-  if(!loadout.length)html+='<span class="bstat small">編成が空です（左の編成から設定）</span>';
+  if(!loadout.length)html+='<span class="bstat small">編成が空です（ロビーの編成から設定）</span>';
   const waveLabel=phase==='build'
     ?'⏩ スキップ'+(prepLeft!==null?'（あと'+prepLeft+'秒）':'')
     :(phase==='over'?'終了':'⚔️ WAVE中…');
@@ -4003,6 +4006,7 @@ function renderPanelNav(name){
   });
 }
 function openPanel(name){
+  if(S.mode==='battle'){toast('バトル中は開けません（ロビーで開いてね）');return;}
   S.panel=name;
   $('panelTitle').innerHTML=PANEL_TITLES[name]||name;
   $('panelWrap').classList.remove('hidden');
