@@ -168,6 +168,7 @@ const UNIT_ROWS = [
   ['snowball','スノーボール','christmas','slow',30,250,13,0.9,'#eceff1',0.9,'雪玉で敵を減速させる',{slow:0.6,slowDur:1.3}],
   ['santa_farm','Santa Farm','christmas','farm',0,300,10,1,'#d32f2f',1.4,'限定ファーム。Waveごとにコイン+150、強化5回で+2000。最大3個まで',{farm:150,hp:1800,featured:true,placeLimit:3}],
 ];
+const PLACE_LIMITS={vector:6,bolt:6,pico:5,snipe_jr:4,guard:5,stinger:5,blast:4,frosty:4,coinbot:4,ranger:5,phantom:4,nova:4,cryo:4,quake:3,blizzard:3,vault:3,railgun_ace:3,galaxia:3,arctica:3,zero_kaiser:2,void_reaper:2,tempest:2,glacier:2,midas:2,seraph:2,nebula:2,aegis_prime:1,chronos:1,voltina:2,juggerbolt:2,spark:5,amp:3,frostqueen:1,noelle:2,santa_titan:2,ginger:3,snowball:5,santa_farm:3};
 const UNITS = {};
 for (const [id, name, rarity, role, atk, cost, range, rate, color, scale, desc, ex] of UNIT_ROWS) {
   UNITS[id] = {
@@ -177,8 +178,7 @@ for (const [id, name, rarity, role, atk, cost, range, rate, color, scale, desc, 
     aoe: ex.aoe || 0, slow: ex.slow || 0, slowDur: ex.slowDur || 0,
     farm: ex.farm || 0, chain: ex.chain || 0,
     featured: !!ex.featured, girl: !!ex.girl,
-    placeLimit: ex.placeLimit || (role==='farm' ? ({common:5,uncommon:4,rare:3,epic:3,legend:2,mythic:2,godly:2,exclusive:3,christmas:3}[rarity]||3)
-      : ({common:6,uncommon:5,rare:4,epic:4,legend:3,mythic:3,godly:2,exclusive:3,christmas:3}[rarity]||4)),
+    placeLimit: PLACE_LIMITS[id] || 4,
   };
   UNITS[id].baseHp = UNITS[id].hp;
 }
