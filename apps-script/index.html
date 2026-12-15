@@ -384,13 +384,17 @@ body.touch #stickBase,body.touch .touchBtn{display:block}
   </div>
 </div>
 
-<script>window.GAME_SERVER_URL = 'https://web-toilet-td-production.up.railway.app';</script>
+<script>window.GAME_SERVER_URL = 'https://web-toilet-td-production.up.railway.app';window.GAME_FORCE_POLLING = true;</script>
 <script src="https://web-toilet-td-production.up.railway.app/vendor/three.min.js"></script>
 <script src="https://web-toilet-td-production.up.railway.app/socket.io/socket.io.js"></script>
 <script>
 'use strict';
 /* ================= NEON DEFENSE client ================= */
 const $=id=>document.getElementById(id);
+if(typeof THREE==='undefined'||typeof io==='undefined'){
+  $('connState').textContent='接続用の部品を読み込めませんでした（ネットワークで止められている可能性）';
+  throw new Error('library load failed');
+}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 function angLerp(a,b,t){let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return a+d*t;}
@@ -742,7 +746,7 @@ function buildGirl(u,color,glowColor){
   const g=new THREE.Group();
   const dress=mat(color),dressLight=mat(lighten(color,0.4)),dark=mat(darken(color,0.4)),
         skin=mat(0xf6cfae),glow=glowMat(glowColor),
-        hairC=mat(u.hairColor?parseInt(String(u.hairColor).replace('#',''),16):darken(color,0.55));
+        hairC=mat(({voltina:0x1a1a2e,frostqueen:0xe8f4ff,noelle:0x7c3f21,galaxia:0x4c1d95,arctica:0xbfe9ff,seraph:0xfde68a,nebula:0x312e81,blizzard:0xf8fafc})[String(u.id||'').toLowerCase()]||(u.hairColor?parseInt(String(u.hairColor).replace('#',''),16):darken(color,0.55)));
   addBlob(g,0.42);
   const hips=new THREE.Group();hips.position.y=1.02;g.add(hips);
   function leg(side){
@@ -791,7 +795,65 @@ function addWeapon(g,u,color,glowColor){
   const p=g.userData.p,glow=glowMat(glowColor),dark=mat(0x1f2937),metal=mat(0x64748b);
   const w=new THREE.Group();
   const role=String(u.role||'').toLowerCase();
-  if(u.farm||role==='farm'){
+  const uid=String(u.id||'').toLowerCase();
+  if(uid==='void_reaper'){ /* giant scythe */
+    const pole=addCyl(w,0.035,0.035,1.9,0,0.55,0,dark,8);pole.rotation.z=0.12;
+    const blade=addCone(w,0.16,1.05,0.42,1.42,0,glow,4);blade.rotation.z=1.85;blade.scale.z=0.22;
+    addSph(w,0.09,-0.1,1.48,0,mat(0xe5e7eb));
+  }else if(uid==='zero_kaiser'||uid==='seraph'||uid==='aegis_prime'){ /* imperial / holy spear */
+    addCyl(w,0.032,0.032,1.85,0,0.55,0,uid==='zero_kaiser'?dark:metal,8);
+    const tip=addCone(w,0.11,0.55,0,1.72,0,glow,4);tip.scale.z=0.35;
+    [-1,1].forEach(sd=>{const fin=addCone(w,0.07,0.34,sd*0.13,1.38,0,glow,4);fin.rotation.z=-sd*0.8;fin.scale.z=0.3;});
+    addSph(w,0.075,0,1.28,0,glow);
+  }else if(uid==='quake'){ /* seismic hammer */
+    addCyl(w,0.045,0.045,1.15,0,0.35,0,dark,8);
+    addBox(w,0.52,0.42,0.42,0,1.02,0,mat(0x78716c));
+    addBox(w,0.56,0.12,0.46,0,1.02,0,glow);
+    addCone(w,0.1,0.3,0,1.38,0,mat(0x57534e),5);
+  }else if(uid==='ranger'){ /* crossbow */
+    addBox(w,0.09,0.12,0.78,0,0.08,0.25,mat(0x78350f));
+    const bow=addBox(w,0.95,0.06,0.06,0,0.14,0.58,mat(0x92400e));bow.rotation.y=0.12;
+    addBox(w,0.03,0.03,0.5,0,0.16,0.42,glow);
+    addCone(w,0.045,0.18,0,0.16,0.72,glow,5).rotation.x=Math.PI/2;
+  }else if(uid==='phantom'||uid==='stinger'){ /* blade / sting dagger */
+    addBox(w,0.07,0.07,0.3,0,0,0.05,dark);
+    const bl=addCone(w,0.09,0.85,0,0.05,0.55,glow,4);bl.rotation.x=Math.PI/2;bl.scale.x=0.35;
+    if(uid==='stinger')addSph(w,0.08,0,0,-0.14,glowMat(0xf59e0b));
+  }else if(uid==='railgun_ace'||uid==='snipe_jr'){ /* long rail / sniper rifle */
+    const L=uid==='railgun_ace'?1.25:1.05;
+    addBox(w,0.1,0.17,L,0,0.1,0.3,dark);
+    [-0.07,0.07].forEach(x=>addBox(w,0.035,0.035,L*0.9,x,0.2,0.38,glow));
+    [0.05,0.4,0.75].forEach(z=>{const r=new THREE.Mesh(geo('torusC',()=>new THREE.TorusGeometry(0.13,0.028,8,18)),glow);r.position.set(0,0.13,z);w.add(r);});
+    addBox(w,0.05,0.12,0.22,0,0.3,0.18,metal); /* scope */
+    addSph(w,0.045,0,0.3,0.3,glow);
+  }else if(uid==='chronos'){ /* hourglass staff */
+    addCyl(w,0.03,0.03,1.6,0,0.45,0,mat(0x92400e),8);
+    addCone(w,0.17,0.34,0,1.42,0,glow,10).rotation.x=Math.PI;
+    addCone(w,0.17,0.34,0,1.08,0,glow,10);
+    const ring=new THREE.Mesh(geo('torusS',()=>new THREE.TorusGeometry(0.24,0.03,8,22)),glowMat(0xfbbf24));
+    ring.position.y=1.25;w.add(ring);
+  }else if(uid==='noelle'){ /* bell staff */
+    addCyl(w,0.028,0.035,1.3,0,0.45,0,mat(0x92400e),8);
+    addSph(w,0.13,0,1.18,0,glowMat(0xfbbf24));
+    addCone(w,0.09,0.2,0,1.38,0,mat(0xdc2626),8);
+    [-0.14,0.14].forEach(x=>addSph(w,0.055,x,1.05,0,glowMat(0x22c55e)));
+  }else if(uid==='ginger'){ /* candy cane */
+    addCyl(w,0.045,0.045,1.05,0,0.35,0,mat(0xffffff),8);
+    [0.05,0.35,0.65].forEach(y=>addCyl(w,0.052,0.052,0.12,0,y,0,mat(0xdc2626),8));
+    const hook=new THREE.Mesh(geo('torusS',()=>new THREE.TorusGeometry(0.16,0.045,8,18)),mat(0xdc2626));
+    hook.position.set(0.14,0.92,0);w.add(hook);
+  }else if(uid==='amp'){ /* speaker cannon */
+    const sp=addCyl(w,0.24,0.16,0.42,0,0.18,0.28,dark,14);sp.rotation.x=Math.PI/2;
+    const cone=addCyl(w,0.17,0.05,0.16,0,0.18,0.5,glow,14);cone.rotation.x=Math.PI/2;
+    addBox(w,0.16,0.3,0.3,0,-0.08,0.05,metal);
+  }else if(uid==='pico'||uid==='coinbot'||uid==='vault'||uid==='midas'){ /* coin launcher */
+    addBox(w,0.2,0.24,0.55,0,0.1,0.22,uid==='midas'?glowMat(0xf59e0b):metal);
+    const coin=addCyl(w,0.16,0.16,0.045,0,0.34,0.35,glowMat(0xfbbf24),16);coin.rotation.x=Math.PI/2;
+    addBox(w,0.06,0.2,0.1,0,-0.08,0.08,dark);
+  }else if(uid==='snowball'){ /* snowball pile */
+    addSph(w,0.17,0,0.05,0.18,mat(0xffffff));addSph(w,0.13,0.16,0.02,0.3,mat(0xf1f5f9));
+    addSph(w,0.11,-0.15,0.2,0.24,mat(0xe0f2fe));
+  }else if(u.farm||role==='farm'){
     addCyl(w,0.03,0.03,0.8,0,0.4,0,metal,6);
     addSph(w,0.16,0,0.9,0,glowMat(0xfbbf24));
     addBox(w,0.3,0.06,0.3,0,0.62,0,glow);
@@ -825,16 +887,280 @@ function addWeapon(g,u,color,glowColor){
   return w;
 }
 
+
+/* Per-character silhouette: every unit gets its own headgear, back gear,
+   shoulder/armor shapes and props so nobody is just a recolor. */
+function decorateUnit(g,u,color,glowColor){
+  const p=g.userData.p,id=String(u.id||'').toLowerCase();
+  const main=mat(color),light=mat(lighten(color,0.4)),dark=mat(darken(color,0.45)),
+        glow=glowMat(glowColor),gold=glowMat(0xfbbf24),ice=mat(0xbfe9ff,0x7dd3fc,0.3),
+        white=mat(0xf8fafc),black=mat(0x111827),metal=mat(0x94a3b8),brown=mat(0x92400e);
+  const T=(parent,r,tube,x,y,z,m,rx,ry)=>{const o=new THREE.Mesh(new THREE.TorusGeometry(r,tube,8,24),m);
+    o.position.set(x,y,z);if(rx)o.rotation.x=rx;if(ry)o.rotation.y=ry;parent.add(o);return o;};
+  const cape=(m,w2,h)=>{const c=addBox(p.torso,w2||0.5,h||0.95,0.05,0,0.02,-0.34,m);c.rotation.x=0.16;return c;};
+  const shoulders=(m,r)=>[-1,1].forEach(sd=>addSph(p.torso,r||0.17,sd*0.36,0.56,0,m));
+  const horns=(m,h)=>[-1,1].forEach(sd=>{const o=addCone(p.head,0.07,h||0.42,sd*0.22,0.52,0,m,6);o.rotation.z=-sd*0.55;});
+  const crown=(m,n,h)=>{addCyl(p.head,0.2,0.22,0.1,0,0.46,0,m,12);
+    for(let i=0;i<(n||5);i++){const a=(i/((n||5)-1)-0.5)*1.7;
+      addCone(p.head,0.05,h||0.26,Math.sin(a)*0.19,0.62,Math.cos(a)*0.1,m,5);}};
+  switch(id){
+    case 'vector': /* angular scout: tall fin, antenna, chevron chest */
+      addBox(p.head,0.05,0.42,0.34,0,0.62,-0.04,glow);
+      addCyl(p.head,0.015,0.015,0.5,0.2,0.66,0,metal,5);addSph(p.head,0.045,0.2,0.92,0,glow);
+      [-1,1].forEach(sd=>{const c=addBox(p.torso,0.26,0.07,0.04,sd*0.13,0.42,0.19,glow);c.rotation.z=-sd*0.6;});
+      addBox(p.torso,0.34,0.44,0.08,0,0.34,-0.36,light);break;
+    case 'bolt': /* lightning crest + coil backpack */
+      {let x=-0.08,y=0.48;[[0.12,0.2],[-0.1,0.18],[0.12,0.2]].forEach(seg=>{
+        const b=addBox(p.head,0.07,0.26,0.05,x,y,0,glowMat(0xfacc15));b.rotation.z=seg[0]>0?-0.55:0.55;x+=seg[0];y+=seg[1]*0.7;});}
+      [0.18,0.38,0.58].forEach(y=>T(p.torso,0.17,0.04,0,y,-0.4,glowMat(0xfacc15),Math.PI/2));
+      shoulders(glowMat(0xfacc15),0.13);break;
+    case 'pico': /* tiny sprout-bot: round coin belly, leaf antenna */
+      addSph(p.torso,0.34,0,0.28,0.05,light).scale.set(1,1.05,0.9);
+      addBox(p.torso,0.2,0.035,0.04,0,0.44,0.36,black);
+      addCyl(p.head,0.02,0.02,0.3,0,0.58,0,mat(0x65a30d),6);
+      [-1,1].forEach(sd=>{const leaf=addSph(p.head,0.13,sd*0.14,0.76,0,mat(0x84cc16));leaf.scale.set(1.3,0.45,0.7);leaf.rotation.z=sd*0.5;});
+      addSph(p.head,0.05,-0.08,0.2,0.18,black);addSph(p.head,0.05,0.08,0.2,0.18,black);break;
+    case 'snipe_jr': /* hood, cap brim, bedroll, single pauldron */
+      addCone(p.head,0.3,0.42,0,0.42,-0.05,dark,10);
+      addBox(p.head,0.34,0.05,0.3,0,0.34,0.3,dark);
+      const roll=addCyl(p.torso,0.13,0.13,0.56,0,0.62,-0.36,mat(0x65a30d),10);roll.rotation.z=Math.PI/2;
+      addSph(p.torso,0.19,-0.37,0.56,0,metal);cape(dark,0.44,0.8);break;
+    case 'guard': /* tower shield + brimmed helm, widest common */
+      addCyl(p.head,0.3,0.34,0.08,0,0.42,0,metal,14);
+      addCone(p.head,0.2,0.3,0,0.58,0,metal,10);
+      const sh=addBox(p.armL,0.62,0.95,0.09,-0.3,-0.55,0.12,metal);sh.rotation.z=0.08;
+      addBox(p.armL,0.5,0.8,0.04,-0.3,-0.55,0.18,main);
+      addSph(p.armL,0.11,-0.3,-0.5,0.22,glow);shoulders(metal,0.2);break;
+    case 'stinger': /* wasp: striped abdomen, stinger tail, antennae */
+      [-1,1].forEach(sd=>{const a=addCyl(p.head,0.015,0.015,0.42,sd*0.14,0.62,0.05,black,5);
+        a.rotation.z=-sd*0.5;addSph(p.head,0.045,sd*0.25,0.82,0.05,gold);});
+      [0.14,0.3,0.46].forEach(y=>addBox(p.torso,0.56,0.09,0.38,0,y,0,black));
+      const sting=addCone(p.torso,0.16,0.7,0,0.05,-0.55,gold,8);sting.rotation.x=-Math.PI/2.3;
+      [-1,1].forEach(sd=>{const wg=addSph(p.torso,0.26,sd*0.42,0.55,-0.28,
+        new THREE.MeshBasicMaterial({color:0xfde68a,transparent:true,opacity:0.4,depthWrite:false}));
+        wg.scale.set(1.4,0.5,0.18);wg.rotation.z=sd*0.6;});break;
+    case 'blast': /* mortar tubes on back, blast goggles */
+      [-0.18,0,0.18].forEach((x,i)=>{const tube=addCyl(p.torso,0.1,0.11,0.62,x,0.62,-0.38,dark,10);
+        tube.rotation.x=-0.5;addSph(p.torso,0.085,x,0.88,-0.52,glow);});
+      T(p.head,0.11,0.035,-0.1,0.2,0.18,black);T(p.head,0.11,0.035,0.1,0.2,0.18,black);
+      addSph(p.torso,0.3,0,0.26,0.06,main).scale.set(1.1,0.95,0.8);break;
+    case 'frosty': /* snow cap, scarf, icicle shoulders */
+      addSph(p.head,0.24,0,0.42,0,white).scale.set(1,0.65,1);
+      addSph(p.head,0.09,0.16,0.58,0,white);
+      T(p.torso,0.24,0.09,0,0.66,0,mat(0x0ea5e9),Math.PI/2);
+      addBox(p.torso,0.14,0.42,0.05,0.2,0.34,0.22,mat(0x0ea5e9));
+      [-1,1].forEach(sd=>{for(let i=0;i<3;i++)addCone(p.torso,0.05,0.3-i*0.06,sd*(0.3+i*0.09),0.66,-0.05,ice,5).rotation.x=Math.PI;});
+      break;
+    case 'coinbot': /* coin-disc head, register chest, slot */
+      {const disc=addCyl(p.head,0.3,0.3,0.09,0,0.24,0,gold,20);disc.rotation.x=Math.PI/2;
+       addBox(p.head,0.2,0.035,0.04,0,0.34,0.06,black);
+       addSph(p.head,0.05,-0.09,0.16,0.06,black);addSph(p.head,0.05,0.09,0.16,0.06,black);}
+      addBox(p.torso,0.5,0.4,0.14,0,0.36,0.22,metal);
+      [-0.14,0,0.14].forEach(x=>[-0.08,0.06].forEach(y=>addBox(p.torso,0.09,0.09,0.04,x,0.36+y,0.3,glow)));
+      addCyl(p.torso,0.03,0.03,0.5,0.3,0.8,-0.2,metal,6);addSph(p.torso,0.09,0.3,1.08,-0.2,gold);break;
+    case 'ranger': /* wide-brim hat, cape, quiver */
+      addCyl(p.head,0.42,0.46,0.06,0,0.4,0,brown,16);
+      addCyl(p.head,0.2,0.24,0.24,0,0.54,0,brown,12);
+      cape(mat(0x166534),0.52,1.0);
+      const q=addCyl(p.torso,0.11,0.13,0.55,0.24,0.42,-0.38,brown,10);q.rotation.z=0.35;
+      [-0.05,0.05].forEach(x=>addCyl(p.torso,0.015,0.015,0.4,0.32+x,0.78,-0.38,metal,5));break;
+    case 'phantom': /* hood, white mask, tattered cloak, offhand dagger */
+      addCone(p.head,0.34,0.62,0,0.44,-0.06,black,10);
+      addSph(p.head,0.19,0,0.16,0.1,white).scale.set(0.9,1.1,0.65);
+      addSph(p.head,0.035,-0.07,0.2,0.24,glow);addSph(p.head,0.035,0.07,0.2,0.24,glow);
+      [-0.18,0,0.18].forEach((x,i)=>{const t=addBox(p.torso,0.2,0.95-i*0.14,0.05,x,-0.02,-0.36,black);t.rotation.x=0.18;t.rotation.z=x*0.5;});
+      const dg=addCone(p.armL,0.07,0.6,-0.05,-0.95,0.25,glow,4);dg.rotation.x=Math.PI/2;dg.scale.x=0.35;break;
+    case 'nova': /* star crown, orbiting planets, sun core */
+      for(let i=0;i<6;i++){const a=i/6*Math.PI*2;
+        const spike=addCone(p.head,0.06,0.4,Math.cos(a)*0.26,0.55+Math.sin(a)*0.1,-0.05,gold,4);
+        spike.rotation.z=-a+Math.PI/2;}
+      addSph(p.torso,0.2,0,0.36,0.2,glowMat(0xff40a0));
+      g.userData.floaters=[];for(let i=0;i<3;i++){const o=addSph(g,0.1-i*0.02,0,1.3,0,[glow,gold,mat(0x38bdf8)][i]);
+        o.userData.a=i/3*Math.PI*2;g.userData.floaters.push(o);}
+      T(p.torso,0.42,0.035,0,0.4,-0.34,glow);break;
+    case 'cryo': /* cryo tank backpack, hoses, angular ice helm */
+      addCyl(p.torso,0.2,0.2,0.72,0,0.42,-0.42,ice,12);
+      addSph(p.torso,0.2,0,0.8,-0.42,metal);
+      [-1,1].forEach(sd=>{const hose=T(p.torso,0.2,0.04,sd*0.32,0.42,-0.2,mat(0x0e7490));hose.rotation.y=Math.PI/2;});
+      [-1,1].forEach(sd=>{const fin=addCone(p.head,0.09,0.44,sd*0.2,0.52,-0.05,ice,4);fin.rotation.z=-sd*0.4;fin.scale.z=0.4;});
+      shoulders(ice,0.16);break;
+    case 'quake': /* rock fists, boulder shoulders, cracked chest */
+      [-1,1].forEach(sd=>{addSph(p.torso,0.26,sd*0.42,0.6,0,mat(0x78716c)).scale.set(1,0.85,1);
+        addSph(p['arm'+(sd<0?'L':'R')],0.19,sd*0.04,-0.85,0,mat(0x57534e));});
+      [[-0.12,0.48,0.5],[0.05,0.34,-0.4],[-0.02,0.2,0.7]].forEach(c=>{
+        const crack=addBox(p.torso,0.05,0.24,0.04,c[0],c[1],0.2,glowMat(0xf97316));crack.rotation.z=c[2];});
+      addBox(p.head,0.4,0.14,0.4,0,0.44,0,mat(0x78716c));break;
+    case 'blizzard': /* girl: fur hood trim, snow swirl rings, muffler */
+      T(p.head,0.24,0.09,0,0.2,0.02,white);
+      T(p.torso,0.26,0.1,0,0.72,0,white,Math.PI/2);
+      [0.55,0.8,1.05].forEach((r,i)=>{const ring=T(g,r,0.03,0,0.25+i*0.35,0,ice,Math.PI/2);ring.material=glow;});
+      addSph(p.head,0.08,-0.22,0.34,0.1,white);addSph(p.head,0.08,0.22,0.34,0.1,white);break;
+    case 'vault': /* safe-door chest, gold bars, key on head */
+      addBox(p.torso,0.58,0.62,0.16,0,0.34,0.2,mat(0x334155));
+      T(p.torso,0.17,0.045,0,0.36,0.3,gold);
+      addCyl(p.torso,0.05,0.05,0.1,0,0.36,0.32,metal,10).rotation.x=Math.PI/2;
+      [-0.16,0.16].forEach(x=>{const bar=addBox(p.torso,0.24,0.12,0.14,x,0.72,-0.36,gold);bar.rotation.y=x;});
+      addCyl(p.head,0.025,0.025,0.34,0,0.62,0,gold,6);T(p.head,0.11,0.035,0,0.84,0,gold);break;
+    case 'railgun_ace': /* visor cap, coil rings on arm, ammo pack */
+      addBox(p.head,0.38,0.1,0.38,0,0.42,0,black);
+      addBox(p.head,0.36,0.05,0.28,0,0.36,0.3,glowMat(0xfacc15));
+      [ -0.25,-0.5,-0.75].forEach(y=>T(p.armR,0.15,0.035,0.03,y,0,glowMat(0xfacc15),Math.PI/2));
+      addBox(p.torso,0.44,0.5,0.16,0,0.36,-0.38,dark);
+      [-0.12,0.12].forEach(x=>addCyl(p.torso,0.06,0.06,0.34,x,0.72,-0.38,gold,8));break;
+    case 'galaxia': /* girl: planet hairpin, star veil, orbit ring dress */
+      addSph(p.head,0.11,0.24,0.36,0.08,mat(0x38bdf8));
+      T(p.head,0.17,0.025,0.24,0.36,0.08,gold,Math.PI/2.6);
+      [-0.2,-0.07,0.07,0.2].forEach((x,i)=>addSph(p.head,0.04,x,0.42-i*0.05,0.16,gold));
+      const veil=addCone(p.torso,0.55,0.9,0,0.05,-0.28,new THREE.MeshBasicMaterial({color:0x7c3aed,transparent:true,opacity:0.35,depthWrite:false,side:THREE.DoubleSide}),14);
+      veil.rotation.x=0.25;
+      T(g,0.62,0.03,0,0.5,0,glow,Math.PI/2);break;
+    case 'arctica': /* girl: crystal tiara, long ice coat, shoulder crystals */
+      for(let i=-1;i<=1;i++)addCone(p.head,0.05,0.3-Math.abs(i)*0.07,i*0.11,0.5,0.05,ice,5);
+      [-1,1].forEach(sd=>{for(let i=0;i<3;i++){const c=addCone(p.torso,0.09,0.5-i*0.1,sd*(0.3+i*0.1),0.72,-0.18,ice,4);
+        c.rotation.z=-sd*(0.5+i*0.25);c.scale.z=0.4;}});
+      const coat=addCone(p.torso,0.5,1.0,0,-0.1,-0.22,mat(0x1e3a8a),12);coat.rotation.x=0.18;break;
+    case 'zero_kaiser': /* emperor: crown, cape, epaulettes, medals */
+      crown(gold,5,0.34);cape(mat(0x7f1d1d),0.62,1.15);
+      [-1,1].forEach(sd=>{addCyl(p.torso,0.17,0.19,0.1,sd*0.38,0.62,0,gold,12);
+        for(let i=0;i<3;i++)addCyl(p.torso,0.015,0.015,0.22,sd*(0.3+i*0.08),0.46,0.1,gold,5);});
+      [-0.14,0,0.14].forEach((x,i)=>addSph(p.torso,0.055,x,0.44,0.2,[gold,glow,mat(0x38bdf8)][i]));break;
+    case 'void_reaper': /* skull hood, tattered void cloak, bone shoulders */
+      addCone(p.head,0.36,0.7,0,0.46,-0.08,black,10);
+      addSph(p.head,0.2,0,0.16,0.1,white).scale.set(0.9,1.05,0.7);
+      addSph(p.head,0.055,-0.07,0.2,0.25,black);addSph(p.head,0.055,0.07,0.2,0.25,black);
+      addBox(p.head,0.16,0.08,0.04,0,0.02,0.24,white);
+      [-0.24,-0.08,0.08,0.24].forEach((x,i)=>{const t=addBox(p.torso,0.18,1.15-(i%2)*0.25,0.05,x,-0.08,-0.38,mat(0x1e1b4b));
+        t.rotation.x=0.2;t.rotation.z=x*0.6;});
+      shoulders(white,0.15);horns(mat(0x4c1d95),0.5);break;
+    case 'tempest': /* storm horns, cyclone backpack, lightning rods */
+      horns(glow,0.55);
+      [0.16,0.3,0.44].forEach((r,i)=>T(p.torso,r,0.045,0,0.15+i*0.28,-0.42,glow,Math.PI/2));
+      [-1,1].forEach(sd=>{addCyl(p.torso,0.02,0.02,0.7,sd*0.42,0.85,-0.2,metal,6);
+        addSph(p.torso,0.06,sd*0.42,1.22,-0.2,glowMat(0xfacc15));});
+      cape(mat(0x134e4a),0.56,1.0);break;
+    case 'glacier': /* ice golem: crystal back, frozen fists, jaw guard */
+      for(let i=0;i<5;i++){const c=addCone(p.torso,0.14,0.85-Math.abs(i-2)*0.14,(i-2)*0.17,0.78,-0.36,ice,5);
+        c.rotation.x=-0.35;c.rotation.z=(i-2)*0.18;}
+      [-1,1].forEach(sd=>addSph(p['arm'+(sd<0?'L':'R')],0.2,sd*0.04,-0.85,0,ice));
+      addBox(p.head,0.36,0.16,0.36,0,0.02,0.05,ice);
+      shoulders(ice,0.24);break;
+    case 'midas': /* gold king: crown, coin cape, money bag, gold hand */
+      crown(gold,5,0.3);
+      for(let i=0;i<12;i++){const x=(i%4-1.5)*0.15,y=0.42-Math.floor(i/4)*0.3;
+        const c=addCyl(p.torso,0.07,0.07,0.03,x,y,-0.4,gold,12);c.rotation.x=Math.PI/2;}
+      addSph(p.armL,0.2,-0.08,-0.95,0.1,mat(0x65a30d)).scale.set(1,1.15,1);
+      addCyl(p.armL,0.07,0.1,0.14,-0.08,-0.72,0.1,brown,8);
+      addSph(p.armR,0.13,0.04,-0.85,0,gold);break;
+    case 'seraph': /* girl angel: six wings, halo, white-gold dress trim */
+      [-1,1].forEach(sd=>{for(let i=0;i<3;i++){const wg=addCone(p.torso,0.16,0.95-i*0.18,sd*(0.36+i*0.15),0.72-i*0.16,-0.3,white,6);
+        wg.rotation.z=sd*(1.05-i*0.3);wg.rotation.x=-0.3;wg.scale.z=0.28;}});
+      T(p.head,0.2,0.035,0,0.58,0,gold,Math.PI/2.4);
+      addBox(p.torso,0.34,0.09,0.28,0,0.34,0.06,gold);
+      [-0.18,0.18].forEach(x=>addSph(p.head,0.055,x,0.36,0.12,gold));break;
+    case 'nebula': /* girl cosmic: nebula orb, star hair, comet tail */
+      addSph(p.torso,0.24,0,0.5,-0.42,mat(0x7e57c2,0x7e57c2,0.5));
+      T(p.torso,0.36,0.03,0,0.5,-0.42,glow,Math.PI/2.5);
+      [-0.22,-0.1,0.02,0.14,0.24].forEach((x,i)=>addSph(p.head,0.045,x,0.4-(i%2)*0.14,0.15,gold));
+      const tail=addCone(p.torso,0.2,1.1,0.25,0.1,-0.5,glow,8);tail.rotation.x=-Math.PI/2.4;tail.rotation.z=-0.3;
+      T(g,0.58,0.028,0,0.42,0,mat(0x7e57c2,0x7e57c2,0.6),Math.PI/2);break;
+    case 'aegis_prime': /* god shield, halo ring, winged pauldrons */
+      const sh2=addBox(p.armL,0.72,1.15,0.1,-0.34,-0.55,0.14,mat(0x1e40af));sh2.rotation.z=0.06;
+      addBox(p.armL,0.56,0.95,0.05,-0.34,-0.55,0.21,glowMat(0x2563eb));
+      addCone(p.armL,0.16,0.5,-0.34,-0.45,0.26,gold,4).scale.z=0.3;
+      T(p.torso,0.55,0.045,0,0.62,-0.42,glowMat(0x3b82f6));
+      [-1,1].forEach(sd=>{for(let i=0;i<3;i++){const f=addCone(p.torso,0.09,0.55-i*0.1,sd*(0.44+i*0.1),0.72,-0.15,gold,4);
+        f.rotation.z=sd*(0.9-i*0.25);f.scale.z=0.35;}});
+      crown(glowMat(0x3b82f6),5,0.3);cape(mat(0x172554),0.66,1.2);break;
+    case 'chronos': /* clock halo with hands, gear shoulders, beard */
+      T(p.torso,0.62,0.06,0,0.72,-0.45,gold);
+      for(let i=0;i<12;i++){const a=i/12*Math.PI*2;
+        addBox(p.torso,0.05,0.12,0.04,Math.cos(a)*0.62,0.72+Math.sin(a)*0.62,-0.45,gold).rotation.z=a+Math.PI/2;}
+      addBox(p.torso,0.05,0.5,0.04,0,0.9,-0.43,white);
+      addBox(p.torso,0.42,0.05,0.04,0.18,0.72,-0.43,white);
+      [-1,1].forEach(sd=>{T(p.torso,0.19,0.07,sd*0.42,0.58,0,metal,0,Math.PI/2);});
+      addCone(p.head,0.2,0.55,0,-0.12,0.14,white,10).rotation.x=Math.PI;
+      cape(mat(0x1e1b4b),0.6,1.15);break;
+    case 'voltina': /* lightning wings + skirt trim (twin tails already) */
+      [-1,1].forEach(sd=>{let x=sd*0.3,y=0.75;
+        [[0.16,0.22],[-0.1,0.2],[0.18,0.22]].forEach(seg=>{
+          const b=addBox(p.torso,0.07,0.34,0.04,x,y,-0.32,glowMat(0xfacc15));
+          b.rotation.z=sd*(seg[0]>0?-0.6:0.6);x+=sd*Math.abs(seg[0]);y+=seg[1]*0.6;});});
+      T(p.torso,0.4,0.04,0,0.12,0,glowMat(0xfacc15),Math.PI/2);break;
+    case 'juggerbolt': /* tesla towers on shoulders, cables, core */
+      [-1,1].forEach(sd=>{addCyl(p.torso,0.09,0.13,0.65,sd*0.48,0.85,-0.1,black,10);
+        [0.68,0.88,1.08].forEach(y=>T(p.torso,0.15,0.035,sd*0.48,y,-0.1,glow,Math.PI/2));
+        addSph(p.torso,0.11,sd*0.48,1.28,-0.1,glow);});
+      addSph(p.torso,0.24,0,0.36,0.22,glow);
+      addBox(p.head,0.44,0.16,0.44,0,0.46,0,black);horns(glow,0.4);break;
+    case 'spark': /* lightning mohawk, battery backpack */
+      for(let i=0;i<4;i++){const b=addBox(p.head,0.06,0.34-i*0.04,0.16,0,0.58,-0.18+i*0.12,glowMat(0xfacc15));
+        b.rotation.x=-0.35+i*0.18;}
+      addBox(p.torso,0.4,0.56,0.18,0,0.36,-0.38,black);
+      addBox(p.torso,0.16,0.3,0.05,0,0.36,-0.49,glowMat(0x22c55e));
+      addBox(p.torso,0.12,0.08,0.12,0,0.7,-0.38,metal);shoulders(glow,0.12);break;
+    case 'amp': /* speaker head, dial chest, sound rings */
+      {const sp=addCyl(p.head,0.3,0.3,0.2,0,0.24,0,black,18);sp.rotation.x=Math.PI/2;
+       const cone=addCyl(p.head,0.2,0.06,0.14,0,0.24,0.12,glow,18);cone.rotation.x=Math.PI/2;}
+      addCyl(p.torso,0.13,0.13,0.07,0,0.4,0.22,metal,14).rotation.x=Math.PI/2;
+      [-0.16,0.16].forEach(x=>addSph(p.torso,0.05,x,0.22,0.2,glow));
+      [0.5,0.72].forEach(r=>T(g,r,0.025,0,1.35,0.25,glow));break;
+    case 'frostqueen': /* extra: fur mantle, train, snowflake brooch */
+      T(p.torso,0.34,0.13,0,0.7,0,white,Math.PI/2);
+      const train=addCone(p.torso,0.62,1.25,0,-0.18,-0.34,mat(0xe0f2fe),14);train.rotation.x=0.3;
+      [0,Math.PI/3,2*Math.PI/3].forEach(a=>{const b=addBox(p.torso,0.3,0.045,0.04,0,0.52,0.24,ice);b.rotation.z=a;});break;
+    case 'noelle': /* santa hat, braids, gift box, holly */
+      addCone(p.head,0.26,0.5,0.06,0.52,0,mat(0xdc2626),12).rotation.z=-0.35;
+      T(p.head,0.24,0.07,0,0.34,0,white,Math.PI/2);
+      addSph(p.head,0.09,0.3,0.72,0,white);
+      [-1,1].forEach(sd=>{for(let i=0;i<4;i++)addSph(p.head,0.075,sd*0.22,0.02-i*0.15,0.08,mat(0x7c3f21));
+        addSph(p.head,0.05,sd*0.22,-0.62,0.08,mat(0xdc2626));});
+      addBox(p.armL,0.34,0.34,0.34,-0.08,-0.9,0.14,mat(0xdc2626));
+      addBox(p.armL,0.36,0.08,0.1,-0.08,-0.9,0.14,gold);addBox(p.armL,0.1,0.36,0.36,-0.08,-0.9,0.14,gold);
+      addSph(p.head,0.05,-0.2,0.36,0.16,mat(0xdc2626));addSph(p.head,0.05,-0.13,0.4,0.16,mat(0x22c55e));break;
+    case 'santa_titan': /* gift sack, tree on back, candy belt */
+      addSph(p.torso,0.42,0.3,0.55,-0.45,mat(0x7c2d12)).scale.set(1,1.15,1);
+      addCyl(p.torso,0.12,0.16,0.2,0.3,1.05,-0.45,brown,10);
+      [-0.35].forEach(x=>{[0.45,0.3,0.16].forEach((r,i)=>addCone(p.torso,r,0.5,x,0.6+i*0.32,-0.42,mat(0x15803d),10));
+        addSph(p.torso,0.07,x,1.55,-0.42,gold);});
+      [-0.3,-0.1,0.1,0.3].forEach(x=>addSph(p.torso,0.06,x,0.1,0.28,gold));break;
+    case 'ginger': /* gingerbread body: flat cookie, icing, gumdrops */
+      addBox(p.torso,0.62,0.78,0.2,0,0.32,0.06,mat(0xb45309));
+      addBox(p.head,0.44,0.44,0.2,0,0.18,0.04,mat(0xb45309));
+      T(p.head,0.2,0.035,0,0.18,0.16,white);
+      addSph(p.head,0.045,-0.09,0.26,0.16,black);addSph(p.head,0.045,0.09,0.26,0.16,black);
+      [0xdc2626,0x22c55e,0xfbbf24].forEach((c,i)=>addSph(p.torso,0.07,0,0.52-i*0.2,0.18,glowMat(c)));
+      [-1,1].forEach(sd=>addBox(p.torso,0.08,0.6,0.04,sd*0.28,0.32,0.17,white));break;
+    case 'snowball': /* snowman: three snow spheres, carrot, scarf, stick arms */
+      addSph(p.torso,0.42,0,0.05,0,white);addSph(p.torso,0.32,0,0.52,0,white);
+      addSph(p.head,0.27,0,0.22,0,white);
+      addCone(p.head,0.07,0.42,0,0.2,0.42,mat(0xf97316),8).rotation.x=Math.PI/2;
+      addSph(p.head,0.04,-0.09,0.32,0.24,black);addSph(p.head,0.04,0.09,0.32,0.24,black);
+      T(p.torso,0.26,0.09,0,0.78,0,mat(0xdc2626),Math.PI/2);
+      [-1,1].forEach(sd=>{const stick=addCyl(p['arm'+(sd<0?'L':'R')],0.025,0.035,0.75,sd*0.2,-0.55,0,brown,6);
+        stick.rotation.z=sd*1.1;});
+      [0.42,0.58].forEach(y=>addSph(p.torso,0.05,0,y,0.3,black));break;
+    default:
+      shoulders(light,0.15);addBox(p.head,0.06,0.3,0.3,0,0.55,0,glow);break;
+  }
+  /* rarity flair: higher rarity = flashier */
+  const rank={common:0,uncommon:1,rare:2,epic:3,legend:4,mythic:5,godly:6,exclusive:5,christmas:5}[String(u.rarity||'common').toLowerCase()]||0;
+  if(rank>=3)T(g,0.62,0.035,0,0.06,0,glow,Math.PI/2);
+  if(rank>=4&&!g.userData.floaters){g.userData.floaters=[];
+    for(let i=0;i<4;i++){const c=new THREE.Mesh(geo('octa',()=>new THREE.OctahedronGeometry(0.08)),glow);
+      c.userData.a=i/4*Math.PI*2;g.add(c);g.userData.floaters.push(c);}}
+  if(rank>=6)T(g,0.8,0.03,0,0.1,0,gold,Math.PI/2);
+}
+
 /* Unit model differentiated by id / girl flag / scale / role */
 function buildUnitModel(u){
   const id=String(u.id||'').toLowerCase(),name=String(u.name||'').toLowerCase();
   const color=unitColor(u);
   const glowColor=lighten(color,0.25);
   let g;
-  const isFrost=id.includes('frost')||name.includes('frost');
-  const isVolt=id.includes('voltina')||name.includes('voltina');
+  const isFrost=id==='frostqueen';
+  const isVolt=id==='voltina';
   const isBig=(u.scale&&u.scale>=1.45)||/jugger|santa|titan|golem|brute/.test(id+name);
-  if(u.girl||isFrost||isVolt){
+  if(u.girl||isFrost||isVolt||['galaxia','arctica','seraph','nebula','blizzard'].includes(id)){
     g=buildGirl(u,isVolt?0x171717:color,isVolt?0xfacc15:glowColor);
     const p=g.userData.p;
     if(isFrost){
@@ -898,9 +1224,21 @@ function buildUnitModel(u){
   }else{
     g=buildAvatar(color,{glow:glowColor});
   }
+  decorateUnit(g,u,color,glowColor);
   addWeapon(g,u,color,glowColor);
   const sc=u.scale||1;
-  g.scale.setScalar(sc);
+  const prop={vector:[0.92,1,0.95],bolt:[0.95,0.98,0.95],pico:[1.05,0.8,1],snipe_jr:[0.9,1.02,0.92],
+    guard:[1.28,0.96,1.12],stinger:[0.88,1.02,0.9],blast:[1.12,0.94,1.05],frosty:[1.02,0.96,1],
+    coinbot:[1.08,0.9,1],ranger:[0.94,1.04,0.95],phantom:[0.88,1.05,0.9],nova:[1,1.02,1],
+    cryo:[1.05,1,1.05],quake:[1.3,0.95,1.15],blizzard:[0.95,1,0.95],vault:[1.18,0.95,1.1],
+    railgun_ace:[0.92,1.05,0.92],galaxia:[0.95,1.03,0.95],arctica:[0.94,1.05,0.94],
+    zero_kaiser:[1.08,1.06,1],void_reaper:[0.95,1.1,0.92],tempest:[1.05,1.04,1],
+    glacier:[1.3,1.02,1.18],midas:[1.12,1,1.05],seraph:[0.94,1.06,0.94],nebula:[0.95,1.04,0.95],
+    aegis_prime:[1.22,1.08,1.12],chronos:[1.05,1.1,1],voltina:[0.94,1.02,0.94],
+    juggerbolt:[1.25,1.02,1.15],spark:[0.95,0.88,0.95],amp:[1.1,0.94,1.05],
+    frostqueen:[0.96,1.07,0.96],noelle:[0.95,1,0.95],santa_titan:[1.25,1,1.15],
+    ginger:[1.05,0.9,0.9],snowball:[1.15,0.92,1.1]}[id]||[1,1,1];
+  g.scale.set(sc*prop[0],sc*prop[1],sc*prop[2]);
   g.userData.baseScale=sc;
   g.userData.unitId=u.id;
   /* cloned flash material on torso for hit feedback */
@@ -2366,7 +2704,7 @@ let connectGen=0;
 function connect(forcePolling){
   const gen=++connectGen;
   const qTransport=new URLSearchParams(location.search).get('transport');
-  const pollingOnly=!!forcePolling||qTransport==='polling';
+  const pollingOnly=!!forcePolling||qTransport==='polling'||!!window.GAME_FORCE_POLLING;
   S.pollingOnly=pollingOnly;
   const prev=S.socket;
   if(prev){
@@ -2814,8 +3152,8 @@ function setPreviewUnit(unitId){
   pv.model=u?buildUnitModel(u):null;
   pv.unitId=unitId;
   if(pv.model){
-    const sc=Math.min(pv.model.userData.baseScale||1,1.35);
-    pv.model.scale.setScalar(sc);
+    const base=pv.model.userData.baseScale||1;
+    pv.model.scale.multiplyScalar(Math.min(base,1.35)/base);
     pv.scene.add(pv.model);
   }
 }
