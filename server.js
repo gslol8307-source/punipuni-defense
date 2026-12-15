@@ -601,7 +601,7 @@ function newRoom(code, stage, difficulty) {
   const r = {
     code, stage, difficulty, players: new Map(), towers: new Map(), enemies: new Map(),
     disconnected: new Map(), hits: [],
-    wave: 0, lives: 20, phase: 'build', spawnQueue: [], spawnTimer: 0, speed: 1,
+    wave: 0, lives: 20, phase: 'build', spawnQueue: [], spawnTimer: 0, speed: 1, prepEndsAt: null,
     nextEnemyId: 1, nextTowerId: 1, countedPlay: false, emptySince: null,
   };
   rooms.set(code, r); return r;
@@ -609,7 +609,7 @@ function newRoom(code, stage, difficulty) {
 function resetRoom(r, stage, difficulty) {
   r.stage = stage; r.difficulty = difficulty;
   r.towers.clear(); r.enemies.clear(); r.disconnected.clear(); r.hits = [];
-  r.wave = 0; r.lives = 20; r.phase = 'build'; r.spawnQueue = []; r.speed = 1;
+  r.wave = 0; r.lives = 20; r.phase = 'build'; r.spawnQueue = []; r.speed = 1; r.prepEndsAt = null;
   r.countedPlay = false;
   for (const p of r.players.values()) { p.money = 300; p.kills = 0; p.statsRecorded = false; }
 }
@@ -640,8 +640,10 @@ function makeEnemy(room, kind) {
     slowUntil: 0, slowFactor: 1,
   };
 }
+const WAVE_PREP_MS = 10000;
 function startWave(room) {
   if (room.phase !== 'build') return;
+  room.prepEndsAt = null;
   if (!room.countedPlay) {
     room.countedPlay = true;
     for (const p of room.players.values()) {
@@ -726,7 +728,7 @@ function tickRoom(room) {
       room.enemies.delete(e.id);
       room.lives -= e.kind === 'titan' ? 5 : 1;
       if (room.lives <= 0) {
-        room.lives = 0; room.phase = 'over';
+        room.lives = 0; room.phase = 'over'; room.prepEndsAt = null;
         recordGameOver(room);
         io.to(room.code).emit('notice', { msg: `💀 ゲームオーバー（Wave ${room.wave}）` });
       }
@@ -756,6 +758,7 @@ function tickRoom(room) {
   }
   if (room.phase === 'wave' && room.spawnQueue.length === 0 && room.enemies.size === 0) {
     room.phase = 'build';
+    room.prepEndsAt = Date.now() + WAVE_PREP_MS;
     recordWaveCleared(room, room.wave);
     const diff = DIFF_MAP[room.difficulty] || DIFFICULTIES[0];
     const bonus = Math.round((30 + room.wave * 5) * diff.rewardMul);
@@ -766,6 +769,11 @@ function tickRoom(room) {
 setInterval(() => {
   try {
     for (const room of rooms.values()) {
+      // ウェーブ準備時間: 10秒で自動開始（サーバー権威・二重開始はstartWaveのphaseガードで防止）
+      if (room.phase === 'build' && room.players.size > 0) {
+        if (!room.prepEndsAt) room.prepEndsAt = Date.now() + WAVE_PREP_MS;
+        else if (Date.now() >= room.prepEndsAt) startWave(room);
+      } else if (room.players.size === 0) room.prepEndsAt = null;
       const steps = room.speed === 2 ? 2 : 1;
       for (let i = 0; i < steps; i++) tickRoom(room);
     }
@@ -778,6 +786,7 @@ function battleSnapshot(room, forSid) {
   return {
     roomCode: room.code, stage: room.stage, difficulty: room.difficulty,
     wave: room.wave, phase: room.phase, lives: room.lives, speed: room.speed,
+    prepLeft: room.phase === 'build' && room.prepEndsAt ? Math.max(0, Math.ceil((room.prepEndsAt - Date.now()) / 1000)) : null,
     myMoney: me ? me.money : 0,
     enemies: [...room.enemies.values()].map(e => ({
       id: e.id, kind: e.kind, x: e.x, z: e.z, ang: e.ang,

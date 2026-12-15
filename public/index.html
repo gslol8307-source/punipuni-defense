@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>NEON DEFENSE ―ネオン要塞―</title>
 <style>
 :root{
@@ -309,11 +309,64 @@ body.touch #stickBase,body.touch .touchBtn{display:block}
   #topBar{left:66px;top:48px;flex-direction:column;align-items:flex-start;gap:6px;max-width:46vw}
   #camBtn{left:66px;top:48px}#leaveBtn{left:66px;top:90px}
 }
+
+/* ---------- fullscreen ---------- */
+#fsBtn{position:fixed;top:10px;right:10px;z-index:70;background:var(--panel);border:1px solid var(--cyan);
+  color:var(--text);border-radius:10px;padding:7px 12px;font-weight:800;font-size:13px;letter-spacing:.05em}
+#fsBtn:hover{box-shadow:0 0 12px rgba(34,211,238,.45)}
+/* placeBarが画面外に途切れないように */
+#placeBar{width:max-content;max-width:calc(100vw - 16px);justify-content:center;overflow-x:auto;scrollbar-width:none}
+#placeBar::-webkit-scrollbar{display:none}
+body.touch #placeBar{max-width:calc(100vw - 316px)}
+body.touch.battleMode #chatBox{left:158px;bottom:14px;width:min(280px,34vw)}
+body.touch.battleMode #chatLog{max-height:64px}
+/* スマホ横画面（低い高さ）: 全部収める */
+@media (max-height:540px){
+  #modeLabel{font-size:12px;top:6px;left:8px}
+  #rail{top:46px;left:6px;gap:5px}
+  .railBtn{width:50px;height:44px;font-size:9.5px;border-radius:11px}
+  .railBtn .ic{font-size:15px}
+  #topBar{left:64px;top:40px;max-width:calc(100vw - 190px)}
+  .cur{padding:3px 9px;font-size:12px}
+  #profileBtn{padding:3px 9px;font-size:12px}
+  #battleHud{top:6px;max-width:calc(100vw - 300px);gap:5px;flex-wrap:nowrap}
+  .bstat{font-size:12px;padding:4px 9px;white-space:nowrap}
+  #bossBar{top:42px}
+  #camBtn{left:64px;top:42px;padding:4px 9px;font-size:11px}
+  #leaveBtn{left:64px;top:74px;padding:4px 9px;font-size:11px}
+  #fsBtn{top:6px;right:6px;padding:5px 9px;font-size:12px}
+  #placeBar{bottom:calc(6px + env(safe-area-inset-bottom));gap:5px}
+  body.touch #placeBar{max-width:calc(100vw - 300px)}
+  .placeCard{width:68px;padding:5px 3px;border-radius:10px}
+  .placeCard .dot{width:18px;height:18px;margin-bottom:2px}
+  .placeCard .nm{font-size:10px}
+  .placeCard .cost{font-size:11px}
+  #waveBtns{gap:4px}
+  #waveBtns .btn{padding:5px 8px;font-size:12px;white-space:nowrap}
+  #stickBase{width:104px;height:104px;left:14px;bottom:calc(16px + env(safe-area-inset-bottom))}
+  #stickKnob{width:46px;height:46px}
+  .touchBtn{width:64px;height:64px;font-size:12px}
+  #jumpBtn{right:14px;bottom:calc(16px + env(safe-area-inset-bottom))}
+  #interactBtn{width:54px;height:54px;right:88px;bottom:calc(88px + env(safe-area-inset-bottom))}
+  body.touch.battleMode #chatBox{left:128px;bottom:calc(84px + env(safe-area-inset-bottom));width:min(240px,30vw)}
+  body.touch.battleMode #chatLog{max-height:44px;font-size:11px;padding:4px 8px}
+  #chatInp{padding:6px 9px;font-size:13px}
+  #towerPanel{bottom:96px;width:200px;padding:10px 12px}
+  #toasts{bottom:118px}
+  #prompt{bottom:30%}
+  #panel{max-height:96vh}
+  .sheet{max-height:96vh}
+}
+@media (max-width:760px){
+  #placeBar{left:8px;right:8px;transform:none;width:auto;max-width:none;justify-content:flex-start}
+  body.touch #placeBar{max-width:none}
+}
 </style>
 </head>
 <body class="loginMode">
 <div id="gl"></div>
 
+<button id="fsBtn" title="全画面切替">⛶ 全画面</button>
 <div id="modeLabel" class="hudEl hidden">NEON DEFENSE<span class="sub" id="modeSub">ロビー</span></div>
 
 <div id="topBar" class="hudEl hidden">
@@ -3095,6 +3148,31 @@ addEventListener('touchend',stickEnd);
 addEventListener('touchcancel',stickEnd);
 $('jumpBtn').addEventListener('touchstart',e=>{e.preventDefault();tryJump();},{passive:false});
 $('interactBtn').addEventListener('touchstart',e=>{e.preventDefault();interact();},{passive:false});
+/* ---------- fullscreen ---------- */
+(function(){
+  const btn=$('fsBtn');if(!btn)return;
+  const doc=document,root=doc.documentElement;
+  function fsEl(){return doc.fullscreenElement||doc.webkitFullscreenElement||null;}
+  function sync(){btn.textContent=fsEl()?'✕ 全画面終了':'⛶ 全画面';}
+  btn.addEventListener('click',()=>{
+    try{
+      if(fsEl()){
+        const ex=doc.exitFullscreen||doc.webkitExitFullscreen;
+        if(ex)ex.call(doc);
+      }else{
+        const req=root.requestFullscreen||root.webkitRequestFullscreen;
+        if(!req){toast('この環境では全画面にできません');return;}
+        const p=req.call(root);
+        if(p&&p.catch)p.catch(()=>toast('この環境では全画面にできません'));
+      }
+    }catch(e){toast('この環境では全画面にできません');}
+    SE.click();
+  });
+  doc.addEventListener('fullscreenchange',sync);
+  doc.addEventListener('webkitfullscreenchange',sync);
+  sync();
+})();
+
 
 /* ================= main loop ================= */
 let lastT=performance.now(),moveTimer=0;
@@ -3512,7 +3590,8 @@ function renderPlaceBar(){
   const money=(S.battle&&S.battle.myMoney)||0;
   const phase=String((S.battle&&S.battle.phase)||'');
   const speed=(S.battle&&S.battle.speed)||1;
-  const key=loadout.join(',')+'|'+money+'|'+S.placing+'|'+phase+'|'+speed;
+  const prepLeft=(S.battle&&typeof S.battle.prepLeft==='number')?S.battle.prepLeft:null;
+  const key=loadout.join(',')+'|'+money+'|'+S.placing+'|'+phase+'|'+speed+'|'+prepLeft;
   if(key===lastPlaceBarKey)return;
   lastPlaceBarKey=key;
   let html='';
@@ -3525,8 +3604,11 @@ function renderPlaceBar(){
       '<div class="cost">● '+fmt(u.cost)+'</div></button>';
   });
   if(!loadout.length)html+='<span class="bstat small">編成が空です（左の編成から設定）</span>';
+  const waveLabel=phase==='build'
+    ?'⏩ スキップ'+(prepLeft!==null?'（あと'+prepLeft+'秒）':'')
+    :(phase==='over'?'終了':'⚔️ WAVE中…');
   html+='<div id="waveBtns">'+
-    '<button class="btn primary" id="startWaveBtn">▶ WAVE開始</button>'+
+    '<button class="btn primary" id="startWaveBtn"'+(phase==='build'?'':' disabled')+'>'+waveLabel+'</button>'+
     '<button class="btn" id="speedBtn">'+(speed>=2?'2倍速中':'1倍速')+' ⇄</button></div>';
   bar.innerHTML=html;
   bar.querySelectorAll('[data-place]').forEach(b=>{
