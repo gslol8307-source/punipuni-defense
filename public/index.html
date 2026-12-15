@@ -364,6 +364,68 @@ body.touch.battleMode #chatLog{max-height:64px}
   #placeBar{left:8px;right:8px;transform:none;width:auto;max-width:none;justify-content:flex-start}
   body.touch #placeBar{max-width:none}
 }
+
+/* ===== TTD-style chunky UI (positions/policy unchanged, opaque) ===== */
+.btn{border:2px solid #2b4a73;border-radius:14px;box-shadow:0 4px 0 rgba(0,0,0,.5);
+  background:linear-gradient(180deg,#1b2c4f,#101d38);text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.5)}
+.btn.primary{background:linear-gradient(180deg,#22c55e,#15803d);border-color:#4ade80}
+.btn.gold{background:linear-gradient(180deg,#f59e0b,#b45309);border-color:#fcd34d}
+.btn.danger{background:linear-gradient(180deg,#ef4444,#991b1b);border-color:#fca5a5;color:#fff}
+.cur{background:linear-gradient(180deg,#16263f,#0b1626);border:2px solid #2b4a73;
+  box-shadow:0 3px 0 rgba(0,0,0,.5);padding:5px 14px 5px 6px;font-size:15px}
+.cur .ic{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;
+  border-radius:50%;background:#0a1122;border:2px solid currentColor;font-size:11px}
+#profileBtn{background:linear-gradient(180deg,#1e3a5f,#0f2138);border:2px solid var(--cyan);
+  box-shadow:0 3px 0 rgba(0,0,0,.5)}
+.railBtn{border:3px solid rgba(255,255,255,.25);border-radius:16px;
+  box-shadow:0 5px 0 rgba(0,0,0,.55);text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.railBtn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.55)}
+#rail .railBtn:nth-child(1){background:linear-gradient(180deg,#16a34a,#14532d)}
+#rail .railBtn:nth-child(2){background:linear-gradient(180deg,#0284c7,#0c3a5e)}
+#rail .railBtn:nth-child(3){background:linear-gradient(180deg,#dc2626,#5e0c14)}
+#adminBtn{background:linear-gradient(180deg,#d97706,#78350f)!important;color:#fff}
+#panel{border:3px solid var(--cyan);border-radius:20px;background:linear-gradient(180deg,#101d38,#0a1322)}
+#panelHead{background:linear-gradient(90deg,#0c3a5e,#101d38);border-bottom:3px solid var(--cyan);
+  border-radius:17px 17px 0 0}
+h2.ptitle{text-shadow:0 2px 0 rgba(0,0,0,.6);font-size:24px}
+#panelNav button{border:2px solid #2b4a73;box-shadow:0 3px 0 rgba(0,0,0,.5);
+  background:linear-gradient(180deg,#1b2c4f,#101d38);padding:7px 14px}
+#panelNav button.on{background:linear-gradient(180deg,#0284c7,#0c3a5e);color:#fff;border-color:#7dd3fc}
+.ucard{border-width:3px;border-radius:16px;box-shadow:0 4px 0 rgba(0,0,0,.5);
+  background:linear-gradient(180deg,#16263f,#0d1830)}
+.ucard .face{height:72px;border:2px solid rgba(255,255,255,.18)}
+.ucard .nm{font-size:15px;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.chip{border:2px solid #2b4a73;background:#0a1626;box-shadow:0 2px 0 rgba(0,0,0,.45)}
+.boxCard{border:2px solid #2b4a73;border-radius:18px;box-shadow:0 4px 0 rgba(0,0,0,.5);
+  background:linear-gradient(180deg,#14243f,#0c1830)}
+.slot{border-width:3px;border-radius:16px;box-shadow:0 4px 0 rgba(0,0,0,.5)}
+.bstat{background:linear-gradient(180deg,#16263f,#0b1626);border:2px solid #2b4a73;
+  border-radius:14px;box-shadow:0 3px 0 rgba(0,0,0,.5);text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.placeCard{border-width:3px;border-radius:16px;box-shadow:0 4px 0 rgba(0,0,0,.55);
+  background:linear-gradient(180deg,#16263f,#0b1626);position:relative;overflow:hidden}
+.placeCard .dot{border:2px solid rgba(255,255,255,.35);box-shadow:0 2px 0 rgba(0,0,0,.5)}
+.placeCard .cost{background:#0a1122;border:2px solid #92600a;border-radius:999px;
+  padding:1px 6px;display:inline-block;margin-top:3px}
+.placeCard.sel{outline:3px solid #4ade80;outline-offset:-3px}
+#towerPanel{border:3px solid var(--cyan);border-radius:18px;box-shadow:0 5px 0 rgba(0,0,0,.55)}
+#chatLog{background:#0a1322;border:2px solid #2b4a73}
+#chatInp{background:#0a1322;border:2px solid #2b4a73}
+.touchBtn{background:linear-gradient(180deg,#1e3a5f,#0d1c33);border-width:3px;
+  box-shadow:0 5px 0 rgba(0,0,0,.55)}
+#interactBtn{background:linear-gradient(180deg,#db2777,#831843)}
+#stickBase{background:#0d1c33;border-width:3px}
+.eqSlot{background:#0a1626;border:3px dashed #2b4a73;border-radius:16px;padding:12px;text-align:center;min-height:96px}
+.eqSlot.filled{border-style:solid}
+.eqCard{background:linear-gradient(180deg,#16263f,#0d1830);border:3px solid #2b4a73;border-radius:16px;
+  padding:10px;box-shadow:0 4px 0 rgba(0,0,0,.5)}
+.eqCard .ic{font-size:34px;line-height:1.2}
+@media (max-height:540px){
+  .railBtn{width:50px;height:44px}
+  .cur{padding:2px 9px 2px 4px;font-size:12px}.cur .ic{width:17px;height:17px}
+  .placeCard{width:68px}
+}
+@media (max-width:760px){.railBtn{width:52px;height:50px}}
 </style>
 </head>
 <body class="loginMode">
@@ -510,7 +572,39 @@ function ownedOf(id){return (S.profile&&S.profile.units&&S.profile.units[id])||n
 function effStats(u,own){
   const lv=(own&&own.lv)||1, evo=(own&&own.evo)||0;
   const m=(1+0.12*(lv-1))*(1+0.35*evo);
-  return {atk:Math.round((u.atk||0)*m),hp:Math.round((u.hp||0)*m),lv,evo};
+  const eq=equipBonusOf(u.id);
+  return {atk:Math.round((u.atk||0)*m*(1+eq.atk)),hp:Math.round((u.hp||0)*m*(1+eq.hp)),lv,evo,eq};
+}
+/* ---- equipment (client mirror of server defs; server is authoritative) ---- */
+function equipCatalog(){return (S.catalog&&S.catalog.equipment)||{defs:[],slots:['weapon','armor','accessory'],slotLabels:{weapon:'武器',armor:'防具',accessory:'アクセサリー'},gacha:{cost:300,tenCost:2700,pityAt:30,rates:{}},dismantle:{},maxLv:10};}
+function equipDef(defId){return equipCatalog().defs.find(d=>d.id===defId)||null;}
+function myEquipment(){const e=(S.profile&&S.profile.equipment)||{};return {items:e.items||{},equipped:e.equipped||{}};}
+function equipScaled(def,lv){const m=1+0.25*((lv||1)-1);const o={};for(const k in (def.stats||{}))o[k]=def.stats[k]*m;return o;}
+function equipBonusOf(unitId){
+  const out={atk:0,hp:0,range:0,rate:0,farm:0,reward:0,list:[]};
+  const eq=myEquipment();const slots=eq.equipped[unitId]||{};
+  for(const slot of equipCatalog().slots){
+    const uid=slots[slot];const item=uid&&eq.items[uid];if(!item)continue;
+    const def=equipDef(item.defId);if(!def)continue;
+    const st=equipScaled(def,item.lv);
+    for(const k in st)out[k]=(out[k]||0)+st[k];
+    out.list.push({slot:slot,uid:uid,defId:def.id,name:def.name,rarity:def.rarity,icon:def.icon,color:def.color,lv:item.lv||1,stats:st});
+  }
+  return out;
+}
+const EQUIP_STAT_LABEL={atk:'攻撃',hp:'HP',range:'射程',rate:'攻撃速度',farm:'生成量',reward:'撃破報酬'};
+function equipStatText(stats){
+  return Object.keys(stats||{}).map(k=>{
+    const v=stats[k];const pct=Math.round(Math.abs(v)*100);
+    const sign=k==='rate'?(v<0?'+':'-'):(v>=0?'+':'-');
+    return (EQUIP_STAT_LABEL[k]||k)+' '+sign+pct+'%';
+  }).join('　');
+}
+function equipBonusText(unitId){
+  const eq=equipBonusOf(unitId);
+  if(!eq.list.length)return '';
+  const st={};for(const k of ['atk','hp','range','rate','farm','reward'])if(eq[k])st[k]=eq[k];
+  return equipStatText(st);
 }
 function unitColor(u){
   if(!u)return 0x22d3ee;
@@ -2076,6 +2170,34 @@ function buildGirlModel(u){
   return g;
 }
 
+/* Equipment visual: weapon glow blade / armor shield / accessory halo, rarity colored */
+function applyEquipVisual(g,list){
+  if(!g||!list||!list.length)return;
+  const holder=new THREE.Group();holder.name='equipVisual';g.add(holder);
+  list.forEach(e=>{
+    const col=parseInt(String(e.color||'#fbbf24').replace('#',''),16)||0xfbbf24;
+    const gm=glowMat(col),lv=e.lv||1;
+    if(e.slot==='weapon'){
+      const blade=addCone(holder,0.09,0.85+lv*0.04,0.62,1.15,0.25,gm,4);
+      blade.scale.z=0.32;blade.rotation.z=-0.5;
+      addCyl(holder,0.03,0.035,0.34,0.48,0.72,0.25,mat(0x2b2b3d),8).rotation.z=-0.5;
+      addSph(holder,0.06,0.55,0.88,0.25,gm);
+    }else if(e.slot==='armor'){
+      const sh=addBox(holder,0.5,0.72,0.07,-0.62,0.95,0.3,mat(0x334155));
+      sh.rotation.z=0.08;
+      addBox(holder,0.38,0.56,0.04,-0.62,0.95,0.35,gm);
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(0.66,0.03,8,36),gm);
+      ring.rotation.x=Math.PI/2;ring.position.y=0.07;holder.add(ring);
+    }else if(e.slot==='accessory'){
+      const halo=new THREE.Mesh(new THREE.TorusGeometry(0.3,0.035,8,36),gm);
+      halo.position.y=2.25;halo.rotation.x=Math.PI/2.4;holder.add(halo);
+      addSph(holder,0.07,0,2.42,0,gm);
+      for(let i=0;i<3;i++){const c=new THREE.Mesh(new THREE.OctahedronGeometry(0.05),gm);
+        const a=i/3*Math.PI*2;c.position.set(Math.cos(a)*0.42,1.7,Math.sin(a)*0.42);holder.add(c);}
+    }
+  });
+  return holder;
+}
 /* Unit model differentiated by id / girl flag / scale / role */
 function buildUnitModel(u){
   const id=String(u.id||'').toLowerCase(),name=String(u.name||'').toLowerCase();
@@ -3309,6 +3431,7 @@ function syncBattle(state){
       if(rec)entityLayer.remove(rec.mesh);
       const u=unitOf(tw.unitId)||{id:tw.unitId,name:tw.unitId};
       const mesh=buildUnitModel(u);
+      if(tw.equip&&tw.equip.length)applyEquipVisual(mesh,tw.equip);
       mesh.position.set(tw.x,0,tw.z);
       mesh.traverse(o=>{o.userData.towerId=tw.id;});
       const base=new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.72,0.16,18),
@@ -3587,7 +3710,8 @@ function renderTowerPanel(){
     '<div class="small muted">Lv '+esc(tw.lv||1)+' / '+esc(tw.ownerName||'')+(mine?'（自分）':'')+'</div>'+
     '<div class="small" style="margin:7px 0;line-height:1.7">攻撃 '+fmt(tw.atk)+
     '　HP '+fmt(tw.hp)+'/'+fmt(tw.maxHp)+'<br>射程 '+esc(tw.range||'-')+
-    (tw.aoe?'　AoE '+esc(tw.aoe):'')+(tw.farm?'<br>生成 ●'+fmt(tw.farm)+'/Wave':'')+'</div>'+
+    (tw.aoe?'　AoE '+esc(tw.aoe):'')+(tw.farm?'<br>生成 ●'+fmt(tw.farm)+'/Wave':'')+
+    ((tw.equip&&tw.equip.length)?'<br>装備: '+tw.equip.map(e=>esc(e.icon||'')+esc(e.name)+' Lv'+esc(e.lv)).join(' / '):'')+'</div>'+
     (mine
       ?'<div class="row"><button class="btn primary small" data-branch="power">⚔️攻撃強化</button>'+
        '<button class="btn small" data-branch="range">🎯射程強化</button>'+
@@ -3630,11 +3754,13 @@ function renderPlaceBar(){
     const placed=((S.battle&&S.battle.towers)||[]).filter(t=>t.unitId===id&&t.ownerSid===S.mySid).length;
     const cap=u.placeLimit||4;
     const cost=Math.round((u.cost||0)*(1+0.15*placed));
+        const eqIcons=equipBonusOf(id).list.map(e=>e.icon||'').join('');
     html+='<button class="placeCard'+(S.placing===id?' sel':'')+'" data-place="'+esc(id)+'"'+
+      ' style="'+rarityBorderStyle(u.rarity)+'"'+
       ((money<cost||placed>=cap)?' disabled':'')+'>'+
       '<div class="dot" style="background:'+colorCss(unitColor(u))+'"></div>'+
-      '<div class="nm">'+(i+1)+'. '+esc(u.name)+'</div>'+
-      '<div class="cost">● '+fmt(cost)+'　'+placed+'/'+cap+'</div></button>';
+      '<div class="nm">'+(i+1)+'. '+esc(u.name)+(eqIcons?' '+eqIcons:'')+'</div>'+
+      '<div class="cost">● '+fmt(cost)+' '+placed+'/'+cap+'</div></button>';
   });
   if(!loadout.length)html+='<span class="bstat small">編成が空です（ロビーの編成から設定）</span>';
   const waveLabel=phase==='build'
@@ -4022,11 +4148,12 @@ const PANEL_TITLES={
   clan:'クラン <span class="accent">/ CLAN</span>',
   market:'トレード広場 <span class="accent">/ MARKET</span>',
   collection:'図鑑 <span class="accent">/ COLLECTION</span>',
+  equipment:'装備 <span class="accent">/ EQUIPMENT</span>',
 };
-const PANEL_NAV=[['quests','📜 クエスト'],['pass','🎟️ パス'],['ranking','🏆 ランキング'],['mail','📬 郵便'],['clan','🛡️ クラン'],['market','🤝 トレード広場'],['collection','📖 図鑑'],['online','👥 オンライン'],['settings','⚙️ 設定']];
+const PANEL_NAV=[['quests','📜 クエスト'],['pass','🎟️ パス'],['ranking','🏆 ランキング'],['mail','📬 郵便'],['clan','🛡️ クラン'],['market','🤝 トレード広場'],['collection','📖 図鑑'],['equipment','⚔️ 装備'],['online','👥 オンライン'],['settings','⚙️ 設定']];
 function renderPanelNav(name){
   const nav=$('panelNav');
-  if(!['shop','loadout','event','quests','pass','ranking','online','settings','profile','mail','clan','market','collection'].includes(name)){
+  if(!['shop','loadout','event','quests','pass','ranking','online','settings','profile','mail','clan','market','collection','equipment'].includes(name)){
     nav.classList.add('hidden');nav.innerHTML='';return;
   }
   const claimable=S.profile&&(S.profile.quests||[]).some(q=>!q.claimed&&(q.progress||0)>=(q.target||1));
@@ -4083,7 +4210,8 @@ function unitCardHtml(u,opts){
       (own?'　Lv'+st.lv+(st.evo?' ★'+st.evo:'')+'　×'+(own.count||1):'')+'</div>'+
     '<div class="st">攻撃 '+fmt(st.atk)+'　HP '+fmt(st.hp)+'<br>射程 '+esc(u.range||'-')+
       '　コスト ●'+fmt(u.cost)+'　設置上限 '+(u.placeLimit||4)+'</div>'+
-    '<div class="tags">'+roleTags(u).map(t=>'<span class="chip">'+esc(t)+'</span>').join('')+'</div>'+
+    '<div class="tags">'+roleTags(u).map(t=>'<span class="chip">'+esc(t)+'</span>').join('')+
+    equipBonusOf(u.id).list.map(e=>'<span class="chip" title="'+esc(e.name)+'">'+esc(e.icon||'')+' Lv'+esc(e.lv)+'</span>').join('')+'</div>'+
     '</button>';
 }
 function ownedUnitsSorted(){
@@ -4146,6 +4274,7 @@ function setPreviewUnit(unitId){
   if(pv.model)pv.scene.remove(pv.model);
   const u=unitOf(unitId);
   pv.model=u?buildUnitModel(u):null;
+  if(pv.model&&u)applyEquipVisual(pv.model,equipBonusOf(u.id).list);
   pv.unitId=unitId;
   if(pv.model){
     const base=pv.model.userData.baseScale||1;
@@ -4228,6 +4357,7 @@ PANEL_RENDER.loadout=function(body){
            (sel.farm?'<br>ファーム（収入）':'')+
            (sel.chain?'<br>連鎖 '+esc(sel.chain):'')+
          '</div>'+
+         (equipBonusText(sel.id)?'<div class="small" style="color:var(--gold);font-weight:800;margin:4px 0">装備補正: '+esc(equipBonusText(sel.id))+'</div>':'')+
          (sel.desc?'<div class="small muted" style="margin-bottom:8px">'+esc(sel.desc)+'</div>':'')+
          '<div class="row" style="justify-content:center">'+
            (loadout.includes(sel.id)
@@ -4238,6 +4368,7 @@ PANEL_RENDER.loadout=function(body){
            '<button class="btn gold small" id="loUpgrade">強化（▲シャード）</button>'+
            '<button class="btn small" id="loEvolve" style="border-color:#c084fc;color:#e9d5ff">進化</button>'+
            '<button class="btn small" id="loTrait">特性ロール ▲10</button>'+
+           '<button class="btn small primary" id="loEquip">⚔️ 装備</button>'+
            '<button class="btn small" id="loFav">'+(((p.favorites||[]).includes(sel.id))?'★お気に入り':'☆お気に入り')+'</button>'+
          '</div>'+
          '<div class="small muted" style="margin-top:6px">所持シャード ▲'+fmt(p.shards)+'</div>'
@@ -4279,6 +4410,7 @@ PANEL_RENDER.loadout=function(body){
       c.style.display=(!q||(u&&u.name.toLowerCase().includes(q)))?'':'none';});};
   const tr=$('loTrait');if(tr)tr.onclick=()=>act('rollTrait',{unitId:sel.id},'loadout','特性ロール完了');
   const fv=$('loFav');if(fv)fv.onclick=()=>act('toggleFavorite',{unitId:sel.id},'loadout','お気に入り更新');
+  const le=$('loEquip');if(le)le.onclick=()=>{SE.click();openPanel('equipment');};
 }
 function setLoadout(ids){
   emitCb('setLoadout',{ids:ids}).then(res=>{
@@ -4381,6 +4513,10 @@ PANEL_RENDER.shop=function(body){
     '<input id="giftCoins" class="inp" type="number" placeholder="コイン" style="width:110px">'+
     '<input id="giftGems" class="inp" type="number" placeholder="ジェム" style="width:110px">'+
     '<button class="btn primary" id="giftGo">ギフト送信</button></div></div>'+
+    '<div class="section">⚔️ 装備クレート</div>'+
+    '<div class="boxCard"><h3>装備ガチャ</h3>'+
+    '<div class="muted small">武器・防具・アクセサリーを入手してキャラに装備。攻撃・HP・射程などが上がる。</div>'+
+    '<div class="row" style="margin-top:10px"><button class="btn gold" id="goEquip">装備画面へ</button></div></div>'+
     '<div class="section">👕 アバタースキン</div>'+
     (skins.length
       ?'<div class="grid">'+skins.map(sk=>{
@@ -4399,6 +4535,7 @@ PANEL_RENDER.shop=function(body){
         }).join('')+'</div>'
       :'<p class="muted">スキンはまだありません。</p>');
   bindBoxButtons(body);
+  const ge=$('goEquip');if(ge)ge.onclick=()=>{SE.click();openPanel('equipment');};
   $('codeGo').onclick=()=>act('redeemCode',{code:$('codeInp').value},'shop','コード報酬を受け取った');
   $('dupeGo').onclick=()=>act('exchangeDupes',{},'shop','被りを交換した');
   $('giftGo').onclick=()=>act('sendGift',{targetId:$('giftId').value,coins:Number($('giftCoins').value)||0,gems:Number($('giftGems').value)||0},'shop','ギフトを送った');
@@ -4433,6 +4570,95 @@ PANEL_RENDER.shop=function(body){
       });
     };
   });
+};
+
+PANEL_RENDER.equipment=function(body){
+  const p=S.profile||{};const cat=equipCatalog();const eq=myEquipment();
+  const owned=ownedUnitsSorted();
+  if(!S.selectedUnit||!ownedOf(S.selectedUnit))
+    S.selectedUnit=(p.loadout||[])[0]||(owned[0]||{}).id||null;
+  const sel=S.selectedUnit?unitOf(S.selectedUnit):null;
+  const bonus=sel?equipBonusOf(sel.id):{list:[]};
+  const equippedUids=new Set();
+  Object.values(eq.equipped).forEach(slots=>Object.values(slots||{}).forEach(uid=>equippedUids.add(uid)));
+  const equippedTo={};
+  Object.entries(eq.equipped).forEach(([unitId,slots])=>Object.entries(slots||{}).forEach(([slot,uid])=>{equippedTo[uid]=unitId;}));
+  const items=Object.entries(eq.items).map(([uid,item])=>({uid:uid,item:item,def:equipDef(item.defId)}))
+    .filter(x=>x.def)
+    .sort((a,b)=>{
+      const order=Object.keys(rarities());
+      return order.indexOf(b.def.rarity)-order.indexOf(a.def.rarity)||b.item.lv-a.item.lv;
+    });
+  const slotHtml=cat.slots.map(slot=>{
+    const cur=bonus.list.find(e=>e.slot===slot);
+    const r=cur?rarityInfo(cur.rarity):null;
+    return '<div class="eqSlot'+(cur?' filled':'')+'"'+(cur?' style="border-color:'+esc(cur.color)+'"':'')+'>'+
+      '<div class="small muted" style="font-weight:900;letter-spacing:.1em">'+esc(cat.slotLabels[slot]||slot)+'</div>'+
+      (cur
+        ?'<div style="font-size:34px;line-height:1.3">'+esc(cur.icon||'')+'</div>'+
+         '<div style="font-weight:900;color:'+esc(r.color)+'">'+esc(cur.name)+' Lv'+esc(cur.lv)+'</div>'+
+         '<div class="small muted">'+esc(equipStatText(cur.stats))+'</div>'+
+         '<button class="btn small danger" data-unequip="'+esc(slot)+'" style="margin-top:8px">外す</button>'
+        :'<div class="muted" style="margin-top:22px">未装備</div>')+
+      '</div>';
+  }).join('');
+  const g=cat.gacha||{};
+  body.innerHTML=
+    '<div class="row"><span class="chip">● コイン '+fmt(p.coins)+'</span>'+
+    '<span class="chip">▲ シャード '+fmt(p.shards)+'</span>'+
+    '<span class="chip">装備 '+items.length+' 個</span>'+
+    '<span class="chip">天井まであと '+Math.max(0,(g.pityAt||30)-(p.equipPity||0))+' 回</span></div>'+
+    '<div class="section">🎁 装備クレート（ガチャ）</div>'+
+    '<div class="boxCard"><div class="row">'+
+    '<button class="btn primary" id="eqPull1" style="padding:12px 22px">1回 ●'+fmt(g.cost)+'</button>'+
+    '<button class="btn gold" id="eqPull10" style="padding:12px 22px">10連 ●'+fmt(g.tenCost)+'</button></div>'+
+    '<div class="row" style="margin-top:10px">'+ratesHtml(g.rates)+'</div>'+
+    '<div class="small muted" style="margin-top:6px">武器・防具・アクセサリーがランダムで出る。'+esc(g.pityAt||30)+'回でLegend以上確定。</div></div>'+
+    '<div class="section">装備するキャラ</div>'+
+    '<div class="row">'+owned.map(u=>'<button class="btn small'+(sel&&u.id===sel.id?' primary':'')+'" data-equnit="'+esc(u.id)+'">'+esc(u.name)+'</button>').join('')+'</div>'+
+    (sel
+      ?'<div class="section">'+esc(sel.name)+' の装備'+(equipBonusText(sel.id)?'　<span style="color:var(--gold);font-size:13px">補正: '+esc(equipBonusText(sel.id))+'</span>':'')+'</div>'+
+       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">'+slotHtml+'</div>'
+      :'<p class="muted">キャラを持っていません。</p>')+
+    '<div class="section">所持装備（'+items.length+'）</div>'+
+    (items.length
+      ?'<div class="grid">'+items.map(x=>{
+          const def=x.def,item=x.item,r=rarityInfo(def.rarity);
+          const to=equippedTo[x.uid];const toUnit=to?unitOf(to):null;
+          const isHere=sel&&to===sel.id;
+          const rarMul={common:1,uncommon:1.5,rare:2.5,epic:4,legend:7,mythic:12}[def.rarity]||1;
+          const coinCost=Math.round(100*item.lv*rarMul),shardCost=Math.ceil(2*item.lv*rarMul);
+          return '<div class="eqCard" style="border-color:'+esc(def.color)+'">'+
+            '<div class="ic">'+esc(def.icon||'')+'</div>'+
+            '<div style="font-weight:900;color:'+esc(r.color)+'">'+esc(def.name)+'</div>'+
+            '<div class="small muted">'+esc(r.label)+' / '+esc(cat.slotLabels[def.slot]||def.slot)+' / Lv'+esc(item.lv)+'/'+esc(cat.maxLv)+'</div>'+
+            '<div class="small" style="margin:5px 0">'+esc(equipStatText(equipScaled(def,item.lv)))+'</div>'+
+            (toUnit?'<div class="small" style="color:var(--gold);font-weight:800">装備中: '+esc(toUnit.name)+'</div>':'')+
+            '<div class="row" style="margin-top:8px">'+
+            (isHere
+              ?'<button class="btn small" disabled>装備中</button>'
+              :'<button class="btn small primary" data-eqequip="'+esc(x.uid)+'"'+(sel?'':' disabled')+'>'+esc(sel?sel.name:'キャラ')+'に装備</button>')+
+            (item.lv<(cat.maxLv||10)
+              ?'<button class="btn small gold" data-eqenhance="'+esc(x.uid)+'">強化 ●'+fmt(coinCost)+' ▲'+fmt(shardCost)+'</button>'
+              :'<span class="chip">MAX</span>')+
+            (equippedUids.has(x.uid)?'':'<button class="btn small danger" data-eqdismantle="'+esc(x.uid)+'">分解 ▲'+fmt((cat.dismantle[def.rarity]||2)+(item.lv-1)*2)+'</button>')+
+            '</div></div>';
+        }).join('')+'</div>'
+      :'<p class="muted">装備がありません。クレートを開けよう！</p>');
+  body.querySelectorAll('[data-equnit]').forEach(b=>{b.onclick=()=>{S.selectedUnit=b.dataset.equnit;SE.click();renderPanel('equipment');};});
+  body.querySelectorAll('[data-unequip]').forEach(b=>{b.onclick=()=>act('unequipItem',{unitId:sel.id,slot:b.dataset.unequip},'equipment','装備を外した');});
+  body.querySelectorAll('[data-eqequip]').forEach(b=>{b.onclick=()=>act('equipItem',{unitId:sel.id,uid:b.dataset.eqequip},'equipment','装備した！');});
+  body.querySelectorAll('[data-eqenhance]').forEach(b=>{b.onclick=()=>act('enhanceEquip',{uid:b.dataset.eqenhance},'equipment','装備を強化した！');});
+  body.querySelectorAll('[data-eqdismantle]').forEach(b=>{b.onclick=()=>act('dismantleEquip',{uid:b.dataset.eqdismantle},'equipment','分解してシャードにした');});
+  const pull=n=>emitCb('pullEquipGacha',{count:n}).then(res=>{
+    if(res&&res.ok===false){toast(res.error||'引けない');SE.error();return;}
+    if(res.profile){S.profile=res.profile;updateProfileUI();}
+    const names=(res.results||[]).map(r=>(r.icon||'')+r.name).join(' / ');
+    toast('装備入手: '+names,'reward');SE.gacha();renderPanel('equipment');
+  });
+  const p1=$('eqPull1'),p10=$('eqPull10');
+  if(p1)p1.onclick=()=>pull(1);
+  if(p10)p10.onclick=()=>pull(10);
 };
 
 PANEL_RENDER.event=function(body){

@@ -268,6 +268,54 @@ const TRAITS=[
  {id:'none',name:'なし',desc:'特性なし',atk:1,rate:1,range:1,weight:4},
 ];
 const TRAIT_MAP=Object.fromEntries(TRAITS.map(t=>[t.id,t]));
+// ===== 装備（TTD系: 武器/防具/アクセサリー、キャラ毎に3スロット）=====
+const EQUIP_SLOTS=['weapon','armor','accessory'];
+const EQUIP_SLOT_LABEL={weapon:'武器',armor:'防具',accessory:'アクセサリー'};
+const EQUIP_DEFS=[
+ {id:'neon_blade',name:'ネオンブレード',slot:'weapon',rarity:'common',icon:'🗡️',color:'#9e9e9e',stats:{atk:0.06}},
+ {id:'plasma_rifle',name:'プラズマライフル',slot:'weapon',rarity:'uncommon',icon:'🔫',color:'#66bb6a',stats:{atk:0.10,range:0.05}},
+ {id:'rail_lance',name:'レールランス',slot:'weapon',rarity:'rare',icon:'🔱',color:'#42a5f5',stats:{atk:0.16}},
+ {id:'void_scythe',name:'ヴォイドサイズ',slot:'weapon',rarity:'epic',icon:'🌙',color:'#ab47bc',stats:{atk:0.24,rate:-0.05}},
+ {id:'dragon_cannon',name:'ドラゴンキャノン',slot:'weapon',rarity:'legend',icon:'🐲',color:'#ffb300',stats:{atk:0.38}},
+ {id:'starfall_guitar',name:'スターフォールギター',slot:'weapon',rarity:'mythic',icon:'🎸',color:'#ef5350',stats:{atk:0.55,range:0.10}},
+ {id:'scrap_plate',name:'スクラッププレート',slot:'armor',rarity:'common',icon:'🛡️',color:'#9e9e9e',stats:{hp:0.10}},
+ {id:'neon_armor',name:'ネオンアーマー',slot:'armor',rarity:'uncommon',icon:'🦺',color:'#66bb6a',stats:{hp:0.18}},
+ {id:'aegis_shield',name:'イージスシールド',slot:'armor',rarity:'rare',icon:'🔰',color:'#42a5f5',stats:{hp:0.30}},
+ {id:'titan_mail',name:'タイタンメイル',slot:'armor',rarity:'epic',icon:'🏰',color:'#ab47bc',stats:{hp:0.45}},
+ {id:'prism_armor',name:'プリズムアーマー',slot:'armor',rarity:'legend',icon:'💠',color:'#ffb300',stats:{hp:0.70,atk:0.10}},
+ {id:'lucky_charm',name:'ラッキーチャーム',slot:'accessory',rarity:'common',icon:'🍀',color:'#9e9e9e',stats:{reward:0.10,farm:0.10}},
+ {id:'swift_boots',name:'スイフトブーツ',slot:'accessory',rarity:'uncommon',icon:'👢',color:'#66bb6a',stats:{rate:-0.08}},
+ {id:'scope_lens',name:'スコープレンズ',slot:'accessory',rarity:'rare',icon:'🔭',color:'#42a5f5',stats:{range:0.15}},
+ {id:'greed_ring',name:'グリードリング',slot:'accessory',rarity:'epic',icon:'💍',color:'#ab47bc',stats:{reward:0.25,farm:0.20}},
+ {id:'chrono_core',name:'クロノコア',slot:'accessory',rarity:'legend',icon:'⏳',color:'#ffb300',stats:{rate:-0.15,atk:0.10}},
+ {id:'void_crown',name:'ヴォイドクラウン',slot:'accessory',rarity:'mythic',icon:'👑',color:'#ef5350',stats:{atk:0.25,reward:0.20}},
+];
+const EQUIP_MAP=Object.fromEntries(EQUIP_DEFS.map(d=>[d.id,d]));
+const EQUIP_GACHA={cost:300,tenCost:2700,pityAt:30,rates:{common:40,uncommon:30,rare:18,epic:8,legend:3,mythic:1}};
+const EQUIP_DISMANTLE={common:2,uncommon:5,rare:12,epic:25,legend:60,mythic:150};
+const EQUIP_MAX_LV=10;
+function equipScaledStats(def,lv){const m=1+0.25*((lv||1)-1);const o={};for(const[k,v]of Object.entries(def.stats||{}))o[k]=v*m;return o;}
+function equipBonus(a,unitId){
+  const out={atk:0,hp:0,range:0,rate:0,farm:0,reward:0,list:[]};
+  const eq=a&&a.equipment;if(!eq)return out;
+  const slots=(eq.equipped||{})[unitId]||{};
+  for(const slot of EQUIP_SLOTS){
+    const uid=slots[slot];const item=uid&&(eq.items||{})[uid];if(!item)continue;
+    const def=EQUIP_MAP[item.defId];if(!def||def.slot!==slot)continue;
+    const st=equipScaledStats(def,item.lv);
+    for(const k of Object.keys(out))if(k!=='list'&&st[k])out[k]+=st[k];
+    out.list.push({slot,uid,defId:def.id,name:def.name,rarity:def.rarity,icon:def.icon,color:def.color,lv:item.lv||1,stats:st});
+  }
+  return out;
+}
+function grantEquip(a,defId){
+  if(!EQUIP_MAP[defId])return null;
+  if(!a.equipment||typeof a.equipment!=='object')a.equipment={items:{},equipped:{}};
+  if(!a.equipment.items)a.equipment.items={};
+  const uid='eq'+Date.now().toString(36)+crypto.randomBytes(3).toString('hex');
+  a.equipment.items[uid]={defId,lv:1,at:Date.now()};
+  return uid;
+}
 const CODES={
  NEONSTART:{coins:500,gems:10,msg:'スタート応援'},
  VOLTINA:{coins:300,gems:5,shards:20,msg:'ヴォルティーナ記念'},
@@ -298,7 +346,7 @@ function catalogPayload() {
     gacha: { cost: GACHA.cost, tenCost: GACHA.tenCost, rates: GACHA_RATES, pityAt: GACHA.pityAt, pickup: pickupNow() },
     boxes: BOXES, stages: STAGES, difficulties: DIFFICULTIES,
     loginBonusTable: LOGIN_BONUS_TABLE, xmasActive: XMAS_ACTIVE, skins: SKINS, modes: MODES, traits: TRAITS, collectionRewards: COLLECTION_REWARDS, beginner: BEGINNER, challenge: challengeMod(),
-    dupShards: DUP_SHARDS, evolution: { maxEvo: 2, requiredLv: 10, costs: [50, 120] },
+    dupShards: DUP_SHARDS, equipment:{defs:EQUIP_DEFS,slots:EQUIP_SLOTS,slotLabels:EQUIP_SLOT_LABEL,gacha:EQUIP_GACHA,dismantle:EQUIP_DISMANTLE,maxLv:EQUIP_MAX_LV}, evolution: { maxEvo: 2, requiredLv: 10, costs: [50, 120] },
     unitStatsFormula: 'atk=round(base*(1+0.12*(lv-1))*(1+0.35*evo)), hp=round(baseHp*(1+0.12*(lv-1))*(1+0.35*evo))',
   };
 }
@@ -404,6 +452,27 @@ function ensureData(a, key) {
   if(typeof a.clanContrib!=='number')a.clanContrib=0;
   if(!a.marketListing||typeof a.marketListing!=='object')a.marketListing=null;
   if(typeof a.weeklyRankClaimed!=='string')a.weeklyRankClaimed='';
+  // 装備データ補完（既存アカウント互換）
+  if(!a.equipment||typeof a.equipment!=='object')a.equipment={items:{},equipped:{}};
+  if(!a.equipment.items||typeof a.equipment.items!=='object')a.equipment.items={};
+  if(!a.equipment.equipped||typeof a.equipment.equipped!=='object')a.equipment.equipped={};
+  for(const[uid,item]of Object.entries(a.equipment.items)){
+    if(!item||!EQUIP_MAP[item.defId]){delete a.equipment.items[uid];continue;}
+    item.lv=Math.max(1,Math.min(EQUIP_MAX_LV,Math.floor(item.lv)||1));
+  }
+  {const used=new Set();
+   for(const[unitId,slots]of Object.entries(a.equipment.equipped)){
+     if(!UNITS[unitId]||!a.units[unitId]||!slots||typeof slots!=='object'){delete a.equipment.equipped[unitId];continue;}
+     for(const slot of EQUIP_SLOTS){
+       const uid=slots[slot];const item=uid&&a.equipment.items[uid];
+       if(!item||EQUIP_MAP[item.defId].slot!==slot||used.has(uid))delete slots[slot];
+       else used.add(uid);
+     }
+     if(!Object.keys(slots).length)delete a.equipment.equipped[unitId];
+   }}
+  if(typeof a.equipPity!=='number')a.equipPity=0;
+  if(!a.equipStarter){a.equipStarter=true;
+    for(const defId of['neon_blade','scrap_plate','lucky_charm'])grantEquip(a,defId);}
   if(typeof a.inviteFrom!=='string')a.inviteFrom='';
   if (typeof a.lastLogin !== 'string') a.lastLogin = '';
   return a;
@@ -488,7 +557,7 @@ function publicProfile(a) {
     beginnerClaimed:[...a.beginnerClaimed], favorites:[...a.favorites], presets:a.presets.map(x=>[...x]),
     history:a.history.slice(0,30), pvpRating:a.pvpRating, pvpWins:a.pvpWins,
     clanName:a.clanName, clanContrib:a.clanContrib, marketListing:a.marketListing,
-    weeklyRankClaimed:a.weeklyRankClaimed, afkLast:a.afkLast,
+    weeklyRankClaimed:a.weeklyRankClaimed, afkLast:a.afkLast, equipment:a.equipment, equipPity:a.equipPity,
   };
 }
 function applyLoginBonus(a) {
@@ -793,7 +862,7 @@ function damageEnemy(room, tower, e, dmg, kind, now) {
     room.enemies.delete(e.id);
     const owner = room.players.get(tower.ownerSid);
     if (owner) {
-      owner.money += Math.round(e.reward*((TRAIT_MAP[(owner.data.units[tower.unitId]||{}).trait]||{}).reward||1)); owner.kills = (owner.kills || 0) + 1;
+      owner.money += Math.round(e.reward*(tower.rewardMul||((TRAIT_MAP[(owner.data.units[tower.unitId]||{}).trait]||{}).reward||1))); owner.kills = (owner.kills || 0) + 1;
       const a = owner.data; ensureData(a, a.id);
       a.totalKills++; a.questStats.kills++; a.daily.kills++; a.weekly.kills++; persist(a);
       checkQuestNotice(owner.sid, a);
@@ -903,7 +972,7 @@ function battleSnapshot(room, forSid) {
       id: t.id, unitId: t.unitId, ownerSid: t.ownerSid, ownerName: t.ownerName,
       x: t.x, z: t.z, lv: t.lv, atk: Math.round(t.atk), hp: t.hp, maxHp: t.maxHp,
       range: Math.round(t.range*10)/10, aoe: t.aoe, branch:t.branch||null, shiny:!!t.shiny, trait:t.trait||null, cool: Math.round(t.cool * 100) / 100,
-      rate: t.rate, cost: t.cost, spent: t.spent, farm:t.farm||0, maxLv:t.unitId==='santa_farm'?6:5,
+      rate: t.rate, cost: t.cost, spent: t.spent, farm:t.farm||0, maxLv:t.unitId==='santa_farm'?6:5, equip:t.equip||[],
     })),
     players: [...room.players.values()].map(p => ({
       sid: p.sid, displayName: p.displayName, x: p.x, z: p.z, ry: p.ry,
@@ -987,6 +1056,7 @@ function adminItems() {
     { id: 'boxTicket:xmas', name: 'Xmas Boxチケット', type: 'boxTicket' },
   ];
   for (const u of Object.values(UNITS)) items.push({ id: 'unit:' + u.id, name: u.name, type: 'unit' });
+  for (const d of EQUIP_DEFS) items.push({ id: 'equip:' + d.id, name: '装備: ' + d.name, type: 'equipment' });
   return items;
 }
 function applyAdminItem(a, itemId, qty) {
@@ -998,6 +1068,7 @@ function applyAdminItem(a, itemId, qty) {
   else if (itemId === 'boxTicket:lightning') a.boxTickets.lightning += qty;
   else if (itemId === 'boxTicket:xmas') a.boxTickets.xmas += qty;
   else if (itemId.startsWith('unit:') && UNITS[itemId.slice(5)]) grantUnit(a, itemId.slice(5), qty);
+  else if (itemId.startsWith('equip:') && EQUIP_MAP[itemId.slice(6)]) { for (let i = 0; i < qty; i++) grantEquip(a, itemId.slice(6)); }
   else return false;
   persist(a);
   return true;
@@ -1578,6 +1649,59 @@ io.on('connection', (socket) => {
       x.mailbox.unshift({id:'m'+Date.now()+Math.random().toString(36).slice(2,5),from:'運営',title,coins,gems,at:Date.now(),claimed:false});}
     saveAccounts();io.emit('notice',{msg:'📬 運営メールが届いた'});cb(ack,{ok:true});});
 
+  // ===== 装備 =====
+  socket.on('pullEquipGacha',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    const n=(payload&&payload.count)===10?10:1;
+    const cost=n===10?EQUIP_GACHA.tenCost:EQUIP_GACHA.cost;
+    if(a.coins<cost)return fail(ack,'コイン不足だ（必要'+cost+'）',a);
+    a.coins-=cost;const results=[];
+    for(let i=0;i<n;i++){
+      let rarity;
+      if(a.equipPity>=EQUIP_GACHA.pityAt-1){rarity=Math.random()<0.25?'mythic':'legend';}
+      else{let r=Math.random()*100;rarity='common';
+        for(const[rar,rate]of Object.entries(EQUIP_GACHA.rates)){if(r<rate){rarity=rar;break;}r-=rate;}}
+      if(['legend','mythic'].includes(rarity))a.equipPity=0;else a.equipPity++;
+      const cands=EQUIP_DEFS.filter(d=>d.rarity===rarity);
+      const def=cands[Math.floor(Math.random()*cands.length)];
+      const uid=grantEquip(a,def.id);
+      results.push({uid,defId:def.id,name:def.name,slot:def.slot,rarity:def.rarity,icon:def.icon});
+      if(rarity==='mythic')io.emit('announce',{text:`👑 ${a.displayName} が装備「${def.name}」を排出した！`,from:'system'});
+    }
+    persist(a);done(ack,a,{results});});
+  socket.on('equipItem',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    const unitId=payload&&payload.unitId,uid=payload&&payload.uid;
+    const item=uid&&a.equipment.items[uid];
+    if(!UNITS[unitId]||!a.units[unitId])return fail(ack,'そのユニットは未所持だ',a);
+    if(!item||!EQUIP_MAP[item.defId])return fail(ack,'その装備は未所持だ',a);
+    const slot=EQUIP_MAP[item.defId].slot;
+    // 同じ装備が他キャラに付いていたら外して移動
+    for(const[otherId,slots]of Object.entries(a.equipment.equipped))
+      if(slots&&slots[slot]===uid)delete slots[slot];
+    if(!a.equipment.equipped[unitId])a.equipment.equipped[unitId]={};
+    a.equipment.equipped[unitId][slot]=uid;persist(a);done(ack,a,{unitId,slot});});
+  socket.on('unequipItem',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    const unitId=payload&&payload.unitId,slot=payload&&payload.slot;
+    if(!EQUIP_SLOTS.includes(slot))return fail(ack,'スロットがおかしい',a);
+    if(a.equipment.equipped[unitId])delete a.equipment.equipped[unitId][slot];
+    persist(a);done(ack,a,{});});
+  socket.on('enhanceEquip',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    const uid=payload&&payload.uid;const item=uid&&a.equipment.items[uid];
+    if(!item||!EQUIP_MAP[item.defId])return fail(ack,'その装備は未所持だ',a);
+    if(item.lv>=EQUIP_MAX_LV)return fail(ack,'最大レベルだ',a);
+    const rarMul={common:1,uncommon:1.5,rare:2.5,epic:4,legend:7,mythic:12}[EQUIP_MAP[item.defId].rarity]||1;
+    const coinCost=Math.round(100*item.lv*rarMul),shardCost=Math.ceil(2*item.lv*rarMul);
+    if(a.coins<coinCost)return fail(ack,'コイン不足だ（必要'+coinCost+'）',a);
+    if(a.shards<shardCost)return fail(ack,'シャード不足だ（必要'+shardCost+'）',a);
+    a.coins-=coinCost;a.shards-=shardCost;item.lv++;persist(a);
+    done(ack,a,{uid,lv:item.lv,coinCost,shardCost});});
+  socket.on('dismantleEquip',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    const uid=payload&&payload.uid;const item=uid&&a.equipment.items[uid];
+    if(!item||!EQUIP_MAP[item.defId])return fail(ack,'その装備は未所持だ',a);
+    for(const slots of Object.values(a.equipment.equipped))
+      if(slots&&Object.values(slots).includes(uid))return fail(ack,'装備中は分解できない（先に外してね）',a);
+    const shards=(EQUIP_DISMANTLE[EQUIP_MAP[item.defId].rarity]||2)+(item.lv-1)*2;
+    delete a.equipment.items[uid];a.shards+=shards;persist(a);done(ack,a,{shards});});
+
   // ===== ロビー =====
   socket.on('lobbyMove', (payload) => {
     const p = lobbyPlayers.get(socket.id); if (!p) return;
@@ -1849,12 +1973,16 @@ io.on('connection', (socket) => {
     p.money -= placeCost;
     const u = a.units[unitId];
     const stats = unitStats(def, u.lv, u.evo); const trait=TRAIT_MAP[u.trait]||{atk:1,rate:1,range:1}; const shinyMul=u.shiny?1.2:1;
+    const eq=equipBonus(a,unitId);
+    const eqAtk=stats.atk*trait.atk*shinyMul*(1+eq.atk);
+    const eqHp=Math.round(stats.hp*(1+eq.hp));
     const tower = {
       id: room.nextTowerId++, unitId, ownerSid: socket.id, ownerName: a.displayName,
-      x, z, lv: 1, baseAtk: stats.atk*trait.atk*shinyMul, atk: stats.atk*trait.atk*shinyMul, hp: stats.hp, maxHp: stats.hp,
-      range: def.range*trait.range, aoe: def.aoe, slow: def.slow, slowDur: def.slowDur,
-      chain: def.chain, farm: Math.round(def.farm*shinyMul), rate: def.rate*trait.rate, cool: 0,
+      x, z, lv: 1, baseAtk: eqAtk, atk: eqAtk, hp: eqHp, maxHp: eqHp,
+      range: def.range*trait.range*(1+eq.range), aoe: def.aoe, slow: def.slow, slowDur: def.slowDur,
+      chain: def.chain, farm: Math.round(def.farm*shinyMul*(1+eq.farm)), rate: Math.max(0.15,def.rate*trait.rate*(1+eq.rate)), cool: 0,
       trait:u.trait||null, shiny:!!u.shiny, branch:null,
+      rewardMul:(trait.reward||1)*(1+eq.reward), equip:eq.list, farmMul:(1+eq.farm),
       cost: placeCost, spent: placeCost,
     };
     room.towers.set(tower.id, tower);
@@ -1877,7 +2005,7 @@ io.on('connection', (socket) => {
     if(branch==='power')t.baseAtk*=1.25;
     if(branch==='range')t.range*=1.15;
     if(branch==='speed')t.rate*=0.85;
-    if(t.unitId==='santa_farm')t.farm=[150,300,550,950,1500,2000][t.lv-1];
+    if(t.unitId==='santa_farm')t.farm=Math.round([150,300,550,950,1500,2000][t.lv-1]*(t.farmMul||1));
     else if(t.farm)t.farm=Math.round(t.farm*1.5);
     t.atk = t.baseAtk * (1 + 0.4 * (t.lv - 1));
     cb(ack, { ok: true, towerId: t.id, lv: t.lv, myMoney: p.money });
