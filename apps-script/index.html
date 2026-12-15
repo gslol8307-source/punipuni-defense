@@ -448,11 +448,11 @@ body.touch.battleMode #chatLog{max-height:64px}
 <script>
 'use strict';
 /* ================= NEON DEFENSE client ================= */
-const $=id=>document.getElementById(id);
 if(typeof THREE==='undefined'||typeof io==='undefined'){
-  $('connState').textContent='接続用の部品を読み込めませんでした（ネットワークで止められている可能性）';
+  document.getElementById('connState').textContent='接続用の部品を読み込めませんでした（ネットワークで止められている可能性）';
   throw new Error('library load failed');
 }
+const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 function angLerp(a,b,t){let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return a+d*t;}
@@ -465,9 +465,9 @@ const S={
   socket:null, catalog:null, profile:null, mySid:null,
   lobbyPlayers:[], battle:null, prevPhase:null, battleOverShown:false,
   selectedUnit:null, placing:null, selectedTower:null,
-  playSel:{stage:null,difficulty:null,roomCode:''},
+  playSel:{stage:null,difficulty:null,roomCode:'',mode:'normal'},
   trade:null, panel:null, camMode:'follow',
-  settings:Object.assign({quality:'high',volume:0.7,bgm:true,se:true,sens:1},
+  settings:Object.assign({quality:'high',volume:0.7,bgm:true,se:true,sens:1,effects:1,dmgNumbers:true},
     JSON.parse(localStorage.getItem('neonSettings')||'{}')),
 };
 function saveSettings(){localStorage.setItem('neonSettings',JSON.stringify(S.settings));}
@@ -2230,6 +2230,11 @@ function buildEnemyModel(kind){
     });
     headY=2.75;
   }
+  if(k==='speeder'){g.scale.setScalar(0.8);addCone(hips,0.16,0.7,0,1.15,-0.3,glowMat(0xfacc15),5);}
+  if(k==='armored'){g.scale.setScalar(1.18);addBox(hips,0.95,0.75,0.16,0,0.72,0.42,mat(0x64748b,0x38bdf8,0.35));}
+  if(k==='healer'){addSph(hips,0.2,0,1.85,0,glowMat(0x34d399));addBox(hips,0.12,0.5,0.12,0,1.45,0.36,glowMat(0x34d399));addBox(hips,0.42,0.12,0.12,0,1.45,0.36,glowMat(0x34d399));}
+  if(k==='swarm')g.scale.setScalar(0.62);
+  if(k==='megatitan')g.scale.setScalar(1.45);
   g.userData.hips=hips;g.userData.headY=headY;g.userData.kind='enemy';g.userData.enemyKind=k;
   /* flash material */
   const main=hips.children.find(c=>c.isMesh);
@@ -3227,7 +3232,7 @@ function syncBattle(state){
   const pathKey=JSON.stringify(state.path||[])+'|'+state.stage;
   if(pathKey!==battlePathKey)buildBattleArena(state.path,state.stage);
   /* HUD */
-  $('bWave').textContent=state.wave||0;
+  $('bWave').textContent=(state.wave||0)+(state.finalWave?'/'+state.finalWave:'')+(state.mode&&state.mode!=='normal'?' '+state.mode:'');
   $('bLives').textContent=state.lives==null?'-':state.lives;
   $('bMoney').textContent=fmt(state.myMoney);
   $('bRoom').textContent=state.roomCode?('ROOM '+state.roomCode):'';
@@ -3244,7 +3249,7 @@ function syncBattle(state){
       spawnRing(player.pos.x,player.pos.z,0x34d399,5,0.8);
     }
     if(/over|lose|defeat/i.test(phase)&&!S.battleOverShown){
-      S.battleOverShown=true;showGameOver(false,state);
+      S.battleOverShown=true;showGameOver(!!state.won,state);
     }
     if(/victory|win|complete/i.test(phase)&&!S.battleOverShown){
       S.battleOverShown=true;showGameOver(true,state);
@@ -3316,6 +3321,8 @@ function syncBattle(state){
         addSph(rec.pips,0.07,(i-(Math.min(rec.lvShown,8)-1)/2)*0.19,0.32,0.62,glowMat(0xfbbf24));
       }
       rec.mesh.add(rec.pips);
+      const sc=1+0.05*((tw.lv||1)-1);rec.mesh.scale.set(sc,sc,sc);
+      if(tw.shiny)spawnRing(tw.x,tw.z,0xfde047,1.8,0.8);
     }
   });
   towerMeshes.forEach((rec,id)=>{
@@ -3336,7 +3343,7 @@ function applyHitFx(hit,state){
   const u=hit.unitId?unitOf(hit.unitId):null;
   const color=u?unitColor(u):0xfbbf24;
   const y=1.0;
-  if(hit.dmg)dmgPopup(hit.x,y+0.7,hit.z,String(Math.round(hit.dmg)),
+  if(hit.dmg&&S.settings.dmgNumbers!==false)dmgPopup(hit.x,y+0.7,hit.z,String(Math.round(hit.dmg)),
     kind.includes('aoe')?'aoe':kind.includes('slow')?'slow':kind.includes('chain')?'chain':'');
   /* find attacking tower for tracer + recoil */
   let best=null,bestD=1e9;
@@ -3567,20 +3574,22 @@ function renderTowerPanel(){
     '<div class="small muted">Lv '+esc(tw.lv||1)+' / '+esc(tw.ownerName||'')+(mine?'（自分）':'')+'</div>'+
     '<div class="small" style="margin:7px 0;line-height:1.7">攻撃 '+fmt(tw.atk)+
     '　HP '+fmt(tw.hp)+'/'+fmt(tw.maxHp)+'<br>射程 '+esc(tw.range||'-')+
-    (tw.aoe?'　AoE '+esc(tw.aoe):'')+'</div>'+
+    (tw.aoe?'　AoE '+esc(tw.aoe):'')+(tw.farm?'<br>生成 ●'+fmt(tw.farm)+'/Wave':'')+'</div>'+
     (mine
-      ?'<div class="row"><button class="btn primary small" id="twUpgrade">強化</button>'+
+      ?'<div class="row"><button class="btn primary small" data-branch="power">⚔️攻撃強化</button>'+
+       '<button class="btn small" data-branch="range">🎯射程強化</button>'+
+       '<button class="btn small" data-branch="speed">⚡速度強化</button></div>'+
+       '<div class="row" style="margin-top:6px">'+
        '<button class="btn danger small" id="twSell">売却</button>'+
        '<button class="btn small" id="twClose">閉じる</button></div>'
       :'<button class="btn small" id="twClose">閉じる</button>');
   const close=$('twClose');if(close)close.onclick=()=>selectTower(null);
-  const up=$('twUpgrade');
-  if(up)up.onclick=()=>{
-    emitCb('upgradeTower',{towerId:tw.id}).then(res=>{
+  panel.querySelectorAll('[data-branch]').forEach(up=>{up.onclick=()=>{
+    emitCb('upgradeTower',{towerId:tw.id,branch:up.dataset.branch}).then(res=>{
       if(res&&res.ok===false){toast(res.error||'強化できない');SE.error();}
-      else{SE.coin();toast('タワーを強化した');}
+      else{SE.coin();toast('タワーを強化した');renderTowerPanel();}
     });
-  };
+  };});
   const sell=$('twSell');
   if(sell)sell.onclick=()=>{
     emitCb('sellTower',{towerId:tw.id}).then(res=>{
@@ -3599,17 +3608,20 @@ function renderPlaceBar(){
   const phase=String((S.battle&&S.battle.phase)||'');
   const speed=(S.battle&&S.battle.speed)||1;
   const prepLeft=(S.battle&&typeof S.battle.prepLeft==='number')?S.battle.prepLeft:null;
-  const key=loadout.join(',')+'|'+money+'|'+S.placing+'|'+phase+'|'+speed+'|'+prepLeft;
+  const key=loadout.join(',')+'|'+money+'|'+S.placing+'|'+phase+'|'+speed+'|'+prepLeft+'|'+((S.battle&&S.battle.autoSkip)?1:0)+'|'+((S.battle&&S.battle.wave)||0);
   if(key===lastPlaceBarKey)return;
   lastPlaceBarKey=key;
   let html='';
   loadout.forEach((id,i)=>{
     const u=unitOf(id);
+    const placed=((S.battle&&S.battle.towers)||[]).filter(t=>t.unitId===id&&t.ownerSid===S.mySid).length;
+    const cap=u.placeLimit||4;
+    const cost=Math.round((u.cost||0)*(1+0.15*placed));
     html+='<button class="placeCard'+(S.placing===id?' sel':'')+'" data-place="'+esc(id)+'"'+
-      (money<(u.cost||0)?' disabled':'')+'>'+
+      ((money<cost||placed>=cap)?' disabled':'')+'>'+
       '<div class="dot" style="background:'+colorCss(unitColor(u))+'"></div>'+
       '<div class="nm">'+(i+1)+'. '+esc(u.name)+'</div>'+
-      '<div class="cost">● '+fmt(u.cost)+'</div></button>';
+      '<div class="cost">● '+fmt(cost)+'　'+placed+'/'+cap+'</div></button>';
   });
   if(!loadout.length)html+='<span class="bstat small">編成が空です（ロビーの編成から設定）</span>';
   const waveLabel=phase==='build'
@@ -3617,7 +3629,9 @@ function renderPlaceBar(){
     :(phase==='over'?'終了':'⚔️ WAVE中…');
   html+='<div id="waveBtns">'+
     '<button class="btn primary" id="startWaveBtn"'+(phase==='build'?'':' disabled')+'>'+waveLabel+'</button>'+
-    '<button class="btn" id="speedBtn">'+(speed>=2?'2倍速中':'1倍速')+' ⇄</button></div>';
+    '<button class="btn" id="speedBtn">'+speed+'倍速 ⇄</button>'+' '+
+    '<button class="btn'+((S.battle&&S.battle.autoSkip)?' primary':'')+'" id="autoSkipBtn">自動開始 '+
+    ((S.battle&&S.battle.autoSkip)?'ON':'OFF')+'</button></div>';
   bar.innerHTML=html;
   bar.querySelectorAll('[data-place]').forEach(b=>{
     b.onclick=()=>startPlacing(b.dataset.place);
@@ -3626,8 +3640,10 @@ function renderPlaceBar(){
     if(S.socket)S.socket.emit('startWave');
     SE.click();
   };
+  $('autoSkipBtn').onclick=()=>{
+    if(S.socket)S.socket.emit('setAutoSkip',{on:!(S.battle&&S.battle.autoSkip)});SE.click();};
   $('speedBtn').onclick=()=>{
-    const next=speed>=2?1:2;
+    const next=speed>=3?1:speed+1;
     if(S.socket)S.socket.emit('setSpeed',{speed:next});
     SE.click();
   };
@@ -3638,7 +3654,7 @@ function showGameOver(win,state){
   const div=document.createElement('div');
   div.className='overlay';div.id='gameOver';
   div.innerHTML='<div class="sheet"><h2>'+(win?'🏆 VICTORY!':'💀 GAME OVER')+'</h2>'+
-    '<p class="muted">到達 WAVE: <b style="color:var(--text)">'+esc(state.wave||0)+'</b></p>'+
+    '<p class="muted">到達 WAVE: <b style="color:var(--text)">'+esc(state.wave||0)+(state.finalWave?' / '+esc(state.finalWave):'')+'</b><br>モード: '+esc(state.mode||'normal')+'　報酬は自動で付与されました</p>'+
     '<div class="row" style="justify-content:center;margin-top:16px">'+
     '<button class="btn primary" id="goLobby">ロビーへ戻る</button>'+
     '<button class="btn" id="goStay">このまま見る</button></div></div>';
@@ -3667,7 +3683,7 @@ let connectGen=0;
 function connect(forcePolling){
   const gen=++connectGen;
   const qTransport=new URLSearchParams(location.search).get('transport');
-  const pollingOnly=!!forcePolling||qTransport==='polling'||!!window.GAME_FORCE_POLLING;
+  const pollingOnly=!!forcePolling||qTransport==='polling';
   S.pollingOnly=pollingOnly;
   const prev=S.socket;
   if(prev){
@@ -3948,7 +3964,7 @@ function joinBattle(roomCode){
   const diffs=(S.catalog&&S.catalog.difficulties)||[];
   const stage=S.playSel.stage||(stages[0]&&stages[0].id);
   const difficulty=S.playSel.difficulty||(diffs[0]&&diffs[0].id);
-  return emitCb('enterBattle',{stage:stage,difficulty:difficulty,roomCode:roomCode||''})
+  return emitCb('enterBattle',{stage:stage,difficulty:difficulty,mode:S.playSel.mode||'normal',roomCode:roomCode||''})
     .then(res=>{
       if(res&&res.ok===false){toast(res.error||'バトルに入れませんでした');SE.error();return res;}
       closePanel();
@@ -3989,12 +4005,15 @@ const PANEL_TITLES={
   profile:'プロフィール <span class="accent">/ PROFILE</span>',
   play:'バトル出撃 <span class="accent">/ PLAY</span>',
   admin:'管理者 <span class="accent">/ ADMIN</span>',
+  mail:'郵便 <span class="accent">/ MAIL</span>',
+  clan:'クラン <span class="accent">/ CLAN</span>',
+  market:'トレード広場 <span class="accent">/ MARKET</span>',
+  collection:'図鑑 <span class="accent">/ COLLECTION</span>',
 };
-const PANEL_NAV=[['quests','📜 クエスト'],['pass','🎟️ パス'],['ranking','🏆 ランキング'],
-  ['online','👥 オンライン'],['settings','⚙️ 設定']];
+const PANEL_NAV=[['quests','📜 クエスト'],['pass','🎟️ パス'],['ranking','🏆 ランキング'],['mail','📬 郵便'],['clan','🛡️ クラン'],['market','🤝 トレード広場'],['collection','📖 図鑑'],['online','👥 オンライン'],['settings','⚙️ 設定']];
 function renderPanelNav(name){
   const nav=$('panelNav');
-  if(!['shop','loadout','event','quests','pass','ranking','online','settings','profile'].includes(name)){
+  if(!['shop','loadout','event','quests','pass','ranking','online','settings','profile','mail','clan','market','collection'].includes(name)){
     nav.classList.add('hidden');nav.innerHTML='';return;
   }
   const claimable=S.profile&&(S.profile.quests||[]).some(q=>!q.claimed&&(q.progress||0)>=(q.target||1));
@@ -4050,7 +4069,7 @@ function unitCardHtml(u,opts){
     '<div class="small" style="color:'+esc(r.color)+';font-weight:800">'+esc(r.label)+
       (own?'　Lv'+st.lv+(st.evo?' ★'+st.evo:'')+'　×'+(own.count||1):'')+'</div>'+
     '<div class="st">攻撃 '+fmt(st.atk)+'　HP '+fmt(st.hp)+'<br>射程 '+esc(u.range||'-')+
-      '　コスト ●'+fmt(u.cost)+'</div>'+
+      '　コスト ●'+fmt(u.cost)+'　設置上限 '+(u.placeLimit||4)+'</div>'+
     '<div class="tags">'+roleTags(u).map(t=>'<span class="chip">'+esc(t)+'</span>').join('')+'</div>'+
     '</button>';
 }
@@ -4143,6 +4162,12 @@ function disposePreview(){
 }
 
 /* ---- panel renderers ---- */
+function unitValue(u){const base={common:10,uncommon:25,rare:60,epic:150,legend:400,mythic:1200,godly:5000,exclusive:800,christmas:800};return base[u.rarity]||10;}
+function traitName(id){const t=((S.catalog&&S.catalog.traits)||[]).find(x=>x.id===id);return t?t.name:'';}
+function act(event,payload,panel,okMsg){emitCb(event,payload).then(res=>{
+  if(res&&res.ok===false){toast(res.error||'できない');SE.error();}
+  else{toast(okMsg||'完了！','reward');SE.coin();if(res.profile){S.profile=res.profile;updateProfileUI();}if(panel)renderPanel(panel);}
+});}
 const PANEL_RENDER={};
 let questTab='daily';
 let pickupTimer=null;
@@ -4168,6 +4193,8 @@ PANEL_RENDER.loadout=function(body){
   const owned=ownedUnitsSorted();
   body.innerHTML=
     '<div class="slotRow">'+slots+'</div>'+
+    '<div class="row" style="margin:8px 0">'+[0,1,2].map(i=>'<span class="chip">編成'+(i+1)+' <button class="btn small" data-preset-save="'+i+'">保存</button> <button class="btn small" data-preset-load="'+i+'">読込</button></span>').join('')+
+    '<input id="unitSearch" class="inp" placeholder="ユニット検索" style="width:160px"></div>'+
     '<div id="loadoutWrap"><div>'+
       '<div class="section" style="margin-top:0">所持ユニット（'+owned.length+'）</div>'+
       (owned.length
@@ -4180,7 +4207,7 @@ PANEL_RENDER.loadout=function(body){
          '<div class="small" style="color:'+esc(rarityInfo(sel.rarity).color)+';font-weight:800">'+
            esc(rarityInfo(sel.rarity).label)+'　'+roleTags(sel).join(' / ')+'</div>'+
          '<div class="small muted" style="line-height:1.8;margin:6px 0">'+
-           'Lv '+selSt.lv+'　進化 ★'+selSt.evo+'　所持 ×'+((selOwn&&selOwn.count)||0)+'<br>'+
+           'Lv '+selSt.lv+'　進化 ★'+selSt.evo+'　所持 ×'+((selOwn&&selOwn.count)||0)+((selOwn&&selOwn.shiny)?'　✨シャイニー':'')+((selOwn&&selOwn.trait)?'　特性:'+esc(traitName(selOwn.trait)):'')+'　価値 ◆'+unitValue(sel)+'<br>'+
            '攻撃 <b style="color:var(--text)">'+fmt(selSt.atk)+'</b>　HP <b style="color:var(--text)">'+fmt(selSt.hp)+'</b><br>'+
            '射程 '+esc(sel.range||'-')+'　攻撃速度 '+esc(sel.rate||'-')+'　コスト ●'+fmt(sel.cost)+
            (sel.aoe?'<br>AoE範囲 '+esc(sel.aoe):'')+
@@ -4197,6 +4224,8 @@ PANEL_RENDER.loadout=function(body){
          '<div class="row" style="justify-content:center;margin-top:8px">'+
            '<button class="btn gold small" id="loUpgrade">強化（▲シャード）</button>'+
            '<button class="btn small" id="loEvolve" style="border-color:#c084fc;color:#e9d5ff">進化</button>'+
+           '<button class="btn small" id="loTrait">特性ロール ▲10</button>'+
+           '<button class="btn small" id="loFav">'+(((p.favorites||[]).includes(sel.id))?'★お気に入り':'☆お気に入り')+'</button>'+
          '</div>'+
          '<div class="small muted" style="margin-top:6px">所持シャード ▲'+fmt(p.shards)+'</div>'
         :'<p class="muted">ユニットを選択</p>')+
@@ -4230,7 +4259,14 @@ PANEL_RENDER.loadout=function(body){
         if(res.profile){S.profile=res.profile;updateProfileUI();}renderPanel('loadout');}
     });
   };
-};
+  body.querySelectorAll('[data-preset-save]').forEach(b=>{b.onclick=()=>act('savePreset',{index:Number(b.dataset.presetSave)},'loadout','編成を保存した');});
+  body.querySelectorAll('[data-preset-load]').forEach(b=>{b.onclick=()=>act('loadPreset',{index:Number(b.dataset.presetLoad)},'loadout','編成を読み込んだ');});
+  const srch=$('unitSearch');if(srch)srch.oninput=()=>{const q=srch.value.toLowerCase();
+    body.querySelectorAll('[data-unit]').forEach(c=>{const u=unitOf(c.dataset.unit);
+      c.style.display=(!q||(u&&u.name.toLowerCase().includes(q)))?'':'none';});};
+  const tr=$('loTrait');if(tr)tr.onclick=()=>act('rollTrait',{unitId:sel.id},'loadout','特性ロール完了');
+  const fv=$('loFav');if(fv)fv.onclick=()=>act('toggleFavorite',{unitId:sel.id},'loadout','お気に入り更新');
+}
 function setLoadout(ids){
   emitCb('setLoadout',{ids:ids}).then(res=>{
     if(res&&res.ok===false){toast(res.error||'編成を変更できない');SE.error();}
@@ -4322,6 +4358,16 @@ PANEL_RENDER.shop=function(body){
     '<div class="boxCard"><div class="muted small" style="margin-bottom:10px">ジェムをクリスマスイベント用Tokenに交換します。</div>'+
     '<div class="row"><input id="exCount" class="inp" type="number" min="1" value="10" style="width:130px">'+
     '<button class="btn gold" id="exGo">交換する</button></div></div>'+
+    '<div class="section">🎟️ コード入力</div>'+
+    '<div class="boxCard"><div class="row"><input id="codeInp" class="inp" placeholder="コード（例 NEONSTART）" style="width:220px">'+
+    '<button class="btn gold" id="codeGo">受け取る</button></div>'+
+    '<div class="small muted" style="margin-top:6px">配布コードを入力すると報酬がもらえます。</div></div>'+
+    '<div class="section">♻️ 被り交換・ギフト</div>'+
+    '<div class="boxCard"><div class="row"><button class="btn" id="dupeGo">被りをシャードに交換</button></div>'+
+    '<div class="row" style="margin-top:10px"><input id="giftId" class="inp" placeholder="相手ID" style="width:150px">'+
+    '<input id="giftCoins" class="inp" type="number" placeholder="コイン" style="width:110px">'+
+    '<input id="giftGems" class="inp" type="number" placeholder="ジェム" style="width:110px">'+
+    '<button class="btn primary" id="giftGo">ギフト送信</button></div></div>'+
     '<div class="section">👕 アバタースキン</div>'+
     (skins.length
       ?'<div class="grid">'+skins.map(sk=>{
@@ -4340,6 +4386,9 @@ PANEL_RENDER.shop=function(body){
         }).join('')+'</div>'
       :'<p class="muted">スキンはまだありません。</p>');
   bindBoxButtons(body);
+  $('codeGo').onclick=()=>act('redeemCode',{code:$('codeInp').value},'shop','コード報酬を受け取った');
+  $('dupeGo').onclick=()=>act('exchangeDupes',{},'shop','被りを交換した');
+  $('giftGo').onclick=()=>act('sendGift',{targetId:$('giftId').value,coins:Number($('giftCoins').value)||0,gems:Number($('giftGems').value)||0},'shop','ギフトを送った');
   $('exGo').onclick=()=>{
     const count=Math.max(1,Math.floor(Number($('exCount').value)||0));
     emitCb('exchangeGinger',{count:count}).then(res=>{
@@ -4393,6 +4442,11 @@ PANEL_RENDER.event=function(body){
        '<div class="muted small">'+esc(xmasStage.desc||'')+'</div>'+
        '<button class="btn primary" id="goXmasStage" style="margin-top:10px">このステージへ出撃</button></div>'
       :'')+
+    '<div class="section">🎅 イベント交換所</div>'+
+    '<div class="boxCard"><h3>Santa Farm（限定）</h3>'+
+    '<div class="muted small">Christmas / ファーム：Waveごとにコイン+150→300→550→950→1500→2000・設置●300・最大3個・トレード可</div>'+
+    '<div class="row" style="margin-top:10px"><span class="chip">必要 ■15000 Token</span>'+
+    '<button class="btn gold" id="santaFarmGo"'+(((p.units||{}).santa_farm)?' disabled':'')+'>'+(((p.units||{}).santa_farm)?'所持中':'交換する')+'</button></div></div>'+
     '<div class="section">🎁 Xmas Box</div>'+
     boxCardHtml(boxes.xmas,'■Token',boxes.xmas&&boxes.xmas.priceGinger)+
     '<div class="section">📅 ログインボーナス</div>'+
@@ -4409,6 +4463,7 @@ PANEL_RENDER.event=function(body){
         }).join('')+'</div>'
       :'<p class="muted">ログインボーナス表はありません。</p>');
   bindBoxButtons(body);
+  const sf=$('santaFarmGo');if(sf)sf.onclick=()=>act('exchangeSantaFarm',{},'event','Santa Farmを交換した！');
   const go=$('goXmasStage');
   if(go)go.onclick=()=>{
     S.playSel.stage=xmasStage.id;
@@ -4512,10 +4567,11 @@ PANEL_RENDER.ranking=function(body){
     if(!Array.isArray(list)||!list.length){
       body.innerHTML='<p class="muted">ランキングデータがありません。</p>';return;
     }
-    body.innerHTML='<table class="rank"><tr><th>順位</th><th>プレイヤー</th><th>最高WAVE</th><th>レベル</th></tr>'+
+    body.innerHTML='<div class="row" style="margin-bottom:10px"><button class="btn gold" id="rankReward">週間ランキング報酬を受け取る</button></div><table class="rank"><tr><th>順位</th><th>プレイヤー</th><th>最高WAVE</th><th>レベル</th></tr>'+
       list.map((r,i)=>'<tr><td>'+(i===0?'👑':i+1)+'</td><td><b>'+esc(r.displayName)+'</b></td>'+
         '<td>'+esc(r.bestWave||0)+'</td><td>Lv'+esc(r.level||1)+'</td></tr>').join('')+
       '</table>';
+    const rb=$('rankReward');if(rb)rb.onclick=()=>act('claimRankingReward',{},'ranking','ランキング報酬を受け取った');
   });
 };
 
@@ -4535,6 +4591,9 @@ PANEL_RENDER.settings=function(body){
     '</div>'+
     '<div class="section">カメラ感度</div>'+
     '<input id="setSens" type="range" min="30" max="220" value="'+Math.round(s.sens*100)+'" style="width:100%">'+
+    '<div class="section">エフェクト量</div>'+
+    '<input id="setEffects" type="range" min="0" max="100" value="'+Math.round((s.effects==null?1:s.effects)*100)+'" style="width:100%">'+
+    '<div class="row" style="margin-top:10px"><button class="btn'+(s.dmgNumbers!==false?' primary':'')+'" id="setDmg">ダメージ数字 '+(s.dmgNumbers!==false?'ON':'OFF')+'</button></div>'+
     '<p class="small muted" style="margin-top:14px">設定はこの端末に保存されます。</p>';
   body.querySelectorAll('[data-quality]').forEach(b=>{
     b.onclick=()=>{
@@ -4555,6 +4614,8 @@ PANEL_RENDER.settings=function(body){
     if(S.settings.bgm)audioInit();
     renderPanel('settings');
   };
+  $('setEffects').oninput=e=>{S.settings.effects=Number(e.target.value)/100;saveSettings();};
+  $('setDmg').onclick=()=>{S.settings.dmgNumbers=S.settings.dmgNumbers===false;saveSettings();renderPanel('settings');};
   $('setSe').onclick=()=>{
     S.settings.se=!S.settings.se;saveSettings();SE.click();renderPanel('settings');
   };
@@ -4583,6 +4644,20 @@ PANEL_RENDER.profile=function(body){
       '<div>クリア済みステージ <b>'+esc((p.clearedStages||[]).length)+'</b></div>'+
       '<div>連続ログイン <b>'+esc(p.loginStreak||0)+' 日</b></div>'+
     '</div>'+
+    '<div class="section">報酬・記録</div>'+
+    '<div class="row"><button class="btn gold" id="afkGo">AFK報酬を受け取る</button>'+
+    '<button class="btn" id="beginnerGo">初心者ミッション報酬</button>'+
+    '<button class="btn" id="collectionGo">コレクション報酬</button></div>'+
+    '<div class="contentsList" style="margin-top:10px">'+
+    '<div>ランク対戦 レート <b>'+esc(p.pvpRating||1000)+'</b>　勝利 <b>'+esc(p.pvpWins||0)+'</b></div>'+
+    '<div>クラン <b>'+esc(p.clanName||'未加入')+'</b>　貢献 <b>'+esc(p.clanContrib||0)+'</b></div>'+
+    '<div>未読メール <b>'+esc(p.mailCount||0)+'</b></div></div>'+
+    '<div class="section">フレンド招待報酬</div>'+
+    '<div class="row"><span class="chip">自分のID: '+esc(p.id||'-')+'</span>'+
+    '<input id="inviteFromInp" class="inp" placeholder="招待してくれた人のID" style="width:210px">'+
+    '<button class="btn primary" id="inviteGo">報酬を受け取る</button></div>'+
+    '<div class="section">戦績履歴</div>'+
+    (((p.history||[]).length)?'<div class="contentsList">'+p.history.slice(0,10).map(h=>'<div>'+esc(h.mode||'normal')+' / Wave '+esc(h.wave)+' / 撃破 '+esc(h.kills||0)+' <span class="muted small">'+esc(new Date(h.at).toLocaleString('ja-JP'))+'</span></div>').join('')+'</div>':'<p class="muted small">まだ戦績がありません。</p>')+
     '<div class="section">実績</div>'+
     (achList.length
       ?'<div class="row">'+achList.map(a=>{
@@ -4621,6 +4696,10 @@ PANEL_RENDER.profile=function(body){
       }
     });
   };
+  $('afkGo').onclick=()=>act('claimAfk',{},'profile','AFK報酬を受け取った');
+  $('beginnerGo').onclick=()=>act('claimBeginner',{},'profile','初心者ミッション報酬を受け取った');
+  $('collectionGo').onclick=()=>act('claimCollection',{},'profile','コレクション報酬を受け取った');
+  $('inviteGo').onclick=()=>act('redeemInvite',{inviterId:$('inviteFromInp').value},'profile','招待報酬を受け取った');
   $('logoutBtn').onclick=()=>{
     localStorage.removeItem('neonToken');
     location.reload();
@@ -4630,6 +4709,7 @@ PANEL_RENDER.profile=function(body){
 PANEL_RENDER.online=function(body){
   const list=S.mode==='battle'?((S.battle&&S.battle.players)||[]):S.lobbyPlayers;
   body.innerHTML=
+    '<div class="row" style="margin-bottom:12px"><input id="playerSearch" class="inp" placeholder="プレイヤー検索" style="width:200px"></div>'+
     '<div class="row" style="margin-bottom:12px">'+
       '<span class="muted small">招待用ルームコード</span>'+
       '<input id="inviteCode" class="inp" maxlength="12" style="width:150px" placeholder="例: ABC123" value="'+
@@ -4648,6 +4728,8 @@ PANEL_RENDER.online=function(body){
             '</div>';
         }).join('')
       :'<p class="muted">オンラインのプレイヤーがいません。</p>');
+  const ps=$('playerSearch');if(ps)ps.oninput=()=>{const q=ps.value.toLowerCase();
+    body.querySelectorAll('.questRow').forEach(r=>{r.style.display=r.textContent.toLowerCase().includes(q)?'':'none';});};
   const gen=$('genCode');
   if(gen)gen.onclick=()=>{
     const code=Math.random().toString(36).slice(2,8).toUpperCase();
@@ -4689,6 +4771,11 @@ PANEL_RENDER.play=function(body){
           '<div class="small muted" style="margin-top:4px">'+esc(st.desc||'')+'</div></button>';
       }).join('')+
     '</div>'+
+    '<div class="section">モード</div>'+
+    '<div class="diffRow">'+((S.catalog&&S.catalog.modes)||[{id:'normal',name:'通常'}]).map(m=>
+      '<button class="diffBtn'+((S.playSel.mode||'normal')===m.id?' sel':'')+'" data-mode="'+esc(m.id)+'">'+esc(m.name)+
+      '<div class="small muted" style="font-weight:400;margin-top:3px">'+esc(m.desc||'')+'</div></button>').join('')+'</div>'+
+    (((S.catalog&&S.catalog.challenge))?'<p class="small muted">今日のチャレンジ: '+esc(S.catalog.challenge.name)+'</p>':'')+
     '<div class="section">難易度</div>'+
     '<div class="diffRow">'+
       diffs.map(d=>'<button class="diffBtn'+(S.playSel.difficulty===d.id?' sel':'')+'" data-diff="'+esc(d.id)+'">'+
@@ -4700,11 +4787,15 @@ PANEL_RENDER.play=function(body){
       'placeholder="空欄で新規ルーム" value="'+esc(S.playSel.roomCode||'')+'">'+
       '<button class="btn" id="roomGen">ランダム生成</button></div>'+
     '<div class="row" style="margin-top:20px;justify-content:center">'+
-      '<button class="btn primary" id="enterBattleBtn" style="padding:15px 44px;font-size:18px">▶ 出撃する</button>'+
+      '<button class="btn primary" id="enterBattleBtn" style="padding:15px 44px;font-size:18px">▶ 出撃する</button>'+' '+
+      '<button class="btn" id="spectateBtn">👀 観戦する</button>'+
     '</div>'+
     '<p class="small muted" style="text-align:center">編成は左端の「編成」からいつでも変更できます。</p>';
   body.querySelectorAll('[data-stage]').forEach(b=>{
     b.onclick=()=>{S.playSel.stage=b.dataset.stage;SE.click();renderPanel('play');};
+  });
+  body.querySelectorAll('[data-mode]').forEach(b=>{
+    b.onclick=()=>{S.playSel.mode=b.dataset.mode;SE.click();renderPanel('play');};
   });
   body.querySelectorAll('[data-diff]').forEach(b=>{
     b.onclick=()=>{S.playSel.difficulty=b.dataset.diff;SE.click();renderPanel('play');};
@@ -4717,6 +4808,91 @@ PANEL_RENDER.play=function(body){
     S.playSel.roomCode=$('roomCodeInp').value.trim();
     joinBattle(S.playSel.roomCode);
   };
+  $('spectateBtn').onclick=()=>{
+    S.playSel.roomCode=$('roomCodeInp').value.trim();
+    if(!S.playSel.roomCode){toast('観戦するルームコードを入力してね');return;}
+    emitCb('enterBattle',{stage:S.playSel.stage,difficulty:S.playSel.difficulty,mode:S.playSel.mode||'normal',roomCode:S.playSel.roomCode,spectate:true}).then(res=>{
+      if(res&&res.ok===false){toast(res.error||'観戦できない');SE.error();return;}
+      closePanel();if(S.mode!=='battle')enterBattleMode(null);toast('観戦中 👀');
+    });
+  };
+};
+
+PANEL_RENDER.mail=function(body){
+  const p=S.profile||{};const mail=p.mailbox||[];
+  body.innerHTML='<div class="row"><button class="btn gold" id="mailAll">全部受け取る</button></div>'+
+   (mail.length?mail.map(m=>'<div class="questRow"><div class="grow"><div style="font-weight:800">'+esc(m.title||'メール')+(m.claimed?' <span class="chip">受取済</span>':'')+'</div>'+
+     '<div class="small muted">'+esc(m.from||'')+'　'+(m.coins?'●'+fmt(m.coins)+' ':'')+(m.gems?'◆'+fmt(m.gems):'')+'</div></div>'+
+     (m.claimed?'':'<button class="btn small primary" data-mail="'+esc(m.id)+'">受け取る</button>')+'</div>').join('')
+   :'<p class="muted">メールはありません。</p>');
+  $('mailAll').onclick=()=>act('claimMail',{},'mail','メールを受け取った');
+  body.querySelectorAll('[data-mail]').forEach(b=>{b.onclick=()=>act('claimMail',{id:b.dataset.mail},'mail','受け取った');});
+};
+PANEL_RENDER.clan=function(body){
+  body.innerHTML='<p class="muted">読み込み中…</p>';
+  emitCb('clanInfo').then(res=>{
+    if(S.panel!=='clan')return;
+    const members=(res&&res.members)||[];const clans=(res&&res.clans)||[];
+    body.innerHTML=(res&&res.clanName
+      ?'<div class="section" style="margin-top:0">🛡️ '+esc(res.clanName)+'</div>'+
+       members.map(m=>'<div class="questRow"><div class="grow"><b>'+esc(m.displayName)+'</b> <span class="muted small">Lv'+esc(m.level)+'</span></div><span class="chip">貢献 '+esc(m.contrib)+'</span></div>').join('')+
+       '<div class="row" style="margin-top:12px"><button class="btn gold" id="clanDonate">100コイン寄付（貢献+10）</button>'+
+       '<button class="btn danger" id="clanLeave">脱退</button></div>'
+      :'<div class="section" style="margin-top:0">クラン作成（500コイン）</div>'+
+       '<div class="row"><input id="clanNameInp" class="inp" placeholder="クラン名" style="width:220px">'+
+       '<button class="btn primary" id="clanCreate">作成</button></div>'+
+       '<div class="section">クラン一覧</div>'+
+       (clans.length?clans.map(c=>'<div class="questRow"><div class="grow"><b>'+esc(c.name)+'</b> <span class="muted small">'+esc(c.count)+'人</span></div>'+
+         '<button class="btn small primary" data-clan-join="'+esc(c.name)+'">加入</button></div>').join(''):'<p class="muted">まだクランがありません。</p>'));
+    const cc=$('clanCreate');if(cc)cc.onclick=()=>act('clanCreate',{name:$('clanNameInp').value},'clan','クランを作成した');
+    const cd=$('clanDonate');if(cd)cd.onclick=()=>act('clanDonate',{},'clan','寄付した');
+    const cl=$('clanLeave');if(cl)cl.onclick=()=>act('clanLeave',{},'clan','脱退した');
+    body.querySelectorAll('[data-clan-join]').forEach(b=>{b.onclick=()=>act('clanJoin',{name:b.dataset.clanJoin},'clan','加入した');});
+  });
+};
+PANEL_RENDER.market=function(body){
+  const p=S.profile||{};
+  body.innerHTML='<p class="muted">読み込み中…</p>';
+  emitCb('marketListings').then(res=>{
+    if(S.panel!=='market')return;
+    const list=(res&&res.listings)||[];const feed=(res&&res.feed)||[];
+    const dupes=Object.values(units()).filter(u=>ownedOf(u.id)&&ownedOf(u.id).count>=2);
+    body.innerHTML='<div class="section" style="margin-top:0">🤝 トレード広場（ブース出品）</div>'+
+     '<p class="small muted">被りユニットをジェムで出品できます。価値は目安です。直接トレードはオンライン一覧から申請（二段階確認あり）。</p>'+
+     (list.length?list.map(l=>{const u=unitOf(l.unitId)||{name:l.unitId,rarity:'common'};
+       return '<div class="questRow"><div class="grow"><b>'+esc(u.name)+'</b> <span class="small" style="color:'+esc(rarityInfo(u.rarity).color)+'">'+esc(rarityInfo(u.rarity).label)+'</span>'+
+       '<div class="small muted">出品: '+esc(l.sellerName)+'　価値目安 ◆'+unitValue(u)+'</div></div>'+
+       '<span class="chip">◆'+fmt(l.price)+'</span><button class="btn small gold" data-buy="'+esc(l.sellerId)+'">購入</button></div>';}).join('')
+      :'<p class="muted">出品はまだありません。</p>')+
+     '<div class="section">自分のブース</div>'+
+     (p.marketListing?'<div class="row"><span class="chip">出品中: '+esc((unitOf(p.marketListing.unitId)||{}).name||p.marketListing.unitId)+' ◆'+fmt(p.marketListing.price)+'</span>'+
+       '<button class="btn danger small" id="marketCancel">取り下げ</button></div>'
+      :(dupes.length?'<div class="row"><select id="marketUnit" class="inp">'+dupes.map(u=>'<option value="'+esc(u.id)+'">'+esc(u.name)+'（価値◆'+unitValue(u)+'）</option>').join('')+'</select>'+
+       '<input id="marketPrice" class="inp" type="number" placeholder="価格ジェム" style="width:140px">'+
+       '<button class="btn primary" id="marketList">出品する</button></div>'
+       :'<p class="muted small">出品できる被りユニットがありません。</p>'))+
+     '<div class="section">最近の取引</div>'+
+     (feed.length?'<div class="contentsList">'+feed.slice(0,15).map(f=>{
+        if(f.type==='market'){const u=unitOf(f.unitId);return '<div>'+esc(f.from)+' → '+esc(f.to)+' : <b>'+esc(u?u.name:f.unitId)+'</b> ◆'+fmt(f.price)+'</div>';}
+        const names=ids=>(ids||[]).map(id=>{const u=unitOf(id);return u?u.name:id;}).join(',');
+        return '<div>'+esc(f.from)+' ⇄ '+esc(f.to)+' : '+esc(names(f.gave))+' / '+esc(names(f.received))+'</div>';}).join('')+'</div>'
+      :'<p class="muted small">まだ取引がありません。</p>');
+    body.querySelectorAll('[data-buy]').forEach(b=>{b.onclick=()=>act('marketBuy',{sellerId:b.dataset.buy},'market','購入した');});
+    const ml=$('marketList');if(ml)ml.onclick=()=>act('marketList',{unitId:$('marketUnit').value,price:Number($('marketPrice').value)||0},'market','出品した');
+    const mc=$('marketCancel');if(mc)mc.onclick=()=>act('marketCancel',{},'market','取り下げた');
+  });
+};
+PANEL_RENDER.collection=function(body){
+  const all=Object.values(units());const owned=all.filter(u=>ownedOf(u.id));
+  const rewards=(S.catalog&&S.catalog.collectionRewards)||[];
+  body.innerHTML='<div class="row"><span class="chip">収集 '+owned.length+' / '+all.length+'</span>'+
+   '<button class="btn gold" id="colClaim">コレクション報酬を受け取る</button></div>'+
+   '<div class="section">報酬</div><div class="row">'+rewards.map(r=>'<span class="chip">'+r.count+'種: ●'+fmt(r.coins)+' ◆'+fmt(r.gems)+(((S.profile||{}).collectionClaimed||[]).includes(r.count)?' ✓':'')+'</span>').join('')+'</div>'+
+   '<div class="section">図鑑</div><div class="grid">'+all.map(u=>{
+     const own=ownedOf(u.id);
+     return '<div class="ucard" style="cursor:default;'+(own?'':'opacity:.45')+'"><div class="face" style="background:linear-gradient(160deg,'+colorCss(lighten(unitColor(u),0.25))+','+colorCss(darken(unitColor(u),0.35))+')">'+esc(u.name.slice(0,1))+'</div>'+
+     '<div class="nm">'+(own?esc(u.name):'？？？')+'</div><div class="st">'+esc(rarityInfo(u.rarity).label)+'<br>攻撃 '+fmt(u.atk)+' HP '+fmt(u.hp)+'<br>価値 ◆'+unitValue(u)+((own&&own.shiny)?'<br>✨シャイニー':'')+'</div></div>';}).join('')+'</div>';
+  $('colClaim').onclick=()=>act('claimCollection',{},'collection','コレクション報酬を受け取った');
 };
 
 /* ================= modals ================= */

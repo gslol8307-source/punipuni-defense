@@ -113,3 +113,9 @@ npm start
 - 女の子キャラの3Dモデル出典: Mint フリー3Dモデルライブラリ（https://mint.gg/free-3d-anime-girl-models）、ライセンス CC0 1.0 Universal（パブリックドメイン、商用利用・改変・再配布可）。対応: FrostQueen=Anime Healer Girl / Noelle=Anime Idol Singer Girl / Galaxia=Anime Android Girl / Arctica=Anime Ghost Girl / Seraph=Anime Angel Girl / Nebula=Anime Demon Girl / Blizzard=Anime Archer Girl
 
 - Voltinaの3Dモデル出典: ユーザー承認の元画像（青髪・青い稲妻・V字ギター）から imageto3d.com の無料生成で作成し、Blenderでポリゴン削減（約142万→約5万ポリゴン）・アーマチュア追加（hips/spine/chest/head/両腕/両脚）、テクスチャ1024px化・量子化で約1.9MBに軽量化して同梱。攻撃時はギターをかき鳴らすモーション＋青い稲妻連鎖エフェクト。
+
+## TTD系機能追加（2026-12-16）
+- モード: 通常/ストーリー/エンドレス/ボスRush/デイリーチャレンジ/レイド/ランク対戦（スコア競い）/レガシー。難易度ごとに最終Wave（Easy15/Medium25/Hard35/Nightmare50）で勝利
+- バトル: 敵種追加（スピーダー/スウォーム/アーマード=耐性/リペアラー=回復/メガタイタン）、ボスWave、設置上限（レアリティ別・カード表示）、同ユニット設置コスト上昇、強化分岐（攻撃/射程/速度）・見た目変化（Lvピップ+拡大）、売却、自動開始ON/OFF・スキップ・1〜3倍速、開始コイン500
+- Santa Farm: ジンジャーブレッドToken15000でイベント交換所から交換（Christmas・トレード可）。設置300・最大3個・生成150→300→550→950→1500→2000、強化費600→1200→2500→5000→10000
+- システム: コード入力（NEONSTART等）、郵便/ギフト、AFK報酬、コレクション報酬・図鑑、初心者ミッション、特性ロール（シャード10）・シャイニー（1%）、編成プリセット・検索・お気に入り、被り交換、クラン、トレード広場（ブース出品・価値目安・最近の取引）、週間ランキング報酬、招待報酬、戦績履歴、観戦、設定（エフェクト量/ダメージ数字）
