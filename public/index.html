@@ -2362,49 +2362,108 @@ function emitCb(event,payload){
     else S.socket.emit(event,payload,cb);
   });
 }
+let connectGen=0;
 function connect(forcePolling){
+  const gen=++connectGen;
   const qTransport=new URLSearchParams(location.search).get('transport');
   const pollingOnly=!!forcePolling||qTransport==='polling';
   S.pollingOnly=pollingOnly;
-  S.socket=io(serverUrl(),{transports:pollingOnly?['polling']:['websocket'],reconnectionAttempts:Infinity,timeout:8000});
+  const prev=S.socket;
+  if(prev){
+    try{prev.removeAllListeners();}catch(e){}
+    try{prev.disconnect();}catch(e){}
+  }
+  S.socket=io(serverUrl(),{
+    transports:pollingOnly?['polling']:['websocket'],
+    reconnection:true,reconnectionAttempts:Infinity,
+    reconnectionDelay:500,reconnectionDelayMax:5000,
+    timeout:8000,forceNew:true,
+  });
   const sk=S.socket;
-  let fellBack=false;
+  const isCurrent=()=>gen===connectGen&&S.socket===sk;
+  let fellBack=false,errCount=0,watchTimer=null;
+  const clearWatch=()=>{if(watchTimer){clearTimeout(watchTimer);watchTimer=null;}};
   const fallback=()=>{
-    if(pollingOnly||fellBack||sk.connected)return;
-    fellBack=true;
+    if(!isCurrent()||pollingOnly||fellBack||sk.connected)return;
+    fellBack=true;clearWatch();
     $('connState').textContent='接続方式を切り替え中…';
-    try{sk.disconnect();}catch(e){}
     connect(true);
   };
-  if(!pollingOnly){
-    setTimeout(fallback,5000);
-    let errCount=0;
-    sk.on('connect_error',()=>{errCount++;if(errCount>=2)fallback();});
-  }
-  sk.on('connect',()=>{
-    S.mySid=sk.id;
-    $('connState').textContent=pollingOnly?'接続済み（互換モード）':'接続済み';
+  const recreate=()=>{
+    if(!isCurrent()||sk.connected)return;
+    clearWatch();
+    $('connState').textContent='再接続中…';
+    connect(pollingOnly);
+  };
+  /* 繋がらないまま固まったら、方式切替/作り直しで必ず復旧を試みる */
+  const armWatchdog=()=>{
+    clearWatch();
+    watchTimer=setTimeout(()=>{
+      if(!isCurrent()||sk.connected)return;
+      if(!pollingOnly)fallback();
+      else recreate();
+    },pollingOnly?15000:7000);
+  };
+  armWatchdog();
+  const restoreSession=()=>{
+    const wasMode=S.mode;
+    const wasBattle=wasMode==='battle';
+    const roomCode=(S.battle&&S.battle.roomCode)||S.playSel.roomCode||'';
+    if(S.battle){
+      if(S.battle.stage)S.playSel.stage=S.battle.stage;
+      if(S.battle.difficulty)S.playSel.difficulty=S.battle.difficulty;
+    }
+    const after=()=>{
+      if(wasBattle&&roomCode&&S.profile){
+        S.playSel.roomCode=roomCode;
+        joinBattle(roomCode);
+      }
+    };
     const token=localStorage.getItem('neonToken');
-    if(token&&!S.profile){
-      $('connState').textContent='自動ログイン中…';
+    if(token){
+      if(!S.profile)$('connState').textContent='自動ログイン中…';
       emitCb('tokenLogin',{token:token}).then(res=>{
-        if(res&&res.ok)onAuth(res);
+        if(!isCurrent())return;
+        if(res&&res.ok){onAuth(res,!!S.profile);after();}
         else{
           localStorage.removeItem('neonToken');
-          $('connState').textContent=pollingOnly?'接続済み（互換モード）':'接続済み';
-          $('loginErr').textContent='';
+          if(!S.profile){
+            $('connState').textContent=pollingOnly?'接続済み（互換モード）':'接続済み';
+            $('loginErr').textContent='';
+          }
         }
       });
-    }else if(token&&S.profile){
-      emitCb('tokenLogin',{token:token}).then(res=>{if(res&&res.ok)onAuth(res,true);});
+    }else if(S.profile&&S.profile.isGuest){
+      /* ゲストはトークンが無いので、再接続時に必ず入り直す（未認証のまま固まる防止） */
+      emitCb('guest',{displayName:S.profile.displayName||undefined}).then(res=>{
+        if(!isCurrent())return;
+        if(res&&res.ok){onAuth(res,true);after();}
+      });
     }
+  };
+  sk.on('connect',()=>{
+    if(!isCurrent())return;
+    errCount=0;clearWatch();
+    S.mySid=sk.id;
+    $('connState').textContent=pollingOnly?'接続済み（互換モード）':'接続済み';
+    restoreSession();
   });
-  sk.on('disconnect',()=>{
+  sk.on('disconnect',reason=>{
+    if(!isCurrent())return;
     $('connState').textContent='切断されました。再接続中…';
     if(S.profile)toast('サーバーから切断されました。再接続中…');
+    /* サーバー側切断ではSocket.IOは自動再接続しないので、手動で繋ぎ直す */
+    if(reason==='io server disconnect'||reason==='io client disconnect'){
+      setTimeout(()=>{if(isCurrent()&&!sk.connected)sk.connect();},600);
+    }
+    armWatchdog();
   });
   sk.on('connect_error',()=>{
+    if(!isCurrent())return;
+    errCount++;
     $('connState').textContent='サーバーに接続できません（再試行中…）';
+    if(!pollingOnly&&errCount>=2)fallback();
+    else if(pollingOnly&&errCount>=5)recreate();
   });
   sk.on('catalog',cat=>{
     const wasXmas=!!(S.catalog&&S.catalog.xmasActive);
@@ -3728,6 +3787,10 @@ setPlayerMesh(null,'YOU',false);
 if(player.mesh)player.mesh.visible=false;
 camera.position.set(24,13,26);
 camera.lookAt(0,3.5,-4);
+window.addEventListener('online',()=>{if(S.socket&&!S.socket.connected)S.socket.connect();});
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&S.socket&&!S.socket.connected)S.socket.connect();
+});
 connect();
 loop();
 </script>

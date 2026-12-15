@@ -524,7 +524,17 @@ app.get('/vendor/three.min.js', (req, res) => {
 });
 app.use(express.static(__dirname + '/public'));
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: '*', methods: ['GET', 'POST'] } });
+const io = new Server(server, {
+  cors: { origin: '*', methods: ['GET', 'POST'] },
+  /* 一時的な回線遅延で切断扱いにならないよう余裕を持たせる */
+  pingInterval: 10000,
+  pingTimeout: 60000,
+  /* 短時間の切断ならセッション/ルームを復元する */
+  connectionStateRecovery: { maxDisconnectionDuration: 2 * 60 * 1000, skipMiddlewares: true },
+});
+/* 想定外の例外で全員切断にならないよう、落とさず記録する */
+process.on('uncaughtException', (e) => console.error('uncaughtException', e));
+process.on('unhandledRejection', (e) => console.error('unhandledRejection', e));
 const PORT = process.env.PORT || 3000;
 
 // ===== マップ / バトル =====
@@ -732,10 +742,12 @@ function tickRoom(room) {
   }
 }
 setInterval(() => {
-  for (const room of rooms.values()) {
-    const steps = room.speed === 2 ? 2 : 1;
-    for (let i = 0; i < steps; i++) tickRoom(room);
-  }
+  try {
+    for (const room of rooms.values()) {
+      const steps = room.speed === 2 ? 2 : 1;
+      for (let i = 0; i < steps; i++) tickRoom(room);
+    }
+  } catch (e) { console.error('battle tick error', e); }
 }, 1000 * TICK);
 function battleSnapshot(room, forSid) {
   const now = Date.now() / 1000;
@@ -766,6 +778,7 @@ function battleSnapshot(room, forSid) {
   };
 }
 setInterval(() => {
+  try {
   for (const room of [...rooms.values()]) {
     if (room.players.size === 0) {
       if (room.emptySince && Date.now() - room.emptySince > 10 * 60 * 1000) rooms.delete(room.code);
@@ -774,6 +787,7 @@ setInterval(() => {
     for (const p of room.players.values()) io.to(p.sid).emit('battleState', battleSnapshot(room, p.sid));
     room.hits = [];
   }
+  } catch (e) { console.error('battle broadcast error', e); }
 }, 1000 / 15);
 
 // ===== ロビー =====
@@ -797,6 +811,7 @@ function joinLobby(socket) {
 }
 function leaveLobby(socket) { lobbyPlayers.delete(socket.id); socket.leave('LOBBY'); }
 setInterval(() => {
+  try {
   if (!lobbyPlayers.size) return;
   io.to('LOBBY').emit('lobbyState', {
     players: [...lobbyPlayers.values()].map(p => ({
@@ -804,6 +819,7 @@ setInterval(() => {
       anim: p.anim, skin: p.skin, color: p.color, isAdmin: p.isAdmin,
     })),
   });
+  } catch (e) { console.error('lobby broadcast error', e); }
 }, 80);
 function applyMove(p, payload, boundX, boundZ) {
   const nx = Number(payload && payload.x), nz = Number(payload && payload.z);
@@ -951,7 +967,18 @@ function executeTrade(trade) {
 
 // ===== 接続 =====
 io.on('connection', (socket) => {
+  socket.on('error', (e) => console.error('socket error', e && e.message));
   socket.emit('catalog', catalogPayload());
+  if (socket.recovered && socket.data.dataObj) {
+    /* セッション復元時はロビー/バトルの所属を戻す */
+    if (socket.data.roomCode && rooms.has(socket.data.roomCode)) {
+      const room = rooms.get(socket.data.roomCode);
+      socket.join(room.code);
+      socket.emit('battleState', battleSnapshot(room, socket.id));
+    } else {
+      joinLobby(socket);
+    }
+  }
   const cb = (ack, payload) => { if (typeof ack === 'function') ack(payload); };
   const myData = () => socket.data.dataObj || null;
   const requireAuth = (ack) => {
