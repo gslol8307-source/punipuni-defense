@@ -2362,12 +2362,28 @@ function emitCb(event,payload){
     else S.socket.emit(event,payload,cb);
   });
 }
-function connect(){
-  S.socket=io(serverUrl(),{transports:['websocket','polling'],reconnectionAttempts:Infinity});
+function connect(forcePolling){
+  const qTransport=new URLSearchParams(location.search).get('transport');
+  const pollingOnly=!!forcePolling||qTransport==='polling';
+  S.pollingOnly=pollingOnly;
+  S.socket=io(serverUrl(),{transports:pollingOnly?['polling']:['websocket'],reconnectionAttempts:Infinity,timeout:8000});
   const sk=S.socket;
+  let fellBack=false;
+  const fallback=()=>{
+    if(pollingOnly||fellBack||sk.connected)return;
+    fellBack=true;
+    $('connState').textContent='接続方式を切り替え中…';
+    try{sk.disconnect();}catch(e){}
+    connect(true);
+  };
+  if(!pollingOnly){
+    setTimeout(fallback,5000);
+    let errCount=0;
+    sk.on('connect_error',()=>{errCount++;if(errCount>=2)fallback();});
+  }
   sk.on('connect',()=>{
     S.mySid=sk.id;
-    $('connState').textContent='接続済み';
+    $('connState').textContent=pollingOnly?'接続済み（互換モード）':'接続済み';
     const token=localStorage.getItem('neonToken');
     if(token&&!S.profile){
       $('connState').textContent='自動ログイン中…';
@@ -2375,7 +2391,7 @@ function connect(){
         if(res&&res.ok)onAuth(res);
         else{
           localStorage.removeItem('neonToken');
-          $('connState').textContent='接続済み';
+          $('connState').textContent=pollingOnly?'接続済み（互換モード）':'接続済み';
           $('loginErr').textContent='';
         }
       });
