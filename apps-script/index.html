@@ -387,6 +387,7 @@ body.touch #stickBase,body.touch .touchBtn{display:block}
 <script>window.GAME_SERVER_URL = 'https://web-toilet-td-production.up.railway.app';window.GAME_FORCE_POLLING = true;</script>
 <script src="https://web-toilet-td-production.up.railway.app/vendor/three.min.js"></script>
 <script src="https://web-toilet-td-production.up.railway.app/vendor/GLTFLoader.js"></script>
+<script src="https://web-toilet-td-production.up.railway.app/vendor/SkeletonUtils.js"></script>
 <script src="https://web-toilet-td-production.up.railway.app/socket.io/socket.io.js"></script>
 <script>
 'use strict';
@@ -1894,7 +1895,7 @@ function decorateUnit(g,u,color,glowColor){
    decorated per character (original weapons / crystals / aura). Primitive fallback. */
 const GIRL_MODEL_IDS=['voltina','frostqueen','noelle','galaxia','arctica','seraph','nebula','blizzard'];
 const GIRL_MODEL_STYLE={
-  voltina:   {tint:0xffe6a3,aura:0xfacc15,crystal:0xfde047,weapon:'bolt'},
+  voltina:   {tint:0xffffff,aura:0x38bdf8,crystal:0x7dd3fc,weapon:'none'}, /* blue guitar model, rigged */
   frostqueen:{tint:0xd9efff,aura:0x7dd3fc,crystal:0xbae6fd,weapon:'scepter',wings:0xcfeaff},
   noelle:    {tint:0xffe3e3,aura:0xf87171,crystal:0xfca5a5,weapon:'bell'},
   galaxia:   {tint:0xe9d5ff,aura:0xa855f7,crystal:0xd8b4fe,weapon:'orb'},
@@ -1924,13 +1925,16 @@ function buildGirlModel(u){
   const tpl=girlModelTemplates[id];if(!tpl)return null;
   const st=GIRL_MODEL_STYLE[id]||{tint:0xffffff,aura:0xffffff,crystal:0xffffff};
   const g=new THREE.Group();
-  const inner=tpl.clone(true);
+  const inner=(THREE.SkeletonUtils?THREE.SkeletonUtils.clone(tpl):tpl.clone(true));
   const box=new THREE.Box3().setFromObject(inner);
   const h=Math.max(0.001,box.max.y-box.min.y);
   const sc=({frostqueen:2.05,seraph:1.9}[id]||1.82)/h;
   inner.scale.setScalar(sc);
   inner.position.set(-(box.min.x+box.max.x)/2*sc,-box.min.y*sc,-(box.min.z+box.max.z)/2*sc);
+  const bones={};
   inner.traverse(o=>{
+    if(o.isBone)bones[o.name]=o;
+    if(o.isSkinnedMesh)o.frustumCulled=false;
     if(o.isMesh){
       o.castShadow=false;o.receiveShadow=false;
       if(o.material&&o.material.clone){
@@ -1941,7 +1945,7 @@ function buildGirlModel(u){
     }
   });
   const holder=new THREE.Group();holder.add(inner);g.add(holder);
-  g.userData.kind='girlmodel';g.userData.holder=holder;
+  g.userData.kind='girlmodel';g.userData.holder=holder;g.userData.bones=bones;g.userData.boneRest={};Object.entries(bones).forEach(([k,b])=>g.userData.boneRest[k]=b.quaternion.clone());g.userData.strum=0;g.userData.floatY=id==='voltina'?0.14:0;
   /* aura ring */
   const ring=new THREE.Mesh(new THREE.RingGeometry(0.46,0.58,36),
     new THREE.MeshBasicMaterial({color:st.aura,transparent:true,opacity:0.55,side:THREE.DoubleSide,depthWrite:false}));
@@ -2184,8 +2188,27 @@ function animateHumanoid(g,t,anim,speed,phase){
   if(g.userData.kind==='girlmodel'){
     const holder=g.userData.holder,ph0=phase||0;
     if(holder){
-      holder.position.y=Math.abs(Math.sin(t*2.2+ph0))*0.035;
+      holder.position.y=(g.userData.floatY||0)+Math.abs(Math.sin(t*2.2+ph0))*0.035;
       holder.rotation.y=Math.sin(t*0.7+ph0)*0.06;
+      holder.rotation.z=Math.sin(t*1.6+ph0)*0.03;
+    }
+    const bn=g.userData.bones;
+    if(bn){
+      const strum=g.userData.strum||0;
+      const sway=Math.sin(t*1.8+ph0);
+      const rotBone=(name,ax,az)=>{const b=bn[name],r=g.userData.boneRest&&g.userData.boneRest[name];
+        if(!b||!r)return;b.quaternion.copy(r);
+        if(ax)b.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),ax));
+        if(az)b.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),az));};
+      rotBone('spine',sway*0.05-strum*0.12,0);
+      rotBone('chest',0,Math.sin(t*1.5+ph0)*0.05);
+      rotBone('head',Math.sin(t*2.2+ph0)*0.04-strum*0.15,Math.sin(t*1.1+ph0)*0.07);
+      /* guitar strumming: right forearm sweeps, upper arm follows */
+      rotBone('armA_fore',Math.sin(t*22)*0.85*strum+sway*0.05,0);
+      rotBone('armA_upper',Math.sin(t*22-0.7)*0.35*strum,0);
+      rotBone('armB_fore',Math.sin(t*3.1+ph0)*0.06,0);
+      rotBone('legA',Math.sin(t*1.7+ph0)*0.05,0);
+      rotBone('legB',-Math.sin(t*1.7+ph0)*0.05,0);
     }
     if(g.userData.floaters)g.userData.floaters.forEach((c,i)=>{
       const a=c.userData.a+t*1.4;
@@ -3253,7 +3276,7 @@ function applyHitFx(hit,state){
         pts.push(p);
       }
       pts.push(to);
-      spawnLine(pts,0xfde047,0.2);
+      spawnLine(pts,hit.unitId==='voltina'?0x38bdf8:0xfde047,0.2);
     }else{
       spawnLine([from,to],lighten(color,0.35),0.1);
     }
@@ -3268,8 +3291,9 @@ function applyHitFx(hit,state){
     spawnRing(hit.x,hit.z,0x7dd3fc,1.5,0.55);
     SE.shoot();
   }else if(kind.includes('chain')||kind.includes('lightning')||kind.includes('thunder')){
-    spawnLightning(hit.x,hit.z,0xfde047,4.2);
-    spawnParticles(hit.x,0.9,hit.z,0xfde047,14,3,0.4,2);
+    const boltC=hit.unitId==='voltina'?0x38bdf8:0xfde047;
+    spawnLightning(hit.x,hit.z,boltC,4.2);
+    spawnParticles(hit.x,0.9,hit.z,boltC,14,3,0.4,2);
     SE.shoot();
   }else if(kind.includes('farm')||kind.includes('coin')||kind.includes('money')){
     spawnParticles(hit.x,1.2,hit.z,0xfbbf24,12,1.6,0.8,3.2,2);
@@ -3318,6 +3342,10 @@ function updateBattleVisuals(dt,t){
     rec.recoil=Math.max(0,rec.recoil-dt*7);
     rec.flash=Math.max(0,rec.flash-dt*6);
     const p=m.userData.p;
+    if(m.userData.kind==='girlmodel'){
+      m.userData.strum=rec.recoil;
+      animateHumanoid(m,t,'idle',0,rec.phase);
+    }
     if(p){
       const attacking=rec.recoil>0.05;
       animateHumanoid(m,t,attacking?'idle':'idle',0,rec.phase);

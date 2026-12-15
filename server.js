@@ -525,6 +525,9 @@ app.get('/vendor/three.min.js', (req, res) => {
 app.get('/vendor/GLTFLoader.js', (req, res) => {
   res.sendFile(__dirname + '/node_modules/three/examples/js/loaders/GLTFLoader.js');
 });
+app.get('/vendor/SkeletonUtils.js', (req, res) => {
+  res.sendFile(__dirname + '/node_modules/three/examples/js/utils/SkeletonUtils.js');
+});
 /* Apps Script画面（別オリジン）からもモデルを読めるようCORS許可。
    モデルはGitHubに置けるようbase64テキストで同梱し、ここで復元して配信 */
 const modelCache = {};
