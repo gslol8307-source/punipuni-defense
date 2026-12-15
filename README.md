@@ -109,5 +109,4 @@ npm start
 - クリスマスイベントは環境変数 `XMAS_EVENT=0` で無効化できる
 - 既存アカウントは自動移行（旧ユニット変換＋移行ボーナス）。保存は従来どおり Neon Postgres（DATABASE_URL）/ ファイルフォールバック
 
-## 3Dモデル素材クレジット
-- 女の子キャラ8体（Voltina / FrostQueen / Noelle / Galaxia / Arctica / Seraph / Nebula / Blizzard）の3Dモデル: Mint（https://mint.gg/free-3d-anime-girl-models）のフリー3Dモデルライブラリより。ライセンスは CC0 1.0 Universal（パブリックドメイン、商用利用・改変・再配布可、クレジット不要）。対応: Voltina=Anime Cyberpunk Girl、FrostQueen=Anime Healer Girl、Noelle=Anime Idol Singer Girl、Galaxia=Anime Android Girl、Arctica=Anime Ghost Girl、Seraph=Anime Angel Girl、Nebula=Anime Demon Girl、Blizzard=Anime Archer Girl。テクスチャを512pxに軽量化し、base64テキスト化して `public/models/` に同梱（サーバーが復元して配信）。
+- 女の子キャラ8体は自作オリジナルのちびキャラ3Dモデル（外部素材なし）

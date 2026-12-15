@@ -522,25 +522,6 @@ const app = express();
 app.get('/vendor/three.min.js', (req, res) => {
   res.sendFile(__dirname + '/node_modules/three/build/three.min.js');
 });
-app.get('/vendor/GLTFLoader.js', (req, res) => {
-  res.sendFile(__dirname + '/node_modules/three/examples/js/loaders/GLTFLoader.js');
-});
-/* Apps Script画面（別オリジン）からもモデルを読めるようCORS許可。
-   モデルはGitHubに置けるようbase64テキストで同梱し、ここで復元して配信 */
-const modelCache = {};
-app.get('/models/:name.glb', (req, res) => {
-  res.set('Access-Control-Allow-Origin', '*');
-  const name = String(req.params.name || '').replace(/[^a-z0-9_-]/gi, '');
-  if (!modelCache[name]) {
-    try {
-      const b64 = require('fs').readFileSync(__dirname + '/public/models/' + name + '.glb.b64.txt', 'utf8');
-      modelCache[name] = Buffer.from(b64.replace(/\s/g, ''), 'base64');
-    } catch (e) { return res.status(404).send('not found'); }
-  }
-  res.set('Content-Type', 'model/gltf-binary');
-  res.set('Cache-Control', 'public, max-age=86400');
-  res.send(modelCache[name]);
-});
 app.use(express.static(__dirname + '/public'));
 const server = http.createServer(app);
 const io = new Server(server, {
