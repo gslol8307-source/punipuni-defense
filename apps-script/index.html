@@ -386,6 +386,7 @@ body.touch #stickBase,body.touch .touchBtn{display:block}
 
 <script>window.GAME_SERVER_URL = 'https://web-toilet-td-production.up.railway.app';window.GAME_FORCE_POLLING = true;</script>
 <script src="https://web-toilet-td-production.up.railway.app/vendor/three.min.js"></script>
+<script src="https://web-toilet-td-production.up.railway.app/vendor/GLTFLoader.js"></script>
 <script src="https://web-toilet-td-production.up.railway.app/socket.io/socket.io.js"></script>
 <script>
 'use strict';
@@ -1889,6 +1890,119 @@ function decorateUnit(g,u,color,glowColor){
 }
 
 
+/* Girl characters: free CC0 3D models (Mint, CC0 1.0) as base, recolored and
+   decorated per character (original weapons / crystals / aura). Primitive fallback. */
+const GIRL_MODEL_IDS=['voltina','frostqueen','noelle','galaxia','arctica','seraph','nebula','blizzard'];
+const GIRL_MODEL_STYLE={
+  voltina:   {tint:0xffe6a3,aura:0xfacc15,crystal:0xfde047,weapon:'bolt'},
+  frostqueen:{tint:0xd9efff,aura:0x7dd3fc,crystal:0xbae6fd,weapon:'scepter',wings:0xcfeaff},
+  noelle:    {tint:0xffe3e3,aura:0xf87171,crystal:0xfca5a5,weapon:'bell'},
+  galaxia:   {tint:0xe9d5ff,aura:0xa855f7,crystal:0xd8b4fe,weapon:'orb'},
+  arctica:   {tint:0xcffafe,aura:0x22d3ee,crystal:0xa5f3fc,weapon:'scepter'},
+  seraph:    {tint:0xfff3c4,aura:0xfbbf24,crystal:0xfde68a,weapon:'spear',wings:0xfff7d6,halo:true},
+  nebula:    {tint:0xf5d0fe,aura:0xe879f9,crystal:0xf0abfc,weapon:'orb'},
+  blizzard:  {tint:0xdbeafe,aura:0x60a5fa,crystal:0xbfdbfe,weapon:'scepter'},
+};
+const girlModelTemplates={};
+(function preloadGirlModels(){
+  if(typeof THREE==='undefined'||!THREE.GLTFLoader)return;
+  const base=(window.GAME_SERVER_URL||'').replace(/\/$/,'');
+  const loader=new THREE.GLTFLoader();
+  GIRL_MODEL_IDS.forEach(id=>{
+    loader.load(base+'/models/'+id+'.glb',gltf=>{
+      girlModelTemplates[id]=gltf.scene;
+      if(typeof preview!=='undefined'&&preview)preview.unitId=null;
+      if(typeof towerMeshes!=='undefined'&&towerMeshes){
+        towerMeshes.forEach(rec=>{if(rec.unitId===id&&typeof entityLayer!=='undefined'&&entityLayer)entityLayer.remove(rec.mesh);});
+        towerMeshes.forEach((rec,k)=>{if(rec.unitId===id)towerMeshes.delete(k);});
+      }
+    },undefined,()=>{/* fallback to primitive girl */});
+  });
+})();
+function buildGirlModel(u){
+  const id=String(u.id||'').toLowerCase();
+  const tpl=girlModelTemplates[id];if(!tpl)return null;
+  const st=GIRL_MODEL_STYLE[id]||{tint:0xffffff,aura:0xffffff,crystal:0xffffff};
+  const g=new THREE.Group();
+  const inner=tpl.clone(true);
+  const box=new THREE.Box3().setFromObject(inner);
+  const h=Math.max(0.001,box.max.y-box.min.y);
+  const sc=({frostqueen:2.05,seraph:1.9}[id]||1.82)/h;
+  inner.scale.setScalar(sc);
+  inner.position.set(-(box.min.x+box.max.x)/2*sc,-box.min.y*sc,-(box.min.z+box.max.z)/2*sc);
+  inner.traverse(o=>{
+    if(o.isMesh){
+      o.castShadow=false;o.receiveShadow=false;
+      if(o.material&&o.material.clone){
+        o.material=o.material.clone();
+        if(o.material.color)o.material.color.multiply(new THREE.Color(st.tint));
+        if(o.material.emissive){o.material.emissive=new THREE.Color(st.aura);o.material.emissiveIntensity=0.06;}
+      }
+    }
+  });
+  const holder=new THREE.Group();holder.add(inner);g.add(holder);
+  g.userData.kind='girlmodel';g.userData.holder=holder;
+  /* aura ring */
+  const ring=new THREE.Mesh(new THREE.RingGeometry(0.46,0.58,36),
+    new THREE.MeshBasicMaterial({color:st.aura,transparent:true,opacity:0.55,side:THREE.DoubleSide,depthWrite:false}));
+  ring.rotation.x=-Math.PI/2;ring.position.y=0.03;g.add(ring);
+  const ring2=new THREE.Mesh(new THREE.RingGeometry(0.6,0.64,36),
+    new THREE.MeshBasicMaterial({color:st.aura,transparent:true,opacity:0.3,side:THREE.DoubleSide,depthWrite:false}));
+  ring2.rotation.x=-Math.PI/2;ring2.position.y=0.035;g.add(ring2);
+  /* floating crystals */
+  g.userData.floaters=[];
+  for(let i=0;i<4;i++){
+    const c=new THREE.Mesh(new THREE.OctahedronGeometry(0.055),glowMat(st.crystal));
+    c.scale.y=1.7;c.userData.a=i/4*Math.PI*2;g.add(c);g.userData.floaters.push(c);
+  }
+  /* original weapon / decoration per character, held at her side */
+  const wp=new THREE.Group();wp.position.set(0.44,0.88,0.16);wp.rotation.z=-0.14;wp.scale.setScalar(0.78);g.add(wp);
+  const shaftM=mat(0x2b2b3d),goldM=glowMat(0xf2c94c);
+  if(st.weapon==='bolt'){ /* lightning wand */
+    addCyl(wp,0.022,0.03,0.95,0,0,0,shaftM,10);
+    const bolt=addCone(wp,0.09,0.42,0,0.68,0,glowMat(0xfde047),5);bolt.scale.z=0.35;bolt.rotation.z=0.5;
+    const bolt2=addCone(wp,0.07,0.34,0.07,0.42,0,glowMat(0xfacc15),5);bolt2.scale.z=0.35;bolt2.rotation.z=2.6;
+    addSph(wp,0.05,0,0.5,0,goldM);
+  }else if(st.weapon==='scepter'){ /* crystal scepter */
+    addCyl(wp,0.02,0.028,1.05,0,0,0,mat(0xe8f4ff),10);
+    const cry=new THREE.Mesh(new THREE.OctahedronGeometry(0.13),glowMat(st.crystal));
+    cry.scale.y=1.8;cry.position.y=0.68;wp.add(cry);
+    const cry2=new THREE.Mesh(new THREE.OctahedronGeometry(0.07),glowMat(st.aura));
+    cry2.scale.y=1.8;cry2.position.set(0.1,0.5,0);wp.add(cry2);
+    const cry3=cry2.clone();cry3.position.x=-0.1;wp.add(cry3);
+  }else if(st.weapon==='bell'){ /* bell staff */
+    addCyl(wp,0.022,0.03,0.95,0,0,0,mat(0x7c2d12),10);
+    addSph(wp,0.11,0,0.58,0,goldM);
+    addCone(wp,0.13,0.16,0,0.46,0,glowMat(0xdc2626),12);
+    addSph(wp,0.045,0,0.36,0,goldM);
+  }else if(st.weapon==='orb'){ /* planet orb staff */
+    addCyl(wp,0.02,0.028,1.0,0,0,0,shaftM,10);
+    addSph(wp,0.14,0,0.66,0,glowMat(st.aura));
+    const orbRing=new THREE.Mesh(new THREE.TorusGeometry(0.2,0.018,8,32),glowMat(st.crystal));
+    orbRing.position.y=0.66;orbRing.rotation.x=1.15;wp.add(orbRing);
+    addSph(wp,0.04,0.2,0.72,0,glowMat(0xffffff));
+  }else if(st.weapon==='spear'){ /* holy spear */
+    addCyl(wp,0.02,0.026,1.35,0,0.1,0,mat(0xf5f0dc),10);
+    const tip=addCone(wp,0.06,0.34,0,0.95,0,goldM,6);tip.scale.z=0.4;
+    addSph(wp,0.05,0,0.74,0,glowMat(0xffffff));
+  }
+  /* wings (frostqueen / seraph) */
+  if(st.wings){
+    const wingM=girlMat(st.wings,{e:st.aura,ei:0.25,o:0.75,ds:true});
+    [-1,1].forEach(side=>{
+      for(let i=0;i<3;i++){
+        const wing=addCone(g,0.07-i*0.012,0.55-i*0.1,side*(0.3+i*0.1),1.3-i*0.1,-0.32,wingM,10);
+        wing.rotation.z=side*(0.95-i*0.28);wing.rotation.x=-0.35;wing.scale.z=0.28;
+      }
+    });
+  }
+  if(st.halo){
+    const halo=new THREE.Mesh(new THREE.TorusGeometry(0.17,0.022,8,32),glowMat(0xfde68a));
+    halo.position.y=2.12;halo.rotation.x=Math.PI/2.3;g.add(halo);
+  }
+  return g;
+}
+
 /* Unit model differentiated by id / girl flag / scale / role */
 function buildUnitModel(u){
   const id=String(u.id||'').toLowerCase(),name=String(u.name||'').toLowerCase();
@@ -1898,7 +2012,10 @@ function buildUnitModel(u){
   const isFrost=id==='frostqueen';
   const isVolt=id==='voltina';
   const isBig=(u.scale&&u.scale>=1.45)||/jugger|santa|titan|golem|brute/.test(id+name);
-  if(u.girl||isFrost||isVolt||['galaxia','arctica','seraph','nebula','blizzard'].includes(id)){
+  const girlModel=(u.girl||isFrost||isVolt||['galaxia','arctica','seraph','nebula','blizzard'].includes(id))?buildGirlModel(u):null;
+  if(girlModel){
+    g=girlModel;
+  }else if(u.girl||isFrost||isVolt||['galaxia','arctica','seraph','nebula','blizzard'].includes(id)){
     g=buildGirl(u,isVolt?0x171717:color,isVolt?0xfacc15:glowColor);
     const p=g.userData.p;
     if(isFrost){
@@ -1940,7 +2057,7 @@ function buildUnitModel(u){
   }else{
     g=buildAvatar(color,{glow:glowColor});
   }
-  {
+  if(g.userData.kind!=='girlmodel'){
     decorateUnit(g,u,color,glowColor);
     if(g.userData.kind==='girl')decorateGirlDetail(g,u,color,glowColor);
     addWeapon(g,u,color,glowColor);
@@ -2064,6 +2181,19 @@ function buildEnemyModel(kind){
 
 /* animate a humanoid parts set */
 function animateHumanoid(g,t,anim,speed,phase){
+  if(g.userData.kind==='girlmodel'){
+    const holder=g.userData.holder,ph0=phase||0;
+    if(holder){
+      holder.position.y=Math.abs(Math.sin(t*2.2+ph0))*0.035;
+      holder.rotation.y=Math.sin(t*0.7+ph0)*0.06;
+    }
+    if(g.userData.floaters)g.userData.floaters.forEach((c,i)=>{
+      const a=c.userData.a+t*1.4;
+      c.position.set(Math.cos(a)*0.62,1.05+Math.sin(t*2.4+i)*0.14,Math.sin(a)*0.62);
+      c.rotation.y=t*2.4+i;c.rotation.x=t*1.3;
+    });
+    return;
+  }
   const p=g.userData.p;if(!p)return;
   const ph=phase||0;
   let swing=0,freq=9,bob=0,armSwing=0;
