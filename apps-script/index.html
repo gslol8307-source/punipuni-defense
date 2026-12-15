@@ -1908,9 +1908,9 @@ function loop(){
   updateParticles(dt);updateRings(dt);updateLines(dt);updateDmg(dt);
   updateFacilities();
   if(S.panel==='loadout')renderPreview(dt);
-  /* movement sync ~12/s */
+  /* movement sync ~8/s */
   moveTimer+=dt;
-  if(moveTimer>=1/12){
+  if(moveTimer>=1/8){
     moveTimer=0;
     if(S.socket&&S.profile&&(S.mode==='lobby'||S.mode==='battle')){
       const payload={x:+player.pos.x.toFixed(2),z:+player.pos.z.toFixed(2),
@@ -2381,7 +2381,7 @@ function connect(forcePolling){
   });
   const sk=S.socket;
   const isCurrent=()=>gen===connectGen&&S.socket===sk;
-  let fellBack=false,errCount=0,watchTimer=null,sessionReplaced=false;
+  let fellBack=false,errCount=0,watchTimer=null,sessionReplaced=false,everConnected=false;
   const clearWatch=()=>{if(watchTimer){clearTimeout(watchTimer);watchTimer=null;}};
   const fallback=()=>{
     if(!isCurrent()||sessionReplaced||pollingOnly||fellBack||sk.connected)return;
@@ -2402,7 +2402,7 @@ function connect(forcePolling){
       if(!isCurrent()||sessionReplaced||sk.connected)return;
       if(!pollingOnly)fallback();
       else recreate();
-    },pollingOnly?15000:7000);
+    },pollingOnly?30000:(everConnected?20000:10000));
   };
   armWatchdog();
   const restoreSession=()=>{
@@ -2425,6 +2425,13 @@ function connect(forcePolling){
       emitCb('tokenLogin',{token:token}).then(res=>{
         if(!isCurrent())return;
         if(res&&res.ok){onAuth(res,!!S.profile);after();}
+        else if(res&&res.code==='SESSION_ACTIVE'){
+          sessionReplaced=true;clearWatch();
+          try{sk.io.opts.reconnection=false;}catch(e){}
+          $('connState').textContent='別の画面でログイン中のため切断しました';
+          toast('別の画面でログイン中です。この画面は切断しました');
+          try{sk.disconnect();}catch(e){}
+        }
         else{
           localStorage.removeItem('neonToken');
           if(!S.profile){
@@ -2443,6 +2450,7 @@ function connect(forcePolling){
   };
   sk.on('connect',()=>{
     if(!isCurrent())return;
+    everConnected=true;
     errCount=0;clearWatch();
     S.mySid=sk.id;
     $('connState').textContent=pollingOnly?'接続済み（互換モード）':'接続済み';
@@ -2464,7 +2472,10 @@ function connect(forcePolling){
       return;
     }
     $('connState').textContent='切断されました。再接続中…';
-    if(S.profile)toast('サーバーから切断されました。再接続中…');
+    if(S.profile)setTimeout(()=>{
+      if(isCurrent()&&!sessionReplaced&&!sk.connected)
+        toast('サーバーから切断されました。再接続中…');
+    },3000);
     /* サーバー側切断ではSocket.IOは自動再接続しないので、手動で繋ぎ直す */
     if(reason==='io server disconnect'||reason==='io client disconnect'){
       setTimeout(()=>{if(isCurrent()&&!sk.connected)sk.connect();},600);
@@ -2475,8 +2486,8 @@ function connect(forcePolling){
     if(!isCurrent())return;
     errCount++;
     $('connState').textContent='サーバーに接続できません（再試行中…）';
-    if(!pollingOnly&&errCount>=2)fallback();
-    else if(pollingOnly&&errCount>=5)recreate();
+    if(!pollingOnly&&errCount>=3)fallback();
+    else if(pollingOnly&&errCount>=8)recreate();
   });
   sk.on('catalog',cat=>{
     const wasXmas=!!(S.catalog&&S.catalog.xmasActive);
