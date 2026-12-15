@@ -903,7 +903,7 @@ function cgHeadGeo(){
    high scalloped fringe line in front, lower at sides, longest at back. */
 function cgHairCapGeo(edgeFront,edgeSide,edgeBack){
   const radial=48,rows=22,pos=[],uv=[],idx=[];
-  const prof=[[0,0.02],[0.12,0.62],[0.3,0.93],[0.5,1.02],[0.75,1.0],[1,0.94]];
+  const prof=[[0,0.02],[0.1,0.55],[0.24,0.84],[0.42,0.99],[0.65,1.03],[0.85,1.0],[1,0.94]];
   for(let j=0;j<=rows;j++){
     const v=j/rows;
     for(let i=0;i<=radial;i++){
@@ -978,7 +978,7 @@ function hexCss(c){return '#'+('000000'+c.toString(16)).slice(-6);}
    Template balance: eyes on the midline, one eye-width gap, brows above,
    small nose/mouth in the lower third, soft blush. */
 function girlFaceTexture(cfg){
-  const key='face3'+cfg.eye;
+  const key='face8'+cfg.eye;
   if(girlTexCache[key])return girlTexCache[key];
   const cv=document.createElement('canvas');cv.width=1024;cv.height=1024;
   const x=cv.getContext('2d');
@@ -987,45 +987,45 @@ function girlFaceTexture(cfg){
   x.fillStyle=skin;x.fillRect(0,0,1024,1024);
   const eyeCss=hexCss(cfg.eye),darkCss=hexCss(darken(cfg.eye,0.5)),lightCss=hexCss(lighten(cfg.eye,0.6));
   [-1,1].forEach(sd=>{
-    const cx=512+sd*86,cy=606;
+    const cx=512+sd*74,cy=618;
     /* soft eyelid shadow */
     const sh=x.createRadialGradient(cx,cy-58,6,cx,cy-58,86);
     sh.addColorStop(0,'rgba(232,150,150,0.28)');sh.addColorStop(1,'rgba(232,150,150,0)');
     x.fillStyle=sh;
     x.beginPath();x.ellipse(cx,cy-52,74,52,0,0,Math.PI*2);x.fill();
     /* brow: short, soft, gently arched */
-    x.strokeStyle='rgba(110,76,60,0.5)';x.lineWidth=7;x.lineCap='round';
-    x.beginPath();x.moveTo(cx-42,cy-138);x.quadraticCurveTo(cx,cy-156,cx+44,cy-136);x.stroke();
+    x.strokeStyle='rgba(110,76,60,0.38)';x.lineWidth=6;x.lineCap='round';
+    x.beginPath();x.moveTo(cx-36,cy-146);x.quadraticCurveTo(cx+2,cy-160,cx+38,cy-148);x.stroke();
     /* eye white: big and round */
     x.fillStyle='#ffffff';
-    x.beginPath();x.ellipse(cx,cy,66,96,0,0,Math.PI*2);x.fill();
+    x.beginPath();x.ellipse(cx,cy,54,98,0,0,Math.PI*2);x.fill();
     /* iris with vertical gradient, fills most of the eye */
     const gr=x.createLinearGradient(0,cy-74,0,cy+80);
     gr.addColorStop(0,darkCss);gr.addColorStop(0.42,eyeCss);gr.addColorStop(1,lightCss);
     x.fillStyle=gr;
-    x.beginPath();x.ellipse(cx,cy+7,56,85,0,0,Math.PI*2);x.fill();
+    x.beginPath();x.ellipse(cx,cy+8,46,88,0,0,Math.PI*2);x.fill();
     /* glossy lower iris light */
     const gl=x.createRadialGradient(cx,cy+52,4,cx,cy+52,52);
     gl.addColorStop(0,'rgba(255,255,255,0.5)');gl.addColorStop(1,'rgba(255,255,255,0)');
     x.fillStyle=gl;
-    x.beginPath();x.ellipse(cx,cy+40,44,40,0,0,Math.PI*2);x.fill();
+    x.beginPath();x.ellipse(cx,cy+42,36,40,0,0,Math.PI*2);x.fill();
     /* pupil + big highlights */
     x.fillStyle='#1c1626';
-    x.beginPath();x.ellipse(cx,cy+9,21,40,0,0,Math.PI*2);x.fill();
+    x.beginPath();x.ellipse(cx,cy+10,17,42,0,0,Math.PI*2);x.fill();
     x.fillStyle='rgba(255,255,255,0.97)';
-    x.beginPath();x.ellipse(cx-16,cy-30,15,20,0,0,Math.PI*2);x.fill();
+    x.beginPath();x.ellipse(cx-13,cy-34,13,20,0,0,Math.PI*2);x.fill();
     x.beginPath();x.ellipse(cx+17,cy+34,9,12,0,0,Math.PI*2);x.fill();
     x.beginPath();x.ellipse(cx+22,cy-48,6,8,0,0,Math.PI*2);x.fill();
     /* upper lash: thick arc + wing + flicks */
-    x.strokeStyle='#2c2338';x.lineWidth=16;x.lineCap='round';
-    x.beginPath();x.ellipse(cx,cy-4,68,96,0,Math.PI*1.06,Math.PI*1.94);x.stroke();
+    x.strokeStyle='#2c2338';x.lineWidth=13;x.lineCap='round';
+    x.beginPath();x.ellipse(cx,cy-2,56,98,0,Math.PI*1.04,Math.PI*1.96);x.stroke();
     x.lineWidth=10;
-    x.beginPath();x.moveTo(cx+sd*56,cy-44);x.quadraticCurveTo(cx+sd*76,cy-56,cx+sd*86,cy-76);x.stroke();
+    x.beginPath();x.moveTo(cx+sd*46,cy-48);x.quadraticCurveTo(cx+sd*62,cy-58,cx+sd*70,cy-80);x.stroke();
     x.lineWidth=7;
-    x.beginPath();x.moveTo(cx+sd*50,cy-70);x.quadraticCurveTo(cx+sd*64,cy-88,cx+sd*68,cy-104);x.stroke();
+    x.beginPath();x.moveTo(cx+sd*42,cy-74);x.quadraticCurveTo(cx+sd*54,cy-92,cx+sd*56,cy-108);x.stroke();
     /* lower lash */
     x.strokeStyle='rgba(36,29,46,0.45)';x.lineWidth=7;
-    x.beginPath();x.ellipse(cx,cy+12,54,76,0,Math.PI*0.26,Math.PI*0.74);x.stroke();
+    x.beginPath();x.ellipse(cx,cy+14,44,78,0,Math.PI*0.28,Math.PI*0.72);x.stroke();
     /* blush: wide and soft, under the eyes */
     const bl=x.createRadialGradient(cx+sd*56,cy+122,4,cx+sd*56,cy+122,72);
     bl.addColorStop(0,'rgba(247,140,165,0.58)');bl.addColorStop(1,'rgba(247,140,165,0)');
@@ -1037,12 +1037,12 @@ function girlFaceTexture(cfg){
   x.beginPath();x.moveTo(515,688);x.quadraticCurveTo(506,702,515,708);x.stroke();
   /* small open smile */
   x.fillStyle='#b83a5a';
-  x.beginPath();x.moveTo(468,738);x.quadraticCurveTo(512,782,556,738);
-  x.quadraticCurveTo(512,756,468,738);x.closePath();x.fill();
+  x.beginPath();x.moveTo(486,744);x.quadraticCurveTo(512,774,538,744);
+  x.quadraticCurveTo(512,758,486,744);x.closePath();x.fill();
   x.fillStyle='rgba(255,160,180,0.85)';
-  x.beginPath();x.ellipse(512,758,20,9,0,0,Math.PI*2);x.fill();
+  x.beginPath();x.ellipse(512,760,13,7,0,0,Math.PI*2);x.fill();
   x.strokeStyle='#c94f6d';x.lineWidth=9;
-  x.beginPath();x.moveTo(468,738);x.quadraticCurveTo(512,774,556,738);x.stroke();
+  x.beginPath();x.moveTo(486,744);x.quadraticCurveTo(512,770,538,744);x.stroke();
   const tex=new THREE.CanvasTexture(cv);
   tex.encoding=THREE.sRGBEncoding;tex.anisotropy=4;
   girlTexCache[key]=tex;return tex;
@@ -1261,7 +1261,7 @@ function buildGirl(u,color,glowColor){
 
   /* ---------- arms: swept sleeves + smooth arm curve ---------- */
   function arm(side){
-    const pivot=new THREE.Group();pivot.position.set(0.172*side,0.545,0);torso.add(pivot);
+    const pivot=new THREE.Group();pivot.position.set(0.185*side,0.545,0);torso.add(pivot);
     cgMesh(pivot,cgSweep([
       {p:[side*0.005,0.045,0],rx:0.062,rz:0.062},{p:[side*0.04,-0.03,0],rx:0.1,rz:0.096},
       {p:[side*0.058,-0.11,0],rx:0.082,rz:0.078},{p:[side*0.066,-0.17,0.004],rx:0.056,rz:0.054}
@@ -1287,13 +1287,13 @@ function buildGirl(u,color,glowColor){
       {p:[side*0.028,-0.63,0.062],rx:0.011,rz:0.011},
       {p:[side*0.03,-0.665,0.06],rx:0.007,rz:0.007}
     ],10,{seg:10}),M.skin);
-    pivot.rotation.z=side*0.08;
+    pivot.rotation.z=side*0.3;
     return pivot;
   }
   const armL=arm(-1),armR=arm(1);
 
   /* ---------- head: deformed-geometry face + hair shell ---------- */
-  const head=new THREE.Group();head.position.y=0.66;head.scale.setScalar(1.26);torso.add(head);
+  const head=new THREE.Group();head.position.y=0.66;head.scale.set(1.18,1.3,1.22);torso.add(head);
   const headMat=new THREE.MeshPhongMaterial({map:girlFaceTexture(CFG),color:new THREE.Color(1.3,1.22,1.14),
     shininess:8,specular:0x1a1a22});
   cgMesh(head,cgHeadGeo(),headMat,0,0.17,0);
@@ -1308,7 +1308,7 @@ function buildGirl(u,color,glowColor){
   /* fringe sheet: solid scalloped bangs mass, no skin gaps */
   cgMesh(head,cgSheet(24,10,(u,v)=>{
     const uu=u*2-1,th=uu*0.98;
-    const yBot=0.212+0.018*Math.cos(uu*Math.PI*4)+0.045*uu*uu;
+    const yBot=0.198+0.03*Math.cos(uu*Math.PI*4.5)+0.055*uu*uu;
     const y=0.378+(yBot-0.378)*Math.pow(v,0.9);
     const r=0.176+0.012*Math.sin(v*Math.PI);
     return [Math.sin(th)*r,y,Math.cos(th)*0.166+0.004];
@@ -1316,11 +1316,11 @@ function buildGirl(u,color,glowColor){
   /* bangs: flattened pointed strand sweeps over the forehead */
   for(let i=0;i<9;i++){
     const x=(i-4)*0.036,sideK=Math.abs(i-4)/4;
-    const tipY=0.205+sideK*0.05-(i%2)*0.018;
+    const tipY=0.19+sideK*0.06-(i%2)*0.03;
     cgMesh(head,cgSweep([
       {p:[x*0.5,0.385,0.09],rx:0.04,rz:0.022},
-      {p:[x*0.92,0.335,0.152],rx:0.05,rz:0.021},
-      {p:[x,0.29,0.168],rx:0.044,rz:0.017},
+      {p:[x*0.92,0.335,0.156],rx:0.038,rz:0.02},
+      {p:[x,0.285,0.172],rx:0.033,rz:0.016},
       {p:[x*1.05,tipY,0.164],rx:0.01,rz:0.007}
     ],12,{seg:18}),M.hair);
   }
@@ -1362,12 +1362,13 @@ function buildGirl(u,color,glowColor){
     [-1,1].forEach(sd=>{
       cgBow(head,sd*0.175,0.37,0.05,1.05,M.accent,M.gold,sd*0.35);
       cgMesh(head,cgSweep([
-        {p:[sd*0.155,0.37,-0.02],rx:0.072,rz:0.06},
-        {p:[sd*0.26,0.24,-0.05],rx:0.096,rz:0.072},
-        {p:[sd*0.325,-0.04,-0.06],rx:0.086,rz:0.064},
-        {p:[sd*0.315,-0.36,-0.05],rx:0.066,rz:0.05},
-        {p:[sd*0.265,-0.66,-0.035],rx:0.042,rz:0.033},
-        {p:[sd*0.3,-0.88,-0.02],rx:0.01,rz:0.008}
+        {p:[sd*0.15,0.38,-0.02],rx:0.066,rz:0.056},
+        {p:[sd*0.25,0.27,-0.05],rx:0.088,rz:0.066},
+        {p:[sd*0.315,0.02,-0.06],rx:0.08,rz:0.06},
+        {p:[sd*0.285,-0.28,-0.05],rx:0.064,rz:0.049},
+        {p:[sd*0.325,-0.55,-0.04],rx:0.047,rz:0.037},
+        {p:[sd*0.27,-0.8,-0.025],rx:0.026,rz:0.021},
+        {p:[sd*0.305,-0.95,-0.015],rx:0.006,rz:0.005}
       ],18,{seg:40}),M.hair);
       cgMesh(head,cgSweep([ /* highlight strand */
         {p:[sd*0.23,0.3,0.01],rx:0.016,rz:0.011},
