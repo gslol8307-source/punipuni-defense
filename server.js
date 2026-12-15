@@ -806,7 +806,8 @@ function joinLobby(socket) {
     };
     lobbyPlayers.set(socket.id, p);
   }
-  p.id = a.id; p.displayName = a.displayName; p.skin = a.skin; p.isAdmin = isAdminData(a);
+  p.id = a.id; p.accountKey = socket.data.accountKey || null;
+  p.displayName = a.displayName; p.skin = a.skin; p.isAdmin = isAdminData(a);
   socket.join('LOBBY');
 }
 function leaveLobby(socket) { lobbyPlayers.delete(socket.id); socket.leave('LOBBY'); }
@@ -965,6 +966,62 @@ function executeTrade(trade) {
   sockB.emit('tradeDone', { received: [...offerA] }); emitProfile(sockB);
 }
 
+// ===== 同一アカウントの重複セッション掃除 =====
+// 新しいログイン/再接続を正とし、古い接続・アバター・バトル所属を即座に消す。
+// バトル中だった場合は既存の復帰仕様どおり stash し、新セッションが同じルームへ
+// 入り直したときに所持金・キル数・所有タワーを引き継げるようにする。
+function detachSocketFromGame(oldSocket) {
+  cancelTradeFor(oldSocket.id, true);
+  lobbyPlayers.delete(oldSocket.id);
+  oldSocket.leave('LOBBY');
+  const roomCode = oldSocket.data.roomCode;
+  if (roomCode) {
+    const room = rooms.get(roomCode);
+    if (room) {
+      const p = room.players.get(oldSocket.id);
+      if (p) { stashPlayer(room, p); room.players.delete(oldSocket.id); }
+      if (room.players.size === 0) room.emptySince = Date.now();
+    }
+    oldSocket.leave(roomCode);
+  }
+  oldSocket.data.roomCode = null;
+  oldSocket.data.dataObj = null;
+  oldSocket.data.accountKey = null;
+}
+function kickDuplicateAccountSessions(accountKey, keepSocket) {
+  if (!accountKey) return;
+  const oldSockets = [...io.sockets.sockets.values()]
+    .filter(s => s.id !== keepSocket.id && s.data.accountKey === accountKey);
+  for (const oldSocket of oldSockets) {
+    oldSocket.emit('sessionReplaced', { msg: '別の画面でログインしたため、この画面は切断しました' });
+    detachSocketFromGame(oldSocket);
+    oldSocket.disconnect(true);
+  }
+  // ソケット自体は消えていてもアバターだけ残っているケースも掃除する
+  for (const [sid, p] of [...lobbyPlayers.entries()]) {
+    if (sid === keepSocket.id) continue;
+    if (p.accountKey === accountKey || p.id === accountKey) {
+      lobbyPlayers.delete(sid);
+      const ghost = io.sockets.sockets.get(sid);
+      if (ghost) { detachSocketFromGame(ghost); ghost.disconnect(true); }
+    }
+  }
+  for (const room of rooms.values()) {
+    for (const p of [...room.players.values()]) {
+      if (p.sid === keepSocket.id || p.accountKey !== accountKey) continue;
+      stashPlayer(room, p);
+      room.players.delete(p.sid);
+      if (room.players.size === 0) room.emptySince = Date.now();
+      const ghost = io.sockets.sockets.get(p.sid);
+      if (ghost) {
+        ghost.emit('sessionReplaced', { msg: '別の画面でログインしたため、この画面は切断しました' });
+        detachSocketFromGame(ghost);
+        ghost.disconnect(true);
+      }
+    }
+  }
+}
+
 // ===== 接続 =====
 io.on('connection', (socket) => {
   socket.on('error', (e) => console.error('socket error', e && e.message));
@@ -995,6 +1052,8 @@ io.on('connection', (socket) => {
     }
     socket.data.dataObj = a;
     socket.data.accountKey = accountKey || null;
+    // 同じアカウントの古いセッション（止まったアバター含む）を即座に消す
+    kickDuplicateAccountSessions(socket.data.accountKey, socket);
     ensureData(a, a.id);
     seedQuestNotice(a);
     joinLobby(socket);

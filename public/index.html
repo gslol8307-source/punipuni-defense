@@ -2381,16 +2381,16 @@ function connect(forcePolling){
   });
   const sk=S.socket;
   const isCurrent=()=>gen===connectGen&&S.socket===sk;
-  let fellBack=false,errCount=0,watchTimer=null;
+  let fellBack=false,errCount=0,watchTimer=null,sessionReplaced=false;
   const clearWatch=()=>{if(watchTimer){clearTimeout(watchTimer);watchTimer=null;}};
   const fallback=()=>{
-    if(!isCurrent()||pollingOnly||fellBack||sk.connected)return;
+    if(!isCurrent()||sessionReplaced||pollingOnly||fellBack||sk.connected)return;
     fellBack=true;clearWatch();
     $('connState').textContent='接続方式を切り替え中…';
     connect(true);
   };
   const recreate=()=>{
-    if(!isCurrent()||sk.connected)return;
+    if(!isCurrent()||sessionReplaced||sk.connected)return;
     clearWatch();
     $('connState').textContent='再接続中…';
     connect(pollingOnly);
@@ -2399,7 +2399,7 @@ function connect(forcePolling){
   const armWatchdog=()=>{
     clearWatch();
     watchTimer=setTimeout(()=>{
-      if(!isCurrent()||sk.connected)return;
+      if(!isCurrent()||sessionReplaced||sk.connected)return;
       if(!pollingOnly)fallback();
       else recreate();
     },pollingOnly?15000:7000);
@@ -2448,8 +2448,21 @@ function connect(forcePolling){
     $('connState').textContent=pollingOnly?'接続済み（互換モード）':'接続済み';
     restoreSession();
   });
+  sk.on('sessionReplaced',data=>{
+    if(!isCurrent())return;
+    /* 同じアカウントで別の画面がログインした。この画面は再接続して奪い返さない */
+    sessionReplaced=true;clearWatch();
+    try{sk.io.opts.reconnection=false;}catch(e){}
+    $('connState').textContent='別の画面でログインしたため切断しました';
+    toast((data&&data.msg)||'別の画面でログインしたため、この画面は切断しました');
+    try{sk.disconnect();}catch(e){}
+  });
   sk.on('disconnect',reason=>{
     if(!isCurrent())return;
+    if(sessionReplaced){
+      $('connState').textContent='別の画面でログインしたため切断しました';
+      return;
+    }
     $('connState').textContent='切断されました。再接続中…';
     if(S.profile)toast('サーバーから切断されました。再接続中…');
     /* サーバー側切断ではSocket.IOは自動再接続しないので、手動で繋ぎ直す */
