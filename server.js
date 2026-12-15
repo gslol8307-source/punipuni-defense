@@ -518,6 +518,10 @@ for (const k of Object.keys(accounts)) ensureData(accounts[k], k);
 saveAccounts();
 
 const app = express();
+// 外部CDNを使わず、Three.jsはサーバー自体から配信（学校等でCDNが止められても動く）
+app.get('/vendor/three.min.js', (req, res) => {
+  res.sendFile(__dirname + '/node_modules/three/build/three.min.js');
+});
 app.use(express.static(__dirname + '/public'));
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*', methods: ['GET', 'POST'] } });

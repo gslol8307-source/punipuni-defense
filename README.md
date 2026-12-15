@@ -3,7 +3,8 @@
 ダークでネオンな近未来要塞を舞台に、仲間と協力してヴォイド軍勢を迎撃する3Dタワーディフェンス。
 Three.js（3D画面）+ Node.js + Socket.IO（WebSocket）の本格版です。
 ゲーム進行は全部サーバーが計算する「権威型」なので、全員の画面で敵・タワー・お金が一致します。
-公開中: https://punipuni-defense.onrender.com/ （リポジトリ名・URLは旧名のまま）
+公開中（本命）: https://web-toilet-td-production.up.railway.app/
+予備: https://punipuni-defense.onrender.com/ （ロビー・バトルはサーバーごとに別。アカウントはNeon共有）
 
 ## 世界観・キャラクター（全てオリジナル）
 - 味方ユニット全12体: レールガン系（ヴェクター／スティンガー／ファントム／ゼロ・カイザー）、
