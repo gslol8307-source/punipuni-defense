@@ -1910,7 +1910,7 @@ const girlModelTemplates={};
   const base=(window.GAME_SERVER_URL||'').replace(/\/$/,'');
   const loader=new THREE.GLTFLoader();
   GIRL_MODEL_IDS.forEach(id=>{
-    loader.load(base+'/models/'+id+'.glb',gltf=>{
+    loader.load(base+'/models/'+id+'.glb?v=20261216a',gltf=>{ /* versioned URL: model updates must not be stuck in the 24h browser cache */
       girlModelTemplates[id]=gltf.scene;
       if(typeof preview!=='undefined'&&preview)preview.unitId=null;
       if(typeof towerMeshes!=='undefined'&&towerMeshes){
