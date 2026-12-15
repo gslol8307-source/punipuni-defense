@@ -176,10 +176,10 @@ table.rank th{color:var(--muted);font-size:12px;letter-spacing:.1em}
 .diffBtn.sel{border-color:var(--pink);box-shadow:0 0 14px rgba(244,114,182,.5)}
 
 /* ---------- chat ---------- */
-#chatBox{position:fixed;left:88px;bottom:12px;z-index:20;width:min(320px,52vw)}
+#chatBox{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:25;width:min(330px,44vw);display:flex;flex-direction:column-reverse}
 #chatLog{max-height:118px;overflow-y:auto;font-size:13px;line-height:1.55;padding:6px 10px;
   background:rgba(7,11,24,.72);border:1px solid rgba(30,58,95,.8);border-radius:10px;margin-bottom:6px;
-  word-break:break-word}
+  word-break:break-word;margin-top:6px;margin-bottom:0;pointer-events:none}
 #chatLog:empty{display:none}
 #chatLog .cn{font-weight:800;color:#7dd3fc}
 #chatInp{background:rgba(7,11,24,.85)}
@@ -287,29 +287,29 @@ table.rank th{color:var(--muted);font-size:12px;letter-spacing:.1em}
 #jumpBtn{bottom:26px;right:20px;left:auto;margin-left:0}
 #interactBtn{bottom:116px;width:62px;height:62px;right:104px;border-color:var(--pink)}
 body.touch #stickBase,body.touch .touchBtn{display:block}
-@media (min-width:761px){body.battleMode #chatBox{bottom:122px}}
+/* chat stays at top in battle too (above battle HUD) */
 
 @media (max-width:760px){
   .railBtn{width:52px;height:50px;font-size:10px}
   .railBtn .ic{font-size:17px}
   #rail{top:56px;left:6px;gap:6px}
-  #chatBox{left:8px;bottom:164px;width:56vw}
+  #chatBox{left:8px;right:8px;top:44px;width:auto;transform:none}
   #chatLog{max-height:74px;font-size:12px}
   #loadoutWrap{grid-template-columns:1fr}
   #previewCanvas{height:200px}
   .cur{padding:4px 10px;font-size:12px}
   #profileBtn{padding:4px 10px;font-size:12px}
   #modeLabel{font-size:12px}
-  #battleHud{top:52px}
+  #battleHud{top:92px}
   .bstat{font-size:13px;padding:5px 10px}
-  #bossBar{top:96px}
+  #bossBar{top:140px}
   #placeBar{bottom:158px;justify-content:flex-start}
   .placeCard{width:82px}
   #towerPanel{bottom:262px;width:200px}
   #panelBody{padding:12px 14px 16px}
   .grid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
-  #topBar{left:66px;top:48px;flex-direction:column;align-items:flex-start;gap:6px;max-width:46vw}
-  #camBtn{left:66px;top:48px}#leaveBtn{left:66px;top:90px}
+  #topBar{left:66px;top:92px;flex-direction:column;align-items:flex-start;gap:6px;max-width:46vw}
+  #camBtn{left:66px;top:92px}#leaveBtn{left:66px;top:134px}
 }
 
 /* ---------- fullscreen ---------- */
@@ -320,7 +320,7 @@ body.touch #stickBase,body.touch .touchBtn{display:block}
 #placeBar{width:max-content;max-width:calc(100vw - 16px);justify-content:center;overflow-x:auto;scrollbar-width:none}
 #placeBar::-webkit-scrollbar{display:none}
 body.touch #placeBar{max-width:calc(100vw - 316px)}
-body.touch.battleMode #chatBox{left:158px;bottom:14px;width:min(280px,34vw)}
+body.touch.battleMode #chatLog{max-height:80px}
 body.touch.battleMode #chatLog{max-height:64px}
 /* スマホ横画面（低い高さ）: 全部収める */
 @media (max-height:540px){
@@ -328,12 +328,13 @@ body.touch.battleMode #chatLog{max-height:64px}
   #rail{top:46px;left:6px;gap:5px}
   .railBtn{width:50px;height:44px;font-size:9.5px;border-radius:11px}
   .railBtn .ic{font-size:15px}
-  #topBar{left:64px;top:40px;max-width:calc(100vw - 190px)}
+  #topBar{left:64px;top:40px;max-width:calc(100vw - 440px)}
   .cur{padding:3px 9px;font-size:12px}
   #profileBtn{padding:3px 9px;font-size:12px}
-  #battleHud{top:6px;max-width:calc(100vw - 300px);gap:5px;flex-wrap:nowrap}
+  #battleHud{top:46px;left:44%;max-width:calc(100vw - 150px);gap:5px;flex-wrap:nowrap}
+  #chatBox{top:6px;left:auto;right:96px;transform:none;width:min(240px,34vw)}
   .bstat{font-size:12px;padding:4px 9px;white-space:nowrap}
-  #bossBar{top:42px}
+  #bossBar{top:80px}
   #camBtn{left:64px;top:42px;padding:4px 9px;font-size:11px}
   #leaveBtn{left:64px;top:74px;padding:4px 9px;font-size:11px}
   #fsBtn{top:6px;right:6px;padding:5px 9px;font-size:12px}
@@ -350,7 +351,7 @@ body.touch.battleMode #chatLog{max-height:64px}
   .touchBtn{width:64px;height:64px;font-size:12px}
   #jumpBtn{right:14px;bottom:calc(16px + env(safe-area-inset-bottom))}
   #interactBtn{width:54px;height:54px;right:88px;bottom:calc(88px + env(safe-area-inset-bottom))}
-  body.touch.battleMode #chatBox{left:128px;bottom:calc(84px + env(safe-area-inset-bottom));width:min(240px,30vw)}
+  body.touch.battleMode #chatBox{top:6px;left:auto;right:96px;width:min(240px,34vw)}
   body.touch.battleMode #chatLog{max-height:44px;font-size:11px;padding:4px 8px}
   #chatInp{padding:6px 9px;font-size:13px}
   #towerPanel{bottom:96px;width:200px;padding:10px 12px}
