@@ -4224,12 +4224,13 @@ function connect(forcePolling){
   sk.on('notice',data=>{if(data&&data.msg)toast(data.msg);});
   sk.on('reward',data=>{
     if(!data)return;
+    /* 報酬トーストはプレーンテキストのみ（SVGマークアップが文字列表示される事故防止） */
     const parts=[];
-    if(data.coins)parts.push(curHtml('coin',data.coins,true));
-    if(data.gems)parts.push(curHtml('gem',data.gems,true));
-    if(data.ginger)parts.push(curHtml('token',data.ginger,true));
+    if(data.coins)parts.push('コイン+'+fmt(data.coins));
+    if(data.gems)parts.push('ジェム+'+fmt(data.gems));
+    if(data.ginger)parts.push('Token+'+fmt(data.ginger));
     if(data.xp)parts.push('XP+'+fmt(data.xp));
-    toastHtml((data.reason?esc(data.reason)+' ':'')+parts.join('　'),'reward');
+    toast((data.reason?data.reason+' ':'')+parts.join('　'),'reward');
     SE.coin();
   });
   sk.on('announce',data=>{
