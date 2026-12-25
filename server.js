@@ -11,6 +11,7 @@ const crypto = require('crypto');
 const { Server } = require('socket.io');
 const { RELEASE, PROTOCOL_VERSION, FLAGS, flagOn, audit, auditLog, serverInfo } = require('./server/infra');
 const catalog = require('./server/catalog');
+const ledger = require('./server/ledger');
 const { XMAS_ACTIVE, RARITIES, RARITY_HP, DUP_SHARDS, UNIT_ROWS, PLACE_LIMITS, UNITS, STARTERS, GACHA_RATES, GACHA, BOXES, STAGES, STAGE_MAP, DIFFICULTIES, DIFF_MAP, LOGIN_BONUS_TABLE, SKINS, QUESTS, ACHS, BP_TIERS, MODES, MODE_MAP, TRAITS, TRAIT_MAP, EQUIP_SLOTS, EQUIP_SLOT_LABEL, EQUIP_DEFS, EQUIP_MAP, EQUIP_GACHA, EQUIP_DISMANTLE, EQUIP_MAX_LV, equipScaledStats, equipBonus, grantEquip, CODES, COLLECTION_REWARDS, BEGINNER, challengeMod, OLD_UNIT_MAP, unitStats, pickupNow, catalogPayload } = catalog;
 const { CURRENT_SCHEMA_VERSION, todayJST, weekKeyJST, levelFromXp, xpForLevel, titleFor, ensureData, freshData, statValue, questClaimed, questList, achList, isAdminData, publicProfile } = require('./server/profile');
 
@@ -24,7 +25,52 @@ function loadAccountsFromFile() {
   try { accounts = JSON.parse(fs.readFileSync(ACC_FILE, 'utf8')); } catch (e) { accounts = {}; }
   if (!accounts || typeof accounts !== 'object') accounts = {};
 }
+/* ===== Phase 1: 通貨台帳 =====
+ * 残高スナップショットとの差分で全通貨変動を捕捉し、台帳へ記録する。
+ * DB時は残高保存と台帳INSERTを同一トランザクション、ファイル時は
+ * 台帳追記→アカウント原子置換の順で書く（txId一意で再適用しない）。 */
+const LEDGER_FILE = path.join(DATA_DIR, 'ledger.jsonl');
+const ledgerSnapshots = new Map(); // accountKey -> balances
+let pendingLedgerEntries = [];     // DB未書込み分（失敗時は保持して再試行）
+let ledgerCtx = null;              // 現在の操作コンテキスト {reason, opId}
+const inflightOps = new WeakMap(); // accountObj -> Map(opId -> [ack,...]) 同時二重送信の待ち合わせ
+function captureLedger(ctx) {
+  if (!flagOn('ledger')) return [];
+  const made = [];
+  for (const [key, a] of Object.entries(accounts)) {
+    if (!a || a.isGuest) continue;
+    ensureData(a, key);
+    const now = ledger.balancesOf(a);
+    let before = ledgerSnapshots.get(key);
+    if (!before) before = { coins: 0, gems: 0, shards: 0, ginger: 0 }; // 期首残高として記録
+    const { entries, rollbacks } = ledger.diffEntries(key, before, now,
+      ctx || ledgerCtx || { reason: before.coins || before.gems ? 'system' : 'opening-balance' });
+    for (const r of rollbacks) {
+      a[r.currency] = r.restored;
+      audit('ledger-negative-rollback', { account: key, ...r });
+    }
+    for (const e of entries) {
+      made.push(e);
+      a.ledgerRecent.unshift(e);
+      audit('currency', { account: key, currency: e.currency, amount: e.amount, balanceAfter: e.balanceAfter, reason: e.reason, opId: e.opId, txId: e.txId });
+    }
+    if (entries.length) a.ledgerRecent = a.ledgerRecent.slice(0, 100);
+    ledgerSnapshots.set(key, ledger.balancesOf(a));
+  }
+  if (made.length) pendingLedgerEntries.push(...made);
+  return made;
+}
+function flushLedgerToFile() {
+  if (!pendingLedgerEntries.length) return;
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.appendFileSync(LEDGER_FILE, pendingLedgerEntries.map(e => JSON.stringify(e)).join('\n') + '\n');
+    pendingLedgerEntries = [];
+  } catch (e) { console.error('ledger file append failed', e); }
+}
 function saveAccountsToFile() {
+  captureLedger();
+  flushLedgerToFile();
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     const tmp = ACC_FILE + '.tmp';
@@ -54,7 +100,13 @@ async function saveAccountsToDb() {
   if (!pgPool) return;
   if (dbSaveInFlight) { dbSaveQueued = true; return; }
   dbSaveInFlight = true;
+  captureLedger();
+  const ledgerBatch = pendingLedgerEntries;
+  pendingLedgerEntries = [];
+  const client = await pgPool.connect().catch(() => null);
   try {
+    if (!client) throw new Error('pg connect failed');
+    await client.query('BEGIN');
     const entries = Object.entries(accounts);
     if (entries.length) {
       const values = [], params = [];
@@ -62,15 +114,26 @@ async function saveAccountsToDb() {
         values.push(`($${i * 2 + 1}, $${i * 2 + 2}::jsonb, now())`);
         params.push(key, JSON.stringify(data));
       });
-      await pgPool.query(
+      await client.query(
         `INSERT INTO accounts (username, data, updated_at) VALUES ${values.join(',')}
          ON CONFLICT (username) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`, params);
     }
+    for (const e of ledgerBatch) {
+      await client.query(
+        `INSERT INTO currency_ledger (tx_id, account, currency, amount, balance_before, balance_after, reason, op_id, created_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,to_timestamp($9/1000.0)) ON CONFLICT (tx_id) DO NOTHING`,
+        [e.txId, e.account, e.currency, e.amount, e.balanceBefore, e.balanceAfter, e.reason, e.opId, e.at]);
+    }
+    await client.query('COMMIT');
     dbRetryNeeded = false;
   } catch (e) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    pendingLedgerEntries = ledgerBatch.concat(pendingLedgerEntries); // 台帳は失わない。再試行で書く
+    audit('ledger-db-rollback', { error: String(e && e.message || e), entries: ledgerBatch.length });
     console.error('account db save failed', e.message);
     dbRetryNeeded = true;
   } finally {
+    if (client) client.release();
     dbSaveInFlight = false;
     if (dbSaveQueued) { dbSaveQueued = false; saveAccountsToDb(); }
   }
@@ -88,6 +151,11 @@ async function initAccountStore() {
     await pgPool.query(`CREATE TABLE IF NOT EXISTS accounts (
       username TEXT PRIMARY KEY, data JSONB NOT NULL,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await pgPool.query(`CREATE TABLE IF NOT EXISTS currency_ledger (
+      tx_id TEXT PRIMARY KEY, account TEXT NOT NULL, currency TEXT NOT NULL,
+      amount BIGINT NOT NULL, balance_before BIGINT NOT NULL, balance_after BIGINT NOT NULL,
+      reason TEXT, op_id TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await pgPool.query('CREATE INDEX IF NOT EXISTS currency_ledger_account_idx ON currency_ledger (account, created_at)');
     dbReady = true;
     const res = await pgPool.query('SELECT username, data FROM accounts');
     if (res.rows.length) {
@@ -102,6 +170,8 @@ async function initAccountStore() {
       console.log('account store: postgres (empty)');
     }
     for (const k of Object.keys(accounts)) ensureData(accounts[k], k);
+    const swept = ledger.sweepPending(accounts, 0, Date.now()); // 起動時: 未完了取引は未適用として掃除
+    if (swept) audit('pending-tx-swept', { count: swept, phase: 'startup' });
     saveAccounts();
   } catch (e) {
     console.error('account db init failed, falling back to file storage', e.message);
@@ -114,6 +184,7 @@ function hashToken(t) { return crypto.createHash('sha256').update(String(t)).dig
 let accountsDirty = false;
 function markDirty() { accountsDirty = true; }
 setInterval(() => { if (accountsDirty) { accountsDirty = false; saveAccounts(); } }, 3000);
+setInterval(() => { const n = ledger.sweepPending(accounts, 60000, Date.now()); if (n) { audit('pending-tx-swept', { count: n }); markDirty(); } }, 30000);
 function persist(data) { if (data && !data.isGuest) markDirty(); }
 
 function applyLoginBonus(a) {
@@ -200,6 +271,7 @@ function grantUnit(a, unitId, qty) {
   return { isNew, shards, shiny:shinyRoll };
 }
 for (const k of Object.keys(accounts)) ensureData(accounts[k], k);
+if (!pgPool) { const swept = ledger.sweepPending(accounts, 0, Date.now()); if (swept) audit('pending-tx-swept', { count: swept, phase: 'startup-file' }); }
 saveAccounts();
 
 const app = express();
@@ -231,7 +303,8 @@ app.get('/models/:name.glb', (req, res) => {
 });
 app.get('/healthz', (req, res) => {
   res.json({ ok: true, release: RELEASE, protocolVersion: PROTOCOL_VERSION, flags: FLAGS,
-    uptimeSec: Math.round(process.uptime()), connections: io ? io.sockets.sockets.size : 0 });
+    uptimeSec: Math.round(process.uptime()), connections: io ? io.sockets.sockets.size : 0,
+    ledgerPending: pendingLedgerEntries.length, schemaVersion: CURRENT_SCHEMA_VERSION });
 });
 app.use(express.static(__dirname + '/public'));
 const server = http.createServer(app);
@@ -696,6 +769,7 @@ function validOffer(a, offer) {
   return true;
 }
 function executeTrade(trade) {
+  ledgerCtx = { reason: 'trade', opId: null };
   const [sidA, sidB] = trade.sids;
   const sockA = io.sockets.sockets.get(sidA), sockB = io.sockets.sockets.get(sidB);
   if (!sockA || !sockB || !sockA.data.dataObj || !sockB.data.dataObj) { clearTrade(trade); return; }
@@ -735,6 +809,8 @@ function executeTrade(trade) {
   global.__tradeFeed.unshift({at:Date.now(),from:a.displayName,to:b.displayName,gave:[...offerA],received:[...offerB],type:'trade'});
   global.__tradeFeed=global.__tradeFeed.slice(0,50);
   clearTrade(trade);
+  audit('trade', { a: a.id, b: b.id, gave: [...offerA], received: [...offerB] });
+  captureLedger({ reason: 'trade', opId: null }); ledgerCtx = null;
   sockA.emit('tradeDone', { received: [...offerB] }); emitProfile(sockA);
   sockB.emit('tradeDone', { received: [...offerA] }); emitProfile(sockB);
 }
@@ -809,6 +885,62 @@ io.on('connection', (socket) => {
   socket.on('clientPing', (ack) => { if (typeof ack === 'function') ack({ ok: true, t: Date.now() }); });
   socket.data.lastActiveAt = Date.now();
   socket.use((packet, next) => { socket.data.lastActiveAt = Date.now(); next(); });
+  /* Phase 1: opId冪等ミドルウェア。通貨が動く操作は二重送信・再送で再実行しない。
+   * 同じopId+同じ対象 → 前回結果を返す。同じopId+別操作/別対象 → 拒否。 */
+  const CURRENCY_EVENTS = new Set(['upgradeUnit','evolveUnit','pullGacha','openBox','exchangeGinger',
+    'exchangeSantaFarm','claimQuest','claimBattlePass','buySkin','redeemCode','claimMail','sendGift',
+    'claimAfk','claimCollection','claimBeginner','rollTrait','exchangeDupes','clanCreate','clanDonate',
+    'marketBuy','claimRankingReward','redeemInvite','pullEquipGacha','enhanceEquip','dismantleEquip',
+    'adminGrant','adminGrantChance','adminGrantRandom','adminMail']);
+  socket.use((packet, next) => {
+    const event = packet[0];
+    if (!flagOn('opIdempotency') || !CURRENCY_EVENTS.has(event)) return next();
+    const payload = (packet[1] && typeof packet[1] === 'object') ? packet[1] : {};
+    const ack = packet[2];
+    const a = socket.data.dataObj;
+    if (!a || typeof ack !== 'function') return next();
+    ensureData(a, a.id);
+    let opId = payload.opId;
+    if (!ledger.validOpId(opId)) opId = 'srv_' + ledger.newTxId(); // 旧クライアント互換: サーバー採番
+    const fp = ledger.fingerprint(event, payload);
+    const prev = a.processedOps[opId];
+    if (prev) {
+      if (prev.event !== event || prev.fp !== fp) {
+        audit('opid-mismatch', { account: a.id, event, opId });
+        ack({ ok: false, error: '操作IDが競合している。画面を開き直してほしい', profile: publicProfile(a) });
+        return; // ハンドラへ進めない
+      }
+      audit('opid-replay', { account: a.id, event, opId });
+      ack({ ...prev.result, profile: publicProfile(a), duplicate: true });
+      return;
+    }
+    let inflight = inflightOps.get(a);
+    if (!inflight) { inflight = new Map(); inflightOps.set(a, inflight); }
+    if (inflight.has(opId)) { inflight.get(opId).push(ack); return; } // 実行中: 完了後に同じ結果を返す
+    inflight.set(opId, []);
+    a.pendingTx = { opId, event, fp, state: 'started', at: Date.now() };
+    ledgerCtx = { reason: event, opId };
+    packet[2] = (result) => {
+      try {
+        const r = (result && typeof result === 'object') ? result : { ok: true };
+        if (r.ok) {
+          const stored = { ...r }; delete stored.profile; delete stored.catalog;
+          a.processedOps[opId] = { event, fp, at: Date.now(), result: stored };
+          ledger.pruneProcessedOps(a, 300);
+        }
+        a.pendingTx = null;
+        captureLedger({ reason: event, opId });
+        if (!a.isGuest) saveAccounts(); // ack前に残高+台帳+processedOpsを確定させる
+        audit('op', { account: a.id, event, opId, ok: !!r.ok });
+      } catch (e) { console.error('op commit failed', e); }
+      ledgerCtx = null;
+      const waiters = inflight.get(opId) || [];
+      inflight.delete(opId);
+      ack(result);
+      for (const w of waiters) w({ ...(result || {}), profile: publicProfile(a), duplicate: true });
+    };
+    next();
+  });
   socket.emit('serverInfo', serverInfo());
   socket.emit('catalog', catalogPayload());
   if (socket.recovered && socket.data.dataObj) {
@@ -1313,6 +1445,16 @@ io.on('connection', (socket) => {
     for (const s of io.sockets.sockets.values())
       if (s.data.dataObj) online.push({ sid: s.id, id: s.data.dataObj.id, displayName: s.data.dataObj.displayName });
     cb(ack, { ok: true, items: adminItems(), online, history: admin.adminHistory.slice(0, 50) });
+  });
+  socket.on('adminAudit', (payload, ack) => {
+    if (typeof payload === 'function') ack = payload;
+    const admin = requireAdmin(ack); if (!admin) return;
+    const target = String((payload && payload.targetId) || '').trim().toLowerCase();
+    const acc = target ? accounts[target] : null;
+    cb(ack, { ok: true, audit: auditLog.slice(-100),
+      ledger: acc ? (acc.ledgerRecent || []).slice(0, 50) : [],
+      balances: acc ? ledger.balancesOf(acc) : null,
+      pendingLedger: pendingLedgerEntries.length });
   });
   const validGrant = (payload, ack) => {
     const itemId = String((payload && payload.itemId) || '');

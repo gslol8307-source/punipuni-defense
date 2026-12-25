@@ -49,7 +49,7 @@ try:
         t0 = time.time()
         page.goto(f"http://127.0.0.1:{PORT}/?perf=1")
         page.wait_for_selector("#guestGo", timeout=15000)
-        check("login screen + release tag", "phase0" in page.inner_text("#releaseTag"),
+        check("login screen + release tag", "phase" in page.inner_text("#releaseTag"),
               page.inner_text("#releaseTag"))
         page.wait_for_function("document.getElementById('connState').textContent.includes('接続済み')", timeout=15000)
         check("connected", True, f"{time.time()-t0:.1f}s")

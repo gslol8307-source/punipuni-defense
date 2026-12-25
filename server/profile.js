@@ -2,7 +2,7 @@
 /* NEON DEFENSE profile/migration (Phase 0 split from server.js) */
 const { RARITIES, RARITY_HP, DUP_SHARDS, UNIT_ROWS, PLACE_LIMITS, UNITS, STARTERS, GACHA_RATES, GACHA, BOXES, STAGES, STAGE_MAP, DIFFICULTIES, DIFF_MAP, LOGIN_BONUS_TABLE, SKINS, QUESTS, ACHS, BP_TIERS, MODES, MODE_MAP, TRAITS, TRAIT_MAP, EQUIP_SLOTS, EQUIP_SLOT_LABEL, EQUIP_DEFS, EQUIP_MAP, EQUIP_GACHA, EQUIP_DISMANTLE, EQUIP_MAX_LV, equipScaledStats, equipBonus, grantEquip, CODES, COLLECTION_REWARDS, BEGINNER, challengeMod, OLD_UNIT_MAP, unitStats, pickupNow, catalogPayload } = require('./catalog');
 const ADMIN_ID = String(process.env.ADMIN_ID || 'nubi2079').toLowerCase();
-const CURRENT_SCHEMA_VERSION = 2;
+const CURRENT_SCHEMA_VERSION = 3;
 // ===== アカウントデータ補完・移行 =====
 function todayJST() { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); }
 function weekKeyJST() {
@@ -36,6 +36,13 @@ function migrateProfile(a) {
     if (!a.flagsSeen || typeof a.flagsSeen !== 'object') a.flagsSeen = {};
     a.schemaVersion = 2;
   }
+  if (a.schemaVersion < 3) {
+    /* v2 -> v3 (Phase 1): 台帳・冪等用の器を追加するだけ。所持データは触らない。 */
+    if (!Array.isArray(a.ledgerRecent)) a.ledgerRecent = [];
+    if (!a.processedOps || typeof a.processedOps !== 'object') a.processedOps = {};
+    if (!('pendingTx' in a)) a.pendingTx = null;
+    a.schemaVersion = 3;
+  }
   return a;
 }
 function ensureData(a, key) {
@@ -59,6 +66,9 @@ function ensureData(a, key) {
   if (!Array.isArray(a.battlePass.claimed)) a.battlePass.claimed = [];
   a.battlePassXp = a.battlePass.xp;
   if (!Array.isArray(a.tradeHistory)) a.tradeHistory = [];
+  if (!Array.isArray(a.ledgerRecent)) a.ledgerRecent = [];
+  if (!a.processedOps || typeof a.processedOps !== 'object') a.processedOps = {};
+  if (!('pendingTx' in a)) a.pendingTx = null;
   if (!Array.isArray(a.adminHistory)) a.adminHistory = [];
   // ユニット移行（旧ID→新ID、重複はcount合算・lv/evo最大）
   if (!a.units || typeof a.units !== 'object') a.units = {};
@@ -216,6 +226,7 @@ function publicProfile(a) {
     loginStreak: a.loginStreak, clearedStages: [...a.clearedStages],
     skinsOwned: [...a.skinsOwned], skin: a.skin,
     tradeHistory: a.tradeHistory.slice(0, 20),
+    ledgerRecent: (a.ledgerRecent || []).slice(0, 30),
     mailbox: a.mailbox.slice(0,50), mailCount: a.mailbox.filter(m=>!m.claimed).length,
     codesUsed: Object.keys(a.codesUsed), collectionClaimed:[...a.collectionClaimed],
     beginnerClaimed:[...a.beginnerClaimed], favorites:[...a.favorites], presets:a.presets.map(x=>[...x]),

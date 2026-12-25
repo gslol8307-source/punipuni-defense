@@ -22,7 +22,7 @@ ok('migration v1->v2 preserves owned data', () => {
   };
   const before = JSON.stringify({ coins: a.coins, gems: a.gems, shards: a.shards, units: a.units, loadout: a.loadout });
   profile.ensureData(a, 'tester1');
-  assert.strictEqual(a.schemaVersion, 2);
+  assert.strictEqual(a.schemaVersion, 3);
   assert.deepStrictEqual(a.flagsSeen, {});
   const after = JSON.stringify({ coins: a.coins, gems: a.gems, shards: a.shards, units: a.units, loadout: a.loadout });
   // units gain trait/shiny defaults only; core fields must match
@@ -80,4 +80,37 @@ ok('no emoji in currency icons / rail (regression guard)', () => {
   assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(rail), 'rail emoji found');
 });
 
+
+const ledger = require('../server/ledger');
+ok('ledger diff + negative rollback + reconcile', () => {
+  const before = { coins: 100, gems: 10, shards: 0, ginger: 0 };
+  const { entries, rollbacks } = ledger.diffEntries('u1', before, { coins: 40, gems: -5, shards: 3, ginger: 0 }, { reason: 'test', opId: 'op_x' });
+  assert.strictEqual(entries.length, 2);
+  assert.strictEqual(rollbacks.length, 1);
+  assert.strictEqual(rollbacks[0].currency, 'gems');
+  const rec = ledger.reconcile(before, entries, { coins: 40, gems: 10, shards: 3, ginger: 0 });
+  assert.strictEqual(rec.ok, true, rec.error);
+  const dup = ledger.reconcile(before, [...entries, entries[0]], { coins: 40, gems: 10, shards: 3, ginger: 0 });
+  assert.strictEqual(dup.ok, false);
+});
+ok('opId fingerprint + sweep + prune', () => {
+  assert.notStrictEqual(ledger.fingerprint('buySkin', { skinId: 'a' }), ledger.fingerprint('buySkin', { skinId: 'b' }));
+  assert.strictEqual(ledger.fingerprint('buySkin', { skinId: 'a', opId: 'x' }), ledger.fingerprint('buySkin', { skinId: 'a', opId: 'y' }));
+  assert.ok(ledger.validOpId('op_abc12345')); assert.ok(!ledger.validOpId('x'));
+  const accs = { a: { pendingTx: { at: 0 } }, b: { pendingTx: { at: 999999 } }, c: {} };
+  assert.strictEqual(ledger.sweepPending(accs, 60000, 1000000), 1);
+  const prof = { processedOps: {} };
+  for (let i = 0; i < 10; i++) prof.processedOps['op' + i] = { at: i };
+  ledger.pruneProcessedOps(prof, 3);
+  assert.strictEqual(Object.keys(prof.processedOps).length, 3);
+  assert.ok(prof.processedOps.op9);
+});
+ok('migration v2->v3 adds ledger fields, preserves balances', () => {
+  const a = { id: 'old1', schemaVersion: 2, flagsSeen: {}, migratedV2: true, coins: 777, gems: 5, shards: 1, ginger: 2,
+    units: { vector: { lv: 2, count: 1, evo: 0 } }, loadout: ['vector'] };
+  profile.ensureData(a, 'old1');
+  assert.strictEqual(a.schemaVersion, 3);
+  assert.deepStrictEqual(a.ledgerRecent, []); assert.deepStrictEqual(a.processedOps, {});
+  assert.strictEqual(a.coins, 777); assert.strictEqual(a.gems, 5);
+});
 console.log(`\n${pass} tests PASS`);

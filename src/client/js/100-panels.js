@@ -759,7 +759,11 @@ PANEL_RENDER.settings=function(body){
     '<div class="section">エフェクト量</div>'+
     '<input id="setEffects" type="range" min="0" max="100" value="'+Math.round((s.effects==null?1:s.effects)*100)+'" style="width:100%">'+
     '<div class="row" style="margin-top:10px"><button class="btn'+(s.dmgNumbers!==false?' primary':'')+'" id="setDmg">ダメージ数字 '+(s.dmgNumbers!==false?'ON':'OFF')+'</button></div>'+
-    '<p class="small muted" style="margin-top:14px">設定はこの端末に保存されます。</p>';
+    '<p class="small muted" style="margin-top:14px">設定はこの端末に保存されます。</p>'+
+    '<div class="section">取引履歴（直近）</div>'+
+    (((S.profile&&S.profile.ledgerRecent)||[]).length
+      ? (S.profile.ledgerRecent.slice(0,15).map(e=>'<div class="row" style="justify-content:space-between"><span class="small muted">'+esc(new Date(e.at).toLocaleString('ja-JP'))+' '+esc(e.reason||'')+'</span><b style="color:'+(e.amount>=0?'var(--green,#4ade80)':'var(--red,#f87171)')+'">'+(e.amount>=0?'+':'')+e.amount.toLocaleString()+' '+esc({coins:'コイン',gems:'ジェム',shards:'シャード',ginger:'Token'}[e.currency]||e.currency)+'</b></div>').join(''))
+      : '<p class="small muted">まだ履歴がない。</p>');
   body.querySelectorAll('[data-quality]').forEach(b=>{
     b.onclick=()=>{
       S.settings.quality=b.dataset.quality;saveSettings();applyQuality();

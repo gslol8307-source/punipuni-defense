@@ -3,7 +3,11 @@ function serverUrl(){
   const q=new URLSearchParams(location.search).get('server');
   return q||window.GAME_SERVER_URL||undefined;
 }
+const OP_EVENTS=new Set(['upgradeUnit','evolveUnit','pullGacha','openBox','exchangeGinger','exchangeSantaFarm','claimQuest','claimBattlePass','buySkin','redeemCode','claimMail','sendGift','claimAfk','claimCollection','claimBeginner','rollTrait','exchangeDupes','clanCreate','clanDonate','marketBuy','claimRankingReward','redeemInvite','pullEquipGacha','enhanceEquip','dismantleEquip','adminGrant','adminGrantChance','adminGrantRandom','adminMail']);
 function emitCb(event,payload){
+  /* Phase 1: 通貨操作にはopIdを付け、二重送信・再送で二重付与/二重消費しない */
+  if(OP_EVENTS.has(event)&&payload&&typeof payload==='object'&&!payload.opId)
+    payload={...payload,opId:'op_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,12)};
   return new Promise(resolve=>{
     if(!S.socket||!S.socket.connected){resolve({ok:false,error:'未接続'});return;}
     let done=false;

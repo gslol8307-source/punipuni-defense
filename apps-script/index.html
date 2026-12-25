@@ -631,7 +631,7 @@ body:not(.battleMode) #chatBox{top:58px;width:min(318px,37vw)}
     <button id="loginGo" class="btn primary big">ログイン</button>
     <button id="guestGo" class="btn big">ゲストでプレイ</button>
     <div id="connState">サーバーに接続中…</div>
-    <div id="releaseTag">v2026.12.26-phase0</div>
+    <div id="releaseTag">v2026.12.26-phase1</div>
   </div>
 </div>
 
@@ -650,7 +650,7 @@ function angLerp(a,b,t){let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.floor(Number(n)||0).toLocaleString('ja-JP');
 /* ===== Phase 0 基盤: リリース/プロトコル/機能フラグ/性能計測/遅延読み込み ===== */
-const RELEASE='2026.12.26-phase0';
+const RELEASE='2026.12.26-phase1';
 const PROTOCOL_VERSION=1;
 const FLAGS={perfOverlay:false,lazyModels:true};
 function flagOn(name){return !!FLAGS[name];}
@@ -3992,7 +3992,11 @@ function serverUrl(){
   const q=new URLSearchParams(location.search).get('server');
   return q||window.GAME_SERVER_URL||undefined;
 }
+const OP_EVENTS=new Set(['upgradeUnit','evolveUnit','pullGacha','openBox','exchangeGinger','exchangeSantaFarm','claimQuest','claimBattlePass','buySkin','redeemCode','claimMail','sendGift','claimAfk','claimCollection','claimBeginner','rollTrait','exchangeDupes','clanCreate','clanDonate','marketBuy','claimRankingReward','redeemInvite','pullEquipGacha','enhanceEquip','dismantleEquip','adminGrant','adminGrantChance','adminGrantRandom','adminMail']);
 function emitCb(event,payload){
+  /* Phase 1: 通貨操作にはopIdを付け、二重送信・再送で二重付与/二重消費しない */
+  if(OP_EVENTS.has(event)&&payload&&typeof payload==='object'&&!payload.opId)
+    payload={...payload,opId:'op_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,12)};
   return new Promise(resolve=>{
     if(!S.socket||!S.socket.connected){resolve({ok:false,error:'未接続'});return;}
     let done=false;
@@ -5128,7 +5132,11 @@ PANEL_RENDER.settings=function(body){
     '<div class="section">エフェクト量</div>'+
     '<input id="setEffects" type="range" min="0" max="100" value="'+Math.round((s.effects==null?1:s.effects)*100)+'" style="width:100%">'+
     '<div class="row" style="margin-top:10px"><button class="btn'+(s.dmgNumbers!==false?' primary':'')+'" id="setDmg">ダメージ数字 '+(s.dmgNumbers!==false?'ON':'OFF')+'</button></div>'+
-    '<p class="small muted" style="margin-top:14px">設定はこの端末に保存されます。</p>';
+    '<p class="small muted" style="margin-top:14px">設定はこの端末に保存されます。</p>'+
+    '<div class="section">取引履歴（直近）</div>'+
+    (((S.profile&&S.profile.ledgerRecent)||[]).length
+      ? (S.profile.ledgerRecent.slice(0,15).map(e=>'<div class="row" style="justify-content:space-between"><span class="small muted">'+esc(new Date(e.at).toLocaleString('ja-JP'))+' '+esc(e.reason||'')+'</span><b style="color:'+(e.amount>=0?'var(--green,#4ade80)':'var(--red,#f87171)')+'">'+(e.amount>=0?'+':'')+e.amount.toLocaleString()+' '+esc({coins:'コイン',gems:'ジェム',shards:'シャード',ginger:'Token'}[e.currency]||e.currency)+'</b></div>').join(''))
+      : '<p class="small muted">まだ履歴がない。</p>');
   body.querySelectorAll('[data-quality]').forEach(b=>{
     b.onclick=()=>{
       S.settings.quality=b.dataset.quality;saveSettings();applyQuality();
