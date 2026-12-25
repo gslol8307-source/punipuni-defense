@@ -1,0 +1,380 @@
+/* ================= networking ================= */
+function serverUrl(){
+  const q=new URLSearchParams(location.search).get('server');
+  return q||window.GAME_SERVER_URL||undefined;
+}
+function emitCb(event,payload){
+  return new Promise(resolve=>{
+    if(!S.socket||!S.socket.connected){resolve({ok:false,error:'未接続'});return;}
+    let done=false;
+    const timer=setTimeout(()=>{if(!done){done=true;resolve({ok:false,error:'応答なし'});pingCheck();}},12000);
+    const cb=res=>{if(!done){done=true;clearTimeout(timer);resolve(res||{ok:true});}};
+    if(payload===undefined)S.socket.emit(event,cb);
+    else S.socket.emit(event,payload,cb);
+  });
+}
+let connectGen=0;
+/* このタブ固有のID。再接続時に「自分の前の接続」と「別の画面」をサーバーが区別できるようにする */
+let _tabIdCache=null;
+function tabId(){
+  if(_tabIdCache)return _tabIdCache;
+  try{
+    let id=sessionStorage.getItem('neonTabId');
+    if(!id){id=Math.random().toString(36).slice(2)+Date.now().toString(36);sessionStorage.setItem('neonTabId',id);}
+    _tabIdCache=id;
+  }catch(e){
+    /* Apps Scriptのiframe等でsessionStorageが使えない場合はこの画面だけのIDにする */
+    _tabIdCache=Math.random().toString(36).slice(2)+Date.now().toString(36);
+  }
+  return _tabIdCache;
+}
+/* 見た目は接続中でも実際は死んでいる接続（スマホ画面切替・回線切替）を検知して静かに繋ぎ直す */
+let pingChecking=false;
+function pingCheck(){
+  const sk=S.socket;
+  window.__neonSocket=sk; /* Phase 0: テスト/デバッグ用ハンドル */
+  if(!sk||!sk.connected||pingChecking)return;
+  pingChecking=true;
+  let done=false;
+  const timer=setTimeout(()=>{
+    if(done)return;done=true;pingChecking=false;
+    if(S.socket===sk&&sk.connected){try{sk.disconnect();}catch(e){}try{sk.connect();}catch(e){}}
+  },4000);
+  try{
+    sk.emit('clientPing',()=>{
+      if(done)return;done=true;pingChecking=false;clearTimeout(timer);
+    });
+  }catch(e){done=true;pingChecking=false;clearTimeout(timer);}
+}
+function connect(forcePolling){
+  const gen=++connectGen;
+  const qTransport=new URLSearchParams(location.search).get('transport');
+  const pollingOnly=!!forcePolling||qTransport==='polling'||!!window.GAME_FORCE_POLLING;
+  S.pollingOnly=pollingOnly;
+  const prev=S.socket;
+  if(prev){
+    try{prev.removeAllListeners();}catch(e){}
+    try{prev.disconnect();}catch(e){}
+  }
+  S.socket=io(serverUrl(),{
+    transports:pollingOnly?['polling']:['polling','websocket'],
+    rememberUpgrade:false,
+    reconnection:true,reconnectionAttempts:Infinity,
+    reconnectionDelay:500,reconnectionDelayMax:3000,randomizationFactor:0.5,
+    timeout:10000,forceNew:true,auth:{protocolVersion:PROTOCOL_VERSION,release:RELEASE},
+  });
+  const sk=S.socket;
+  const isCurrent=()=>gen===connectGen&&S.socket===sk;
+  let fellBack=false,errCount=0,watchTimer=null,sessionReplaced=false,everConnected=false,sessionRetry=0;
+  const clearWatch=()=>{if(watchTimer){clearTimeout(watchTimer);watchTimer=null;}};
+  const fallback=()=>{
+    if(!isCurrent()||sessionReplaced||pollingOnly||fellBack||sk.connected)return;
+    fellBack=true;clearWatch();
+    $('connState').textContent='接続方式を切り替え中…';
+    connect(true);
+  };
+  const recreate=()=>{
+    if(!isCurrent()||sessionReplaced||sk.connected)return;
+    clearWatch();
+    $('connState').textContent='再接続中…';
+    connect(pollingOnly);
+  };
+  /* 繋がらないまま固まったら、方式切替/作り直しで必ず復旧を試みる */
+  const armWatchdog=()=>{
+    clearWatch();
+    watchTimer=setTimeout(()=>{
+      if(!isCurrent()||sessionReplaced||sk.connected)return;
+      if(!pollingOnly)fallback();
+      else recreate();
+    },pollingOnly?30000:(everConnected?15000:10000));
+  };
+  armWatchdog();
+  const restoreSession=()=>{
+    const wasMode=S.mode;
+    const wasBattle=wasMode==='battle';
+    const roomCode=(S.battle&&S.battle.roomCode)||S.playSel.roomCode||'';
+    if(S.battle){
+      if(S.battle.stage)S.playSel.stage=S.battle.stage;
+      if(S.battle.difficulty)S.playSel.difficulty=S.battle.difficulty;
+    }
+    const after=()=>{
+      if(wasBattle&&roomCode&&S.profile){
+        S.playSel.roomCode=roomCode;
+        joinBattle(roomCode);
+      }
+    };
+    const token=localStorage.getItem('neonToken');
+    if(token){
+      if(!S.profile)$('connState').textContent='自動ログイン中…';
+      emitCb('tokenLogin',{token:token,tabId:tabId()}).then(res=>{
+        if(!isCurrent())return;
+        if(res&&res.ok){sessionRetry=0;onAuth(res,!!S.profile);after();}
+        else if(res&&res.code==='SESSION_ACTIVE'&&sessionRetry<6){
+          sessionRetry++;
+          setTimeout(()=>{if(isCurrent()&&sk.connected)restoreSession();},1500);
+        }
+        else if(res&&res.code==='SESSION_ACTIVE'){
+          sessionReplaced=true;clearWatch();
+          try{sk.io.opts.reconnection=false;}catch(e){}
+          $('connState').textContent='別の画面でログイン中のため切断しました';
+          toast('別の画面でログイン中です。この画面は切断しました');
+          try{sk.disconnect();}catch(e){}
+        }
+        else{
+          localStorage.removeItem('neonToken');
+          if(!S.profile){
+            $('connState').textContent=pollingOnly?'接続済み（互換モード）':'接続済み';
+            $('loginErr').textContent='';
+          }
+        }
+      });
+    }else if(S.profile&&S.profile.isGuest){
+      /* ゲストはトークンが無いので、再接続時に必ず入り直す（未認証のまま固まる防止） */
+      emitCb('guest',{displayName:S.profile.displayName||undefined,tabId:tabId()}).then(res=>{
+        if(!isCurrent())return;
+        if(res&&res.ok){onAuth(res,true);after();}
+      });
+    }
+  };
+  sk.on('serverInfo',info=>{
+    if(!isCurrent()||!info)return;
+    if(info.flags)Object.assign(FLAGS,info.flags);
+    S.serverRelease=info.release||null;
+    if(info.protocolVersion&&info.protocolVersion!==PROTOCOL_VERSION){
+      /* プロトコル不一致: 古い画面のまま遊ばせず、一度だけ静かに再読み込み */
+      try{
+        if(!sessionStorage.getItem('neonProtoReload')){
+          sessionStorage.setItem('neonProtoReload','1');
+          location.reload();
+        }
+      }catch(e){}
+    }
+  });
+  sk.on('connect',()=>{
+    if(!isCurrent())return;
+    everConnected=true;
+    errCount=0;clearWatch();
+    S.mySid=sk.id;
+    $('connState').textContent=pollingOnly?'接続済み（互換モード）':'接続済み';
+    perfMark('connected');
+    restoreSession();
+  });
+  sk.on('sessionReplaced',data=>{
+    if(!isCurrent())return;
+    /* 同じアカウントで別の画面がログインした。この画面は再接続して奪い返さない */
+    sessionReplaced=true;clearWatch();
+    try{sk.io.opts.reconnection=false;}catch(e){}
+    $('connState').textContent='別の画面でログインしたため切断しました';
+    toast((data&&data.msg)||'別の画面でログインしたため、この画面は切断しました');
+    try{sk.disconnect();}catch(e){}
+  });
+  sk.on('disconnect',reason=>{
+    if(!isCurrent())return;
+    if(sessionReplaced){
+      $('connState').textContent='別の画面でログインしたため切断しました';
+      return;
+    }
+    $('connState').textContent='切断されました。再接続中…';
+    if(S.profile)setTimeout(()=>{
+      if(isCurrent()&&!sessionReplaced&&!sk.connected)
+        toast('サーバーから切断されました。再接続中…');
+    },8000);
+    /* サーバー側切断ではSocket.IOは自動再接続しないので、手動で繋ぎ直す */
+    if(reason==='io server disconnect'||reason==='io client disconnect'){
+      setTimeout(()=>{if(isCurrent()&&!sk.connected)sk.connect();},600);
+    }
+    armWatchdog();
+  });
+  sk.on('connect_error',()=>{
+    if(!isCurrent())return;
+    errCount++;
+    $('connState').textContent='サーバーに接続できません（再試行中…）';
+    if(!pollingOnly&&errCount>=3)fallback();
+    else if(pollingOnly&&errCount>=8)recreate();
+  });
+  sk.on('catalog',cat=>{
+    const wasXmas=!!(S.catalog&&S.catalog.xmasActive);
+    S.catalog=cat;
+    if(S.mode!=='battle'&&!!cat.xmasActive!==wasXmas)buildLobby();
+    if(S.mode==='login')buildLobby();
+    updateProfileUI();
+    if(S.panel)renderPanel(S.panel);
+  });
+  sk.on('profileUpdate',data=>{
+    if(data&&data.profile){S.profile=data.profile;updateProfileUI();
+      if(S.panel&&['loadout','shop','event','quests','pass','profile'].includes(S.panel))
+        renderPanel(S.panel);
+      renderPlaceBar();
+    }
+  });
+  sk.on('lobbyState',data=>{
+    if(S.mode!=='lobby')return;
+    S.lobbyPlayers=(data&&data.players)||[];
+    syncRemotes(S.lobbyPlayers);
+    if(S.panel==='online')renderPanel('online');
+  });
+  sk.on('battleState',state=>{
+    if(S.mode!=='battle')enterBattleMode(state);
+    syncBattle(state);
+  });
+  sk.on('chatMsg',data=>{
+    if(data)addChat(data.name||'?',data.msg||'');
+  });
+  sk.on('notice',data=>{if(data&&data.msg)toast(data.msg);});
+  sk.on('reward',data=>{
+    if(!data)return;
+    const parts=[];
+    if(data.coins)parts.push(curHtml('coin',data.coins,true));
+    if(data.gems)parts.push(curHtml('gem',data.gems,true));
+    if(data.ginger)parts.push(curHtml('token',data.ginger,true));
+    if(data.xp)parts.push('XP+'+fmt(data.xp));
+    toast((data.reason?data.reason+' ':'')+parts.join('　'),'reward');
+    SE.coin();
+  });
+  sk.on('announce',data=>{
+    if(data&&data.text)showAnnounce(data.text,data.from);
+  });
+  sk.on('emote',data=>{
+    if(!data)return;
+    const r=remotes.get(data.sid);
+    if(r)r.anim=data.kind;
+  });
+  sk.on('inviteReceived',data=>{
+    if(!data)return;
+    showInvite(data.fromName,data.roomCode);
+  });
+  /* trade */
+  sk.on('tradeIncoming',data=>{
+    if(!data)return;
+    showTradeIncoming(data.fromSid,data.fromName);
+  });
+  sk.on('tradeState',data=>{
+    S.trade=data;
+    renderTrade();
+  });
+  sk.on('tradeDone',data=>{
+    S.trade=null;closeModal();
+    const received=(data&&data.received)||[];
+    showSimpleModal('◆ トレード成立！',
+      received.length
+        ?'受け取ったユニット:<br>'+received.map(id=>{
+            const u=unitOf(id);return '<b>'+esc(u?u.name:id)+'</b>';}).join('<br>')
+        :'トレードが完了しました。');
+    SE.gacha();
+  });
+  sk.on('tradeCancelled',()=>{
+    if(S.trade){S.trade=null;closeModal();toast('トレードがキャンセルされました');}
+  });
+}
+function onAuth(res,silent){
+  perfMark('lobby');
+  if(res.token)localStorage.setItem('neonToken',res.token);
+  if(res.profile)S.profile=res.profile;
+  const first=S.mode==='login';
+  S.mode='lobby';
+  document.body.classList.remove('loginMode');
+  $('loginScr').classList.add('hidden');
+  ['modeLabel','topBar','rail','chatBox'].forEach(id=>$(id).classList.remove('hidden'));
+  $('modeSub').textContent='ロビー';
+  if(first){
+    buildLobby();
+    player.pos.set(3.4,0,17);player.ry=Math.PI;cam.yaw=0;cam.pitch=0.42;
+    clearRemotes();clearBattleEntities();
+  }
+  if(player.mesh)player.mesh.visible=true;
+  setPlayerMesh(S.profile&&S.profile.skin,S.profile&&S.profile.displayName,
+    S.profile&&S.profile.isAdmin);
+  updateProfileUI();
+  if(res.loginBonus&&!silent){
+    const b=res.loginBonus;
+    const parts=[];
+    if(b.coins)parts.push(curHtml('coin',b.coins,true));
+    if(b.gems)parts.push(curHtml('gem',b.gems,true));
+    if(b.ginger)parts.push(curHtml('token',b.ginger,true));
+    showSimpleModal('◆ ログインボーナス（'+esc(b.day||1)+'日目）',
+      parts.join('<br>')||'ボーナスを受け取りました');
+    SE.gacha();
+  }else if(first){
+    toast('ようこそ、'+((S.profile&&S.profile.displayName)||'')+'！');
+  }
+  if(AudioSys.ctx)startBgm('lobby');
+}
+function updateProfileUI(){
+  const p=S.profile;if(!p)return;
+  $('curCoins').textContent=fmt(p.coins);
+  $('curGems').textContent=fmt(p.gems);
+  $('curShards').textContent=fmt(p.shards);
+  const xmas=!!(S.catalog&&S.catalog.xmasActive);
+  $('curGingerWrap').classList.toggle('hidden',!xmas&&!(p.ginger>0));
+  $('curGinger').textContent=fmt(p.ginger);
+  $('profLv').textContent='Lv'+(p.level||1);
+  $('profName').textContent=(p.isAdmin?'★ ':'')+(p.displayName||'-');
+  $('adminBtn').classList.toggle('hidden',!p.isAdmin);
+  const claimable=(p.quests||[]).some(q=>!q.claimed&&(q.progress||0)>=(q.target||1));
+  $('questBadge').classList.toggle('hidden',!claimable);
+  if(player.mesh&&player.mesh.userData.nameShown!==p.displayName){
+    player.mesh.userData.nameShown=p.displayName;
+    setPlayerMesh(p.skin,p.displayName,p.isAdmin);
+  }
+}
+function enterBattleMode(state){
+  S.mode='battle';
+  document.body.classList.add('battleMode');
+  S.battleOverShown=false;S.prevPhase=null;lastPlaceBarKey='';
+  closePanel();closeModal();
+  clearRemotes();clearBattleEntities();
+  if(state&&state.path)buildBattleArena(state.path,state.stage);
+  const b=bounds;
+  player.pos.set((b.minX+b.maxX)/2,0,b.maxZ-3);
+  player.vel.set(0,0,0);player.ry=Math.PI;cam.yaw=0;
+  $('modeSub').textContent='バトル'+(state&&state.roomCode?' / ROOM '+state.roomCode:'');
+  ['battleHud','placeBar','camBtn','leaveBtn'].forEach(id=>$(id).classList.remove('hidden'));
+  $('prompt').classList.add('hidden');
+  if(AudioSys.ctx)startBgm('battle');
+}
+function leaveBattle(){
+  if(S.socket)S.socket.emit('leaveBattle');
+  S.mode='lobby';S.battle=null;S.prevPhase=null;
+  document.body.classList.remove('battleMode');
+  closeModal();clearRemotes();clearBattleEntities();
+  buildLobby();
+  player.pos.set(3.4,0,17);player.vel.set(0,0,0);player.ry=Math.PI;cam.yaw=0;
+  playAreaInside=false;
+  $('modeSub').textContent='ロビー';
+  ['battleHud','placeBar','camBtn','leaveBtn','bossBar','towerPanel']
+    .forEach(id=>$(id).classList.add('hidden'));
+  if(AudioSys.ctx)startBgm('lobby');
+  toast('ロビーに戻りました');
+}
+function joinBattle(roomCode){
+  const stages=(S.catalog&&S.catalog.stages)||[];
+  const diffs=(S.catalog&&S.catalog.difficulties)||[];
+  const stage=S.playSel.stage||(stages[0]&&stages[0].id);
+  const difficulty=S.playSel.difficulty||(diffs[0]&&diffs[0].id);
+  return emitCb('enterBattle',{stage:stage,difficulty:difficulty,mode:S.playSel.mode||'normal',roomCode:roomCode||''})
+    .then(res=>{
+      if(res&&res.ok===false){toast(res.error||'バトルに入れませんでした');SE.error();return res;}
+      closePanel();
+      if(S.mode!=='battle')enterBattleMode(null);
+      toast('バトル開始！');
+      return res;
+    });
+}
+$('leaveBtn').addEventListener('click',leaveBattle);
+$('camBtn').addEventListener('click',()=>{
+  S.camMode=S.camMode==='follow'?'top':'follow';
+  $('camBtn').textContent='カメラ: '+(S.camMode==='follow'?'追従':'俯瞰');
+  SE.click();
+});
+function sendChat(){
+  const inp=$('chatInp');const msg=inp.value.trim();
+  if(!msg)return;
+  inp.value='';
+  if(S.socket)S.socket.emit('chat',{msg:msg});
+  inp.blur();
+}
+$('chatInp').addEventListener('keydown',e=>{
+  if(e.code==='Enter'){e.preventDefault();sendChat();}
+  e.stopPropagation();
+});
+

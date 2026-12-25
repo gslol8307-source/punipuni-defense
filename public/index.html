@@ -529,6 +529,35 @@ body:not(.battleMode) #chatBox{top:58px;width:min(318px,37vw)}
 .placeCard .cost .curAmt{color:var(--gold)}
 .bstat .curAmt svg{width:20px;height:20px}
 @media (max-height:540px){#panelWrap{padding:52px 10px 10px}#panel{max-height:calc(100vh - 62px);max-height:calc(100dvh - 62px)}}
+
+/* Phase 0: release tag + perf overlay (dev only via ?perf=1) */
+#releaseTag{font-size:11px;color:var(--muted);letter-spacing:.08em;opacity:.85}
+#perfOverlay{position:fixed;left:8px;bottom:8px;z-index:99;background:rgba(5,10,24,.85);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:11px;color:var(--text);pointer-events:none;white-space:pre}
+
+/* ===== UI fix 2026-12-26b: top bar fit / panel tabs / card thumbs / preview ===== */
+#topBar{left:192px;right:122px;max-width:none;width:auto}
+.cur{flex:0 0 auto}
+.cur .curTxt{min-width:0}
+.cur .curTxt small,.cur .curTxt b{white-space:nowrap}
+#profileBtn{flex:0 1 auto;min-width:0}
+#profName{max-width:170px}
+#panelNav{padding:16px 14px 8px;margin-top:2px}
+#panelNav .badge{top:-9px}
+.ucard .face.thumb,.gcard .face.thumb{height:96px;padding:0;overflow:hidden;position:relative}
+.ucard .face.thumb img,.gcard .face.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.ucard .face.thumb:after,.gcard .face.thumb:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.14),transparent 45%,rgba(0,0,0,.28));pointer-events:none}
+#previewCanvas{height:300px;background:radial-gradient(circle at 50% 82%,#1d4e63 0%,#0d2438 45%,#070b18 78%)}
+@media (max-height:540px){
+  #topBar{left:164px;right:104px;max-width:none}
+  #profName{max-width:110px}
+  .ucard .face.thumb,.gcard .face.thumb{height:80px}
+  #previewCanvas{height:240px}
+}
+@media (max-width:760px){
+  #topBar{left:70px;right:auto}
+}
+.placeCard .curAmt small{display:none}
+.placeCard .cost{white-space:nowrap}
 </style>
 </head>
 <body class="loginMode">
@@ -602,6 +631,7 @@ body:not(.battleMode) #chatBox{top:58px;width:min(318px,37vw)}
     <button id="loginGo" class="btn primary big">ログイン</button>
     <button id="guestGo" class="btn big">ゲストでプレイ</button>
     <div id="connState">サーバーに接続中…</div>
+    <div id="releaseTag">v2026.12.26-phase0</div>
   </div>
 </div>
 
@@ -619,6 +649,40 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 function angLerp(a,b,t){let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return a+d*t;}
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.floor(Number(n)||0).toLocaleString('ja-JP');
+/* ===== Phase 0 基盤: リリース/プロトコル/機能フラグ/性能計測/遅延読み込み ===== */
+const RELEASE='2026.12.26-phase0';
+const PROTOCOL_VERSION=1;
+const FLAGS={perfOverlay:false,lazyModels:true};
+function flagOn(name){return !!FLAGS[name];}
+const PERF={t0:performance.now(),marks:{},fps:0,frames:0,lastFpsAt:performance.now()};
+function perfMark(name){PERF.marks[name]=Math.round(performance.now()-PERF.t0);}
+window.__neonPerf=PERF;
+(function perfLoop(){
+  requestAnimationFrame(perfLoop);
+  PERF.frames++;
+  const nowMs=performance.now();
+  if(nowMs-PERF.lastFpsAt>=1000){PERF.fps=PERF.frames;PERF.frames=0;PERF.lastFpsAt=nowMs;
+    const el=document.getElementById('perfOverlay');
+    if(el)el.textContent='v'+RELEASE+' FPS '+PERF.fps+'\n'+Object.entries(PERF.marks).map(([k,v])=>k+' '+v+'ms').join('\n')+(performance.memory?'\nheap '+Math.round(performance.memory.usedJSHeapSize/1048576)+'MB':'');}
+})();
+if(new URLSearchParams(location.search).get('perf')==='1'){
+  FLAGS.perfOverlay=true;
+  document.addEventListener('DOMContentLoaded',()=>{
+    const d=document.createElement('div');d.id='perfOverlay';document.body.appendChild(d);
+  });
+}
+/* 遅延読み込みの土台: 同じURLは一度だけ読み、Promiseを共有する */
+const _lazyCache={};
+function neonLazyLoad(src){
+  if(_lazyCache[src])return _lazyCache[src];
+  _lazyCache[src]=new Promise((resolve,reject)=>{
+    const el=document.createElement('script');el.src=src;el.async=true;
+    el.onload=()=>resolve(src);el.onerror=()=>{delete _lazyCache[src];reject(new Error('load failed: '+src));};
+    document.head.appendChild(el);
+  });
+  return _lazyCache[src];
+}
+window.neonLazyLoad=neonLazyLoad;
 /* currency icons: drawn SVG (same shapes as top bar), no emoji */
 const CUR_SVG={
  coin:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="url(#curCoinG)" stroke="#92400e" stroke-width="3"/><circle cx="24" cy="24" r="14.5" fill="none" stroke="#b45309" stroke-width="2.4"/><path d="M24 14l3.1 6.3 6.9 1-5 4.9 1.2 6.8L24 29.8l-6.2 3.2L19 26.2l-5-4.9 6.9-1z" fill="#fff7d6" stroke="#b45309" stroke-width="1.6" stroke-linejoin="round"/></svg>',
@@ -2194,6 +2258,7 @@ const girlModelTemplates={};
   GIRL_MODEL_IDS.forEach(id=>{
     loader.load(base+'/models/'+id+'.glb?v=20261216a',gltf=>{ /* versioned URL: model updates must not be stuck in the 24h browser cache */
       girlModelTemplates[id]=gltf.scene;
+      if(typeof unitThumbCache!=='undefined')delete unitThumbCache[id];
       if(typeof preview!=='undefined'&&preview)preview.unitId=null;
       if(typeof towerMeshes!=='undefined'&&towerMeshes){
         towerMeshes.forEach(rec=>{if(rec.unitId===id&&typeof entityLayer!=='undefined'&&entityLayer)entityLayer.remove(rec.mesh);});
@@ -3956,6 +4021,7 @@ function tabId(){
 let pingChecking=false;
 function pingCheck(){
   const sk=S.socket;
+  window.__neonSocket=sk; /* Phase 0: テスト/デバッグ用ハンドル */
   if(!sk||!sk.connected||pingChecking)return;
   pingChecking=true;
   let done=false;
@@ -3984,7 +4050,7 @@ function connect(forcePolling){
     rememberUpgrade:false,
     reconnection:true,reconnectionAttempts:Infinity,
     reconnectionDelay:500,reconnectionDelayMax:3000,randomizationFactor:0.5,
-    timeout:10000,forceNew:true,
+    timeout:10000,forceNew:true,auth:{protocolVersion:PROTOCOL_VERSION,release:RELEASE},
   });
   const sk=S.socket;
   const isCurrent=()=>gen===connectGen&&S.socket===sk;
@@ -4059,12 +4125,27 @@ function connect(forcePolling){
       });
     }
   };
+  sk.on('serverInfo',info=>{
+    if(!isCurrent()||!info)return;
+    if(info.flags)Object.assign(FLAGS,info.flags);
+    S.serverRelease=info.release||null;
+    if(info.protocolVersion&&info.protocolVersion!==PROTOCOL_VERSION){
+      /* プロトコル不一致: 古い画面のまま遊ばせず、一度だけ静かに再読み込み */
+      try{
+        if(!sessionStorage.getItem('neonProtoReload')){
+          sessionStorage.setItem('neonProtoReload','1');
+          location.reload();
+        }
+      }catch(e){}
+    }
+  });
   sk.on('connect',()=>{
     if(!isCurrent())return;
     everConnected=true;
     errCount=0;clearWatch();
     S.mySid=sk.id;
     $('connState').textContent=pollingOnly?'接続済み（互換モード）':'接続済み';
+    perfMark('connected');
     restoreSession();
   });
   sk.on('sessionReplaced',data=>{
@@ -4175,6 +4256,7 @@ function connect(forcePolling){
   });
 }
 function onAuth(res,silent){
+  perfMark('lobby');
   if(res.token)localStorage.setItem('neonToken',res.token);
   if(res.profile)S.profile=res.profile;
   const first=S.mode==='login';
@@ -4351,6 +4433,59 @@ function renderPanel(name){
   const fn=PANEL_RENDER[name];
   if(fn)fn(body);
 }
+
+/* ---- unit card thumbnails: render the real 3D model once, cache as image ---- */
+const unitThumbCache={};
+let thumbRenderer=null;
+function unitThumbUrl(u){
+  if(!u||!u.id)return null;
+  if(unitThumbCache[u.id])return unitThumbCache[u.id];
+  try{
+    if(!thumbRenderer){
+      const c=document.createElement('canvas');c.width=256;c.height=192;
+      thumbRenderer=new THREE.WebGLRenderer({canvas:c,alpha:true,antialias:true,preserveDrawingBuffer:true});
+      thumbRenderer.setSize(256,192,false);
+    }
+    const sc=new THREE.Scene();
+    sc.add(new THREE.HemisphereLight(0xd8f2ff,0x1a2340,1.25));
+    const dl=new THREE.DirectionalLight(0xffffff,1.1);dl.position.set(3,6,5);sc.add(dl);
+    const rim=new THREE.PointLight(unitColor(u),1.4,14);rim.position.set(-3.5,2.5,-2.5);sc.add(rim);
+    const disc=new THREE.Mesh(new THREE.CircleGeometry(1.05,36),
+      new THREE.MeshBasicMaterial({color:0x0ea5e9,transparent:true,opacity:0.3}));
+    disc.rotation.x=-Math.PI/2;disc.position.y=0.02;sc.add(disc);
+    const ring=new THREE.Mesh(new THREE.RingGeometry(1.0,1.12,44),
+      new THREE.MeshBasicMaterial({color:unitColor(u),transparent:true,opacity:0.95,side:THREE.DoubleSide}));
+    ring.rotation.x=-Math.PI/2;ring.position.y=0.04;sc.add(ring);
+    const model=buildUnitModel(u);
+    if(!model)return null;
+    const base=model.userData.baseScale||1;
+    model.scale.multiplyScalar(Math.min(base,1.3)/base);
+    model.rotation.y=0.55;
+    sc.add(model);
+    const cam=new THREE.PerspectiveCamera(38,256/192,0.1,50);
+    cam.position.set(0.6,1.6,4.0);cam.lookAt(0,1.02,0);
+    thumbRenderer.render(sc,cam);
+    const url=thumbRenderer.domElement.toDataURL('image/png');
+    unitThumbCache[u.id]=url;
+    return url;
+  }catch(e){return null;}
+}
+function unitFaceHtml(u){
+  const bg='background:radial-gradient(circle at 50% 85%,'+colorCss(lighten(unitColor(u),0.15))+','+colorCss(darken(unitColor(u),0.55))+' 78%)';
+  const url=unitThumbUrl(u);
+  if(url)return '<div class="face thumb" style="'+bg+'"><img alt="" src="'+url+'"></div>';
+  /* fallback: drawn silhouette (never a bare letter) */
+  const col=colorCss(lighten(unitColor(u),0.35));
+  return '<div class="face thumb" style="'+bg+'"><svg viewBox="0 0 100 80" style="width:72%;height:88%">'+
+    '<ellipse cx="50" cy="72" rx="26" ry="5" fill="rgba(34,211,238,.45)"/>'+
+    '<rect x="38" y="34" width="24" height="30" rx="6" fill="'+col+'"/>'+
+    '<rect x="41" y="14" width="18" height="18" rx="5" fill="'+col+'"/>'+
+    '<rect x="45" y="21" width="10" height="4" rx="2" fill="#0a1526"/>'+
+    '<rect x="28" y="38" width="8" height="22" rx="4" fill="'+col+'"/>'+
+    '<rect x="64" y="38" width="8" height="22" rx="4" fill="'+col+'"/>'+
+    '<rect x="41" y="64" width="7" height="10" rx="3" fill="'+col+'"/>'+
+    '<rect x="52" y="64" width="7" height="10" rx="3" fill="'+col+'"/></svg></div>';
+}
 function unitCardHtml(u,opts){
   opts=opts||{};
   const own=ownedOf(u.id);
@@ -4360,9 +4495,7 @@ function unitCardHtml(u,opts){
   return '<button class="ucard '+rarityClass(u.rarity)+(S.selectedUnit===u.id?' sel':'')+'" '+
     'style="'+rarityBorderStyle(u.rarity)+'" data-unit="'+esc(u.id)+'">'+
     (inTeam?'<span class="inTeam">編成中</span>':'')+
-    '<div class="face" style="background:linear-gradient(160deg,'+
-      colorCss(lighten(unitColor(u),0.25))+','+colorCss(darken(unitColor(u),0.35))+')">'+
-      esc((u.name||'?').slice(0,1))+'</div>'+
+    unitFaceHtml(u)+
     '<div class="nm">'+esc(u.name)+'</div>'+
     '<div class="small" style="color:'+esc(r.color)+';font-weight:800">'+esc(r.label)+
       (own?'　Lv'+st.lv+(st.evo?' ★'+st.evo:'')+'　×'+(own.count||1):'')+'</div>'+
@@ -4411,11 +4544,15 @@ function ensurePreview(canvas){
   const r=new THREE.WebGLRenderer({canvas:canvas,alpha:true,antialias:true});
   r.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
   const sc=new THREE.Scene();
-  sc.add(new THREE.HemisphereLight(0xbfe3ff,0x1a2340,1.0));
-  const dl=new THREE.DirectionalLight(0xffffff,0.8);dl.position.set(3,6,4);sc.add(dl);
+  sc.add(new THREE.HemisphereLight(0xd8f2ff,0x1a2340,1.3));
+  const dl=new THREE.DirectionalLight(0xffffff,1.15);dl.position.set(3,6,5);sc.add(dl);
+  const rim=new THREE.PointLight(0x38bdf8,1.2,14);rim.position.set(-3.5,2.5,-2.5);sc.add(rim);
   const pl=new THREE.PointLight(0x22d3ee,0.9,12);pl.position.set(-3,2.5,3);sc.add(pl);
-  const cam=new THREE.PerspectiveCamera(42,1,0.1,50);
-  cam.position.set(0,1.65,5.4);cam.lookAt(0,1.05,0);
+  const cam=new THREE.PerspectiveCamera(38,1,0.1,50);
+  cam.position.set(0.9,1.75,4.9);cam.lookAt(0,1.05,0);
+  const pedestal=new THREE.Mesh(new THREE.CylinderGeometry(1.18,1.32,0.16,40),
+    new THREE.MeshStandardMaterial({color:0x14263f,roughness:0.45,metalness:0.35}));
+  pedestal.position.y=-0.08;sc.add(pedestal);
   const disc=new THREE.Mesh(new THREE.CircleGeometry(1.15,32),
     new THREE.MeshBasicMaterial({color:0x0ea5e9,transparent:true,opacity:0.28}));
   disc.rotation.x=-Math.PI/2;disc.position.y=0.02;sc.add(disc);
@@ -4436,7 +4573,8 @@ function setPreviewUnit(unitId){
   pv.unitId=unitId;
   if(pv.model){
     const base=pv.model.userData.baseScale||1;
-    pv.model.scale.multiplyScalar(Math.min(base,1.35)/base);
+    pv.model.scale.multiplyScalar(Math.min(base,1.38)/base);
+    pv.model.rotation.y=0.55;
     pv.scene.add(pv.model);
   }
 }
@@ -4450,7 +4588,7 @@ function renderPreview(dt){
     preview.camera.aspect=w/h;preview.camera.updateProjectionMatrix();
   }
   if(preview.model){
-    preview.model.rotation.y+=dt*1.1;
+    preview.model.rotation.y+=dt*0.7;
     animateHumanoid(preview.model,now(),'idle',0,0);
   }
   preview.renderer.render(preview.scene,preview.camera);
@@ -4681,8 +4819,7 @@ PANEL_RENDER.shop=function(body){
           const owned=ownedSkins.includes(sk.id)||p.skin===sk.id;
           const price=sk.priceGems!=null?sk.priceGems:(sk.price!=null?sk.price:sk.cost);
           return '<div class="ucard" style="cursor:default">'+
-            '<div class="face" style="background:linear-gradient(160deg,'+
-              colorCss(lighten(skinColor(sk.id),0.3))+','+colorCss(darken(skinColor(sk.id),0.35))+')">◆</div>'+
+            '<div class="face thumb" style="background:radial-gradient(circle at 50% 85%,'+colorCss(lighten(skinColor(sk.id),0.2))+','+colorCss(darken(skinColor(sk.id),0.55))+' 78%)"><svg viewBox="0 0 100 80" style="width:72%;height:88%"><ellipse cx="50" cy="72" rx="26" ry="5" fill="rgba(34,211,238,.45)"/><rect x="38" y="34" width="24" height="30" rx="6" fill="'+colorCss(lighten(skinColor(sk.id),0.4))+'"/><rect x="41" y="14" width="18" height="18" rx="5" fill="'+colorCss(lighten(skinColor(sk.id),0.4))+'"/><rect x="45" y="21" width="10" height="4" rx="2" fill="#0a1526"/><rect x="28" y="38" width="8" height="22" rx="4" fill="'+colorCss(lighten(skinColor(sk.id),0.4))+'"/><rect x="64" y="38" width="8" height="22" rx="4" fill="'+colorCss(lighten(skinColor(sk.id),0.4))+'"/></svg></div>'+
             '<div class="nm">'+esc(sk.name||sk.id)+'</div>'+
             '<div class="st">'+(owned?(p.skin===sk.id?'装備中':'所持中'):curHtml('gem',price))+'</div>'+
             '<div style="margin-top:8px">'+
@@ -5287,7 +5424,7 @@ PANEL_RENDER.collection=function(body){
    '<div class="section">報酬</div><div class="row">'+rewards.map(r=>'<span class="chip">'+r.count+'種: '+curHtml('coin',r.coins)+' '+curHtml('gem',r.gems)+(((S.profile||{}).collectionClaimed||[]).includes(r.count)?' ✓':'')+'</span>').join('')+'</div>'+
    '<div class="section">図鑑</div><div class="grid">'+all.map(u=>{
      const own=ownedOf(u.id);
-     return '<div class="ucard" style="cursor:default;'+(own?'':'opacity:.45')+'"><div class="face" style="background:linear-gradient(160deg,'+colorCss(lighten(unitColor(u),0.25))+','+colorCss(darken(unitColor(u),0.35))+')">'+esc(u.name.slice(0,1))+'</div>'+
+     unitFaceHtml(u)+
      '<div class="nm">'+(own?esc(u.name):'？？？')+'</div><div class="st">'+esc(rarityInfo(u.rarity).label)+'<br>攻撃 '+fmt(u.atk)+' HP '+fmt(u.hp)+'<br>価値 '+curHtml('gem',unitValue(u))+((own&&own.shiny)?'<br>シャイニー':'')+'</div></div>';}).join('')+'</div>';
   $('colClaim').onclick=()=>act('claimCollection',{},'collection','コレクション報酬を受け取った');
 };
@@ -5375,9 +5512,7 @@ function showPullResults(results){
     return '<div class="gcard '+rarityClass(rarity)+(r.featured?' featured':'')+'" '+
       'style="'+rarityBorderStyle(rarity)+';animation-delay:'+(i*0.13)+'s">'+
       (r.isNew?'<span class="new">NEW!</span>':'')+
-      '<div class="face" style="background:linear-gradient(160deg,'+
-        colorCss(lighten(unitColor(u),0.25))+','+colorCss(darken(unitColor(u),0.35))+')">'+
-        esc((u.name||'?').slice(0,1))+'</div>'+
+      unitFaceHtml(u)+
       '<div class="nm">'+esc(u.name)+'</div>'+
       '<div class="small" style="color:'+esc(ri.color)+';font-weight:800">'+esc(ri.label)+'</div>'+
       (r.shards?'<div>'+curHtml('shard',r.shards,true)+'</div>':'')+
