@@ -176,6 +176,14 @@ function toast(msg,cls){
   setTimeout(()=>d.remove(),3100);
   while($('toasts').children.length>4)$('toasts').firstChild.remove();
 }
+/* 通貨アイコン(SVG)入りトースト用。呼び出し側でユーザー由来文字列はesc()すること */
+function toastHtml(html,cls){
+  const d=document.createElement('div');d.className='toast '+(cls||'');d.innerHTML=html;
+  $('toasts').appendChild(d);
+  setTimeout(()=>{d.style.opacity='0';d.style.transition='opacity .4s';},2600);
+  setTimeout(()=>d.remove(),3100);
+  while($('toasts').children.length>4)$('toasts').firstChild.remove();
+}
 let announceTimer=null;
 function showAnnounce(text,from){
   const a=$('announce');

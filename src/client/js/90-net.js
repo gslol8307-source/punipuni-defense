@@ -232,7 +232,7 @@ function connect(forcePolling){
     if(data.gems)parts.push(curHtml('gem',data.gems,true));
     if(data.ginger)parts.push(curHtml('token',data.ginger,true));
     if(data.xp)parts.push('XP+'+fmt(data.xp));
-    toast((data.reason?data.reason+' ':'')+parts.join('　'),'reward');
+    toastHtml((data.reason?esc(data.reason)+' ':'')+parts.join('　'),'reward');
     SE.coin();
   });
   sk.on('announce',data=>{
