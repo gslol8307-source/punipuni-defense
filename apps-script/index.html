@@ -3820,12 +3820,18 @@ function emitCb(event,payload){
 }
 let connectGen=0;
 /* このタブ固有のID。再接続時に「自分の前の接続」と「別の画面」をサーバーが区別できるようにする */
+let _tabIdCache=null;
 function tabId(){
+  if(_tabIdCache)return _tabIdCache;
   try{
     let id=sessionStorage.getItem('neonTabId');
     if(!id){id=Math.random().toString(36).slice(2)+Date.now().toString(36);sessionStorage.setItem('neonTabId',id);}
-    return id;
-  }catch(e){return 'tab';}
+    _tabIdCache=id;
+  }catch(e){
+    /* Apps Scriptのiframe等でsessionStorageが使えない場合はこの画面だけのIDにする */
+    _tabIdCache=Math.random().toString(36).slice(2)+Date.now().toString(36);
+  }
+  return _tabIdCache;
 }
 /* 見た目は接続中でも実際は死んでいる接続（スマホ画面切替・回線切替）を検知して静かに繋ぎ直す */
 let pingChecking=false;
