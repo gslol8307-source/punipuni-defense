@@ -498,6 +498,37 @@ body:not(.battleMode) #chatBox{top:58px;width:min(318px,37vw)}
   .railBtn{width:58px;height:54px;font-size:11px}
   .railBtn .ic svg{width:22px;height:22px}
 }
+
+/* ---------- panel readability (2026-12-26) ---------- */
+#panelWrap{padding:60px 14px 14px}
+#panel{width:min(980px,97vw);max-height:calc(100vh - 74px);max-height:calc(100dvh - 74px)}
+#panelHead{padding:14px 18px 10px}
+#panelClose{width:44px;height:44px;font-size:20px;border-radius:12px;background:#16233f;border-color:#2c4a73}
+#panelBody{padding:16px 18px 20px;font-size:14.5px;line-height:1.55}
+#panel .muted{color:#b9cde9}
+#panel .small{font-size:13px}
+#panel .chip{font-size:12.5px;padding:4px 11px;color:#cfe2fb;border-color:#2c4a73;background:#101d38}
+#panelNav{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:5px;padding:10px 14px 4px;scrollbar-width:thin;align-items:center}
+#panelNav button{flex:none;padding:7px 11px;font-size:13px;white-space:nowrap}
+#panelNav button.on{background:linear-gradient(180deg,#0891b2,#0369a1);color:#fff;border-color:var(--cyan)}
+#panelNav .navGrp{flex:none;font-size:10.5px;font-weight:900;letter-spacing:.14em;color:#7e97ba;padding:0 2px 0 8px}
+#panelNav .navGrp:first-child{padding-left:0}
+.bar{height:15px;background:#0a1122;border:1px solid #2c4a73}
+.bar>i{background:linear-gradient(90deg,#059669,#34d399 55%,#22d3ee);box-shadow:inset 0 1px 0 rgba(255,255,255,.35);transition:width .3s}
+.questRow{padding:14px 16px;border-color:#2c4a73;background:#101d38}
+.questRow .qTitle{font-weight:800;font-size:16px}
+.questRow .qMeta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13.5px;color:#cfe2fb}
+.btn.claimReady{background:linear-gradient(180deg,#f59e0b,#b45309);border-color:#fbbf24;color:#fff;font-size:15px;padding:11px 20px;box-shadow:0 0 16px rgba(251,191,36,.55)}
+.btn.claimWait{background:#16233f;border-color:#2c4a73;color:#8fa8c8;opacity:1}
+.curAmt{display:inline-flex;align-items:center;gap:5px;font-weight:900;white-space:nowrap;vertical-align:middle}
+.curAmt svg{width:20px;height:20px;flex:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.curAmt small{font-size:11px;font-weight:800;color:#b9cde9;letter-spacing:.05em}
+.curAmt.coin{color:#fde68a}.curAmt.gem{color:#a5f3fc}.curAmt.shard{color:#ddd6fe}.curAmt.token{color:#fed7aa}.curAmt.xp{color:#bbf7d0}
+.rwChip{display:inline-flex;align-items:center;gap:6px;background:#0a1122;border:1px solid #2c4a73;border-radius:999px;padding:3px 11px 3px 7px}
+.btn .curAmt svg{width:18px;height:18px}
+.placeCard .cost .curAmt{color:var(--gold)}
+.bstat .curAmt svg{width:20px;height:20px}
+@media (max-height:540px){#panelWrap{padding:52px 10px 10px}#panel{max-height:calc(100vh - 62px);max-height:calc(100dvh - 62px)}}
 </style>
 </head>
 <body class="loginMode">
@@ -524,7 +555,7 @@ body:not(.battleMode) #chatBox{top:58px;width:min(318px,37vw)}
 <div id="battleHud" class="hudEl hidden">
   <span class="bstat">WAVE <span id="bWave">0</span></span>
   <span class="bstat" style="color:#fda4af">♥ <span id="bLives">0</span></span>
-  <span class="bstat" style="color:var(--gold)">● <span id="bMoney">0</span></span>
+  <span class="bstat"><span class="curAmt coin" id="bMoneyWrap"></span></span>
   <span class="bstat small" id="bRoom"></span>
 </div>
 <div id="bossBar" class="hudEl hidden"><div id="bossName"></div><div id="bossTrack"><div id="bossFill" style="width:100%"></div></div></div>
@@ -588,6 +619,22 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 function angLerp(a,b,t){let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return a+d*t;}
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.floor(Number(n)||0).toLocaleString('ja-JP');
+/* currency icons: drawn SVG (same shapes as top bar), no emoji */
+const CUR_SVG={
+ coin:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="url(#curCoinG)" stroke="#92400e" stroke-width="3"/><circle cx="24" cy="24" r="14.5" fill="none" stroke="#b45309" stroke-width="2.4"/><path d="M24 14l3.1 6.3 6.9 1-5 4.9 1.2 6.8L24 29.8l-6.2 3.2L19 26.2l-5-4.9 6.9-1z" fill="#fff7d6" stroke="#b45309" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+ gem:'<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 6h20l9 12-19 24L5 18z" fill="url(#curGemG)" stroke="#075985" stroke-width="3" stroke-linejoin="round"/><path d="M5 18h38M14 6l10 12L34 6M24 18v24" fill="none" stroke="#e0faff" stroke-width="2" stroke-linejoin="round"/></svg>',
+ shard:'<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3l13 20-6 22H17L11 23z" fill="url(#curShardG)" stroke="#4c1d95" stroke-width="3" stroke-linejoin="round"/><path d="M24 3v42M11 23h26" fill="none" stroke="#f5f3ff" stroke-width="2" stroke-linejoin="round"/></svg>',
+ token:'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="14" width="34" height="28" rx="4" fill="url(#curTokenG)" stroke="#78350f" stroke-width="3"/><rect x="4" y="7" width="40" height="10" rx="3" fill="#dc2626" stroke="#7f1d1d" stroke-width="2.6"/><path d="M24 7v35" stroke="#fff7ed" stroke-width="5"/></svg>',
+ xp:'<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4l5.9 12 13.1 1.9-9.5 9.2 2.3 13L24 34l-11.8 6.1 2.3-13L5 17.9 18.1 16z" fill="#34d399" stroke="#065f46" stroke-width="3" stroke-linejoin="round"/></svg>'
+};
+const CUR_LABEL={coin:'コイン',gem:'ジェム',shard:'シャード',token:'Token',xp:'XP'};
+function curHtml(kind,amt,plus){
+  return '<span class="curAmt '+kind+'">'+CUR_SVG[kind]+'<small>'+CUR_LABEL[kind]+'</small>'+(plus?'+':'')+fmt(amt)+'</span>';
+}
+function rwHtml(kind,amt){
+  return '<span class="rwChip">'+curHtml(kind,amt)+'</span>';
+}
+
 const now=()=>performance.now()/1000;
 
 const S={
@@ -3441,7 +3488,7 @@ function syncBattle(state){
   /* HUD */
   $('bWave').textContent=(state.wave||0)+(state.finalWave?'/'+state.finalWave:'')+(state.mode&&state.mode!=='normal'?' '+state.mode:'');
   $('bLives').textContent=state.lives==null?'-':state.lives;
-  $('bMoney').textContent=fmt(state.myMoney);
+  $('bMoneyWrap').innerHTML=curHtml('coin',state.myMoney);
   $('bRoom').textContent=state.roomCode?('ROOM '+state.roomCode):'';
   if(state.boss&&state.boss.maxHp>0){
     $('bossBar').classList.remove('hidden');
@@ -3782,7 +3829,7 @@ function renderTowerPanel(){
     '<div class="small muted">Lv '+esc(tw.lv||1)+' / '+esc(tw.ownerName||'')+(mine?'（自分）':'')+'</div>'+
     '<div class="small" style="margin:7px 0;line-height:1.7">攻撃 '+fmt(tw.atk)+
     '　HP '+fmt(tw.hp)+'/'+fmt(tw.maxHp)+'<br>射程 '+esc(tw.range||'-')+
-    (tw.aoe?'　AoE '+esc(tw.aoe):'')+(tw.farm?'<br>生成 ●'+fmt(tw.farm)+'/Wave':'')+
+    (tw.aoe?'　AoE '+esc(tw.aoe):'')+(tw.farm?'<br>生成 '+curHtml('coin',tw.farm)+'/Wave':'')+
     ((tw.equip&&tw.equip.length)?'<br>装備: '+tw.equip.map(e=>esc(e.icon||'')+esc(e.name)+' Lv'+esc(e.lv)).join(' / '):'')+'</div>'+
     (mine
       ?'<div class="row"><button class="btn primary small" data-branch="power">◆攻撃強化</button>'+
@@ -3832,7 +3879,7 @@ function renderPlaceBar(){
       ((money<cost||placed>=cap)?' disabled':'')+'>'+
       '<div class="dot" style="background:'+colorCss(unitColor(u))+'"></div>'+
       '<div class="nm">'+(i+1)+'. '+esc(u.name)+(eqIcons?' '+eqIcons:'')+'</div>'+
-      '<div class="cost">● '+fmt(cost)+' '+placed+'/'+cap+'</div></button>';
+      '<div class="cost">'+curHtml('coin',cost)+' '+placed+'/'+cap+'</div></button>';
   });
   if(!loadout.length)html+='<span class="bstat small">編成が空です（ロビーの編成から設定）</span>';
   const waveLabel=phase==='build'
@@ -4085,9 +4132,9 @@ function connect(forcePolling){
   sk.on('reward',data=>{
     if(!data)return;
     const parts=[];
-    if(data.coins)parts.push('●+'+fmt(data.coins));
-    if(data.gems)parts.push('◆+'+fmt(data.gems));
-    if(data.ginger)parts.push('■+'+fmt(data.ginger));
+    if(data.coins)parts.push(curHtml('coin',data.coins,true));
+    if(data.gems)parts.push(curHtml('gem',data.gems,true));
+    if(data.ginger)parts.push(curHtml('token',data.ginger,true));
     if(data.xp)parts.push('XP+'+fmt(data.xp));
     toast((data.reason?data.reason+' ':'')+parts.join('　'),'reward');
     SE.coin();
@@ -4148,9 +4195,9 @@ function onAuth(res,silent){
   if(res.loginBonus&&!silent){
     const b=res.loginBonus;
     const parts=[];
-    if(b.coins)parts.push('● コイン +'+fmt(b.coins));
-    if(b.gems)parts.push('◆ ジェム +'+fmt(b.gems));
-    if(b.ginger)parts.push('■ Token +'+fmt(b.ginger));
+    if(b.coins)parts.push(curHtml('coin',b.coins,true));
+    if(b.gems)parts.push(curHtml('gem',b.gems,true));
+    if(b.ginger)parts.push(curHtml('token',b.ginger,true));
     showSimpleModal('◆ ログインボーナス（'+esc(b.day||1)+'日目）',
       parts.join('<br>')||'ボーナスを受け取りました');
     SE.gacha();
@@ -4258,16 +4305,19 @@ const PANEL_TITLES={
   collection:'図鑑 <span class="accent">/ COLLECTION</span>',
   equipment:'装備 <span class="accent">/ EQUIPMENT</span>',
 };
-const PANEL_NAV=[['quests','◆ クエスト'],['pass','◆ パス'],['ranking','★ ランキング'],['mail','◆ 郵便'],['clan','◆ クラン'],['market','◆ トレード広場'],['collection','◆ 図鑑'],['equipment','◆ 装備'],['online','◆ オンライン'],['settings','◆ 設定']];
+const PANEL_NAV=[['quests','クエスト'],['pass','パス'],['ranking','ランキング'],['mail','郵便'],['clan','クラン'],['market','トレード広場'],['collection','図鑑'],['equipment','装備'],['online','オンライン'],['settings','設定']];
+const PANEL_NAV_GROUPS=[['報酬',['quests','pass','mail']],['交流',['clan','market','online','ranking']],['育成',['collection','equipment']],['その他',['settings']]];
 function renderPanelNav(name){
   const nav=$('panelNav');
   if(!['shop','loadout','event','quests','pass','ranking','online','settings','profile','mail','clan','market','collection','equipment'].includes(name)){
     nav.classList.add('hidden');nav.innerHTML='';return;
   }
   const claimable=S.profile&&(S.profile.quests||[]).some(q=>!q.claimed&&(q.progress||0)>=(q.target||1));
-  nav.innerHTML=PANEL_NAV.map(([key,label])=>
-    '<button data-nav="'+key+'"'+(key===name?' class="on"':'')+'>'+label+
-    (key==='quests'&&claimable?'<span class="badge">!</span>':'')+'</button>').join('');
+  const navLabel=Object.fromEntries(PANEL_NAV);
+  nav.innerHTML=PANEL_NAV_GROUPS.map(([grp,keys])=>
+    '<span class="navGrp">'+grp+'</span>'+keys.map(key=>
+    '<button data-nav="'+key+'"'+(key===name?' class="on"':'')+'>'+navLabel[key]+
+    (key==='quests'&&claimable?'<span class="badge">!</span>':'')+'</button>').join('')).join('');
   nav.classList.remove('hidden');
   nav.querySelectorAll('[data-nav]').forEach(b=>{
     b.onclick=()=>{SE.click();openPanel(b.dataset.nav);};
@@ -4317,7 +4367,7 @@ function unitCardHtml(u,opts){
     '<div class="small" style="color:'+esc(r.color)+';font-weight:800">'+esc(r.label)+
       (own?'　Lv'+st.lv+(st.evo?' ★'+st.evo:'')+'　×'+(own.count||1):'')+'</div>'+
     '<div class="st">攻撃 '+fmt(st.atk)+'　HP '+fmt(st.hp)+'<br>射程 '+esc(u.range||'-')+
-      '　コスト ●'+fmt(u.cost)+'　設置上限 '+(u.placeLimit||4)+'</div>'+
+      '　コスト '+curHtml('coin',u.cost)+'　設置上限 '+(u.placeLimit||4)+'</div>'+
     '<div class="tags">'+roleTags(u).map(t=>'<span class="chip">'+esc(t)+'</span>').join('')+
     equipBonusOf(u.id).list.map(e=>'<span class="chip" title="'+esc(e.name)+'">'+esc(e.icon||'')+' Lv'+esc(e.lv)+'</span>').join('')+'</div>'+
     '</button>';
@@ -4436,7 +4486,7 @@ PANEL_RENDER.loadout=function(body){
     slots+='<button class="slot'+(u?' filled':'')+'" data-slot="'+i+'"'+
       (u?' style="'+rarityBorderStyle(u.rarity)+'"':'')+'>'+
       '<div class="no">SLOT '+(i+1)+'</div>'+
-      (u?'<div class="nm">'+esc(u.name)+'</div><div class="small muted">●'+fmt(u.cost)+
+      (u?'<div class="nm">'+esc(u.name)+'</div><div class="small muted">'+curHtml('coin',u.cost)+
          '　'+roleTags(u).join('/')+'</div>'
         :'<div class="muted" style="margin-top:8px">空き</div>')+'</button>';
   }
@@ -4457,9 +4507,9 @@ PANEL_RENDER.loadout=function(body){
          '<div class="small" style="color:'+esc(rarityInfo(sel.rarity).color)+';font-weight:800">'+
            esc(rarityInfo(sel.rarity).label)+'　'+roleTags(sel).join(' / ')+'</div>'+
          '<div class="small muted" style="line-height:1.8;margin:6px 0">'+
-           'Lv '+selSt.lv+'　進化 ★'+selSt.evo+'　所持 ×'+((selOwn&&selOwn.count)||0)+((selOwn&&selOwn.shiny)?'　シャイニー':'')+((selOwn&&selOwn.trait)?'　特性:'+esc(traitName(selOwn.trait)):'')+'　価値 ◆'+unitValue(sel)+'<br>'+
+           'Lv '+selSt.lv+'　進化 ★'+selSt.evo+'　所持 ×'+((selOwn&&selOwn.count)||0)+((selOwn&&selOwn.shiny)?'　シャイニー':'')+((selOwn&&selOwn.trait)?'　特性:'+esc(traitName(selOwn.trait)):'')+'　価値 '+curHtml('gem',unitValue(sel))+'<br>'+
            '攻撃 <b style="color:var(--text)">'+fmt(selSt.atk)+'</b>　HP <b style="color:var(--text)">'+fmt(selSt.hp)+'</b><br>'+
-           '射程 '+esc(sel.range||'-')+'　攻撃速度 '+esc(sel.rate||'-')+'　コスト ●'+fmt(sel.cost)+
+           '射程 '+esc(sel.range||'-')+'　攻撃速度 '+esc(sel.rate||'-')+'　コスト '+curHtml('coin',sel.cost)+
            (sel.aoe?'<br>AoE範囲 '+esc(sel.aoe):'')+
            (sel.slow?'<br>スロー効果あり':'')+
            (sel.farm?'<br>ファーム（収入）':'')+
@@ -4473,13 +4523,13 @@ PANEL_RENDER.loadout=function(body){
              :'<button class="btn primary" id="loAdd"'+(loadout.length>=4?' disabled':'')+'>編成に入れる</button>')+
          '</div>'+
          '<div class="row" style="justify-content:center;margin-top:8px">'+
-           '<button class="btn gold small" id="loUpgrade">強化（▲シャード）</button>'+
+           '<button class="btn gold small" id="loUpgrade">強化（シャード）</button>'+
            '<button class="btn small" id="loEvolve" style="border-color:#c084fc;color:#e9d5ff">進化</button>'+
-           '<button class="btn small" id="loTrait">特性ロール ▲10</button>'+
+           '<button class="btn small" id="loTrait">特性ロール '+curHtml('shard',10)+'</button>'+
            '<button class="btn small primary" id="loEquip">◆ 装備</button>'+
            '<button class="btn small" id="loFav">'+(((p.favorites||[]).includes(sel.id))?'★お気に入り':'☆お気に入り')+'</button>'+
          '</div>'+
-         '<div class="small muted" style="margin-top:6px">所持シャード ▲'+fmt(p.shards)+'</div>'
+         '<div style="margin-top:6px">所持 '+curHtml('shard',p.shards)+'</div>'
         :'<p class="muted">ユニットを選択</p>')+
     '</div></div>';
   if(sel)setPreviewUnit(sel.id);
@@ -4548,10 +4598,10 @@ PANEL_RENDER.gacha=function(body){
       (pity!=null?'<div class="small muted" style="margin-top:4px">天井まであと '+esc(pity)+' 回</div>':'')+
     '</div>'+
     '<div class="row" style="justify-content:center;margin:16px 0">'+
-      '<button class="btn primary" id="pull1" style="padding:14px 26px;font-size:16px">1回召喚　●'+fmt(g.cost)+'</button>'+
-      '<button class="btn gold" id="pull10" style="padding:14px 26px;font-size:16px">10連召喚　●'+fmt(g.tenCost)+'</button>'+
+      '<button class="btn primary" id="pull1" style="padding:14px 26px;font-size:16px">1回召喚 '+curHtml('coin',g.cost)+'</button>'+
+      '<button class="btn gold" id="pull10" style="padding:14px 26px;font-size:16px">10連召喚 '+curHtml('coin',g.tenCost)+'</button>'+
     '</div>'+
-    '<div class="small muted" style="text-align:center">所持コイン ●'+fmt(S.profile&&S.profile.coins)+'</div>'+
+    '<div style="text-align:center">所持 '+curHtml('coin',S.profile&&S.profile.coins)+'</div>'+
     '<div class="section">排出率</div>'+
     '<div class="row">'+ratesHtml(g.rates)+'</div>'+
     '<div class="section">排出ユニット</div>'+
@@ -4582,7 +4632,7 @@ PANEL_RENDER.gacha=function(body){
 function boxCardHtml(box,priceLabel,priceValue,openId){
   if(!box)return '';
   return '<div class="boxCard"><h3>'+esc(box.name||box.id)+'</h3>'+
-    '<div class="muted small">価格: '+esc(priceLabel)+' '+fmt(priceValue)+'</div>'+
+    '<div class="row" style="margin:6px 0">価格 '+curHtml(priceLabel,priceValue)+'</div>'+
     '<div class="section" style="font-size:13px">中身と確率</div>'+
     '<div class="contentsList">'+contentsHtml(box.contents)+'</div>'+
     '<div class="row" style="margin-top:12px">'+
@@ -4602,12 +4652,12 @@ PANEL_RENDER.shop=function(body){
   const skins=skinList();
   const ownedSkins=p.skinsOwned||[];
   body.innerHTML=
-    '<div class="row"><span class="chip">◆ ジェム '+fmt(p.gems)+'</span>'+
-    '<span class="chip">■ Token '+fmt(p.ginger)+'</span>'+
-    '<span class="chip">◆ ボックスチケット '+fmt(p.boxTickets)+'</span></div>'+
-    '<div class="section">⚡ Lightning Box</div>'+
-    boxCardHtml(boxes.lightning,'◆ジェム',boxes.lightning&&boxes.lightning.priceGems)+
-    '<div class="section">■ ジンジャーブレッドToken交換</div>'+
+    '<div class="row"><span class="chip">'+curHtml('gem',p.gems)+'</span>'+
+    '<span class="chip">'+curHtml('token',p.ginger)+'</span>'+
+    '<span class="chip">ボックスチケット '+fmt(p.boxTickets)+'</span></div>'+
+    '<div class="section">Lightning Box</div>'+
+    boxCardHtml(boxes.lightning,'gem',boxes.lightning&&boxes.lightning.priceGems)+
+    '<div class="section">ジンジャーブレッドToken交換</div>'+
     '<div class="boxCard"><div class="muted small" style="margin-bottom:10px">ジェムをクリスマスイベント用Tokenに交換します。</div>'+
     '<div class="row"><input id="exCount" class="inp" type="number" min="1" value="10" style="width:130px">'+
     '<button class="btn gold" id="exGo">交換する</button></div></div>'+
@@ -4615,7 +4665,7 @@ PANEL_RENDER.shop=function(body){
     '<div class="boxCard"><div class="row"><input id="codeInp" class="inp" placeholder="コード（例 NEONSTART）" style="width:220px">'+
     '<button class="btn gold" id="codeGo">受け取る</button></div>'+
     '<div class="small muted" style="margin-top:6px">配布コードを入力すると報酬がもらえます。</div></div>'+
-    '<div class="section">♻️ 被り交換・ギフト</div>'+
+    '<div class="section">被り交換・ギフト</div>'+
     '<div class="boxCard"><div class="row"><button class="btn" id="dupeGo">被りをシャードに交換</button></div>'+
     '<div class="row" style="margin-top:10px"><input id="giftId" class="inp" placeholder="相手ID" style="width:150px">'+
     '<input id="giftCoins" class="inp" type="number" placeholder="コイン" style="width:110px">'+
@@ -4634,7 +4684,7 @@ PANEL_RENDER.shop=function(body){
             '<div class="face" style="background:linear-gradient(160deg,'+
               colorCss(lighten(skinColor(sk.id),0.3))+','+colorCss(darken(skinColor(sk.id),0.35))+')">◆</div>'+
             '<div class="nm">'+esc(sk.name||sk.id)+'</div>'+
-            '<div class="st">'+(owned?(p.skin===sk.id?'装備中':'所持中'):'◆ '+fmt(price))+'</div>'+
+            '<div class="st">'+(owned?(p.skin===sk.id?'装備中':'所持中'):curHtml('gem',price))+'</div>'+
             '<div style="margin-top:8px">'+
               (owned
                 ?'<button class="btn small primary" data-equip="'+esc(sk.id)+'"'+(p.skin===sk.id?' disabled':'')+'>装備</button>'
@@ -4712,14 +4762,14 @@ PANEL_RENDER.equipment=function(body){
   }).join('');
   const g=cat.gacha||{};
   body.innerHTML=
-    '<div class="row"><span class="chip">● コイン '+fmt(p.coins)+'</span>'+
-    '<span class="chip">▲ シャード '+fmt(p.shards)+'</span>'+
+    '<div class="row"><span class="chip">'+curHtml('coin',p.coins)+'</span>'+
+    '<span class="chip">'+curHtml('shard',p.shards)+'</span>'+
     '<span class="chip">装備 '+items.length+' 個</span>'+
     '<span class="chip">天井まであと '+Math.max(0,(g.pityAt||30)-(p.equipPity||0))+' 回</span></div>'+
     '<div class="section">◆ 装備クレート（ガチャ）</div>'+
     '<div class="boxCard"><div class="row">'+
-    '<button class="btn primary" id="eqPull1" style="padding:12px 22px">1回 ●'+fmt(g.cost)+'</button>'+
-    '<button class="btn gold" id="eqPull10" style="padding:12px 22px">10連 ●'+fmt(g.tenCost)+'</button></div>'+
+    '<button class="btn primary" id="eqPull1" style="padding:12px 22px">1回 '+curHtml('coin',g.cost)+'</button>'+
+    '<button class="btn gold" id="eqPull10" style="padding:12px 22px">10連 '+curHtml('coin',g.tenCost)+'</button></div>'+
     '<div class="row" style="margin-top:10px">'+ratesHtml(g.rates)+'</div>'+
     '<div class="small muted" style="margin-top:6px">武器・防具・アクセサリーがランダムで出る。'+esc(g.pityAt||30)+'回でLegend以上確定。</div></div>'+
     '<div class="section">装備するキャラ</div>'+
@@ -4747,9 +4797,9 @@ PANEL_RENDER.equipment=function(body){
               ?'<button class="btn small" disabled>装備中</button>'
               :'<button class="btn small primary" data-eqequip="'+esc(x.uid)+'"'+(sel?'':' disabled')+'>'+esc(sel?sel.name:'キャラ')+'に装備</button>')+
             (item.lv<(cat.maxLv||10)
-              ?'<button class="btn small gold" data-eqenhance="'+esc(x.uid)+'">強化 ●'+fmt(coinCost)+' ▲'+fmt(shardCost)+'</button>'
+              ?'<button class="btn small gold" data-eqenhance="'+esc(x.uid)+'">強化 '+curHtml('coin',coinCost)+' '+curHtml('shard',shardCost)+'</button>'
               :'<span class="chip">MAX</span>')+
-            (equippedUids.has(x.uid)?'':'<button class="btn small danger" data-eqdismantle="'+esc(x.uid)+'">分解 ▲'+fmt((cat.dismantle[def.rarity]||2)+(item.lv-1)*2)+'</button>')+
+            (equippedUids.has(x.uid)?'':'<button class="btn small danger" data-eqdismantle="'+esc(x.uid)+'">分解 '+curHtml('shard',(cat.dismantle[def.rarity]||2)+(item.lv-1)*2)+'</button>')+
             '</div></div>';
         }).join('')+'</div>'
       :'<p class="muted">装備がありません。クレートを開けよう！</p>');
@@ -4781,7 +4831,7 @@ PANEL_RENDER.event=function(body){
       ?'<div style="text-align:center;font-size:30px">▲</div>'+
        '<p style="text-align:center" class="muted">クリスマスイベント開催中！限定ユニットを手に入れよう。</p>'
       :'<p class="muted">現在開催中の季節イベントはありません。</p>')+
-    '<div class="row"><span class="chip">■ Token '+fmt(p.ginger)+'</span>'+
+    '<div class="row"><span class="chip">'+curHtml('token',p.ginger)+'</span>'+
     '<span class="chip">連続ログイン '+esc(p.loginStreak||0)+' 日</span></div>'+
     (xmasStage
       ?'<div class="section">▲ クリスマス限定ステージ</div>'+
@@ -4791,20 +4841,20 @@ PANEL_RENDER.event=function(body){
       :'')+
     '<div class="section">★ イベント交換所</div>'+
     '<div class="boxCard"><h3>Santa Farm（限定）</h3>'+
-    '<div class="muted small">Christmas / ファーム：Waveごとにコイン+150→300→550→950→1500→2000・設置●300・最大3個・トレード可</div>'+
-    '<div class="row" style="margin-top:10px"><span class="chip">必要 ■15000 Token</span>'+
+    '<div class="muted small">Christmas / ファーム：Waveごとにコイン+150→300→550→950→1500→2000・設置コイン300・最大3個・トレード可</div>'+
+    '<div class="row" style="margin-top:10px"><span class="chip">必要 '+curHtml('token',15000)+'</span>'+
     '<button class="btn gold" id="santaFarmGo"'+(((p.units||{}).santa_farm)?' disabled':'')+'>'+(((p.units||{}).santa_farm)?'所持中':'交換する')+'</button></div></div>'+
     '<div class="section">◆ Xmas Box</div>'+
-    boxCardHtml(boxes.xmas,'■Token',boxes.xmas&&boxes.xmas.priceGinger)+
+    boxCardHtml(boxes.xmas,'token',boxes.xmas&&boxes.xmas.priceGinger)+
     '<div class="section">◆ ログインボーナス</div>'+
     (table.length
       ?'<div class="bonusGrid">'+table.map((b,i)=>{
           const day=b.day||i+1;
           const parts=[];
-          if(b.coins)parts.push('●+'+fmt(b.coins));
-          if(b.gems)parts.push('◆+'+fmt(b.gems));
-          if(b.ginger)parts.push('■+'+fmt(b.ginger));
-          if(b.shards)parts.push('▲+'+fmt(b.shards));
+          if(b.coins)parts.push(curHtml('coin',b.coins,true));
+          if(b.gems)parts.push(curHtml('gem',b.gems,true));
+          if(b.ginger)parts.push(curHtml('token',b.ginger,true));
+          if(b.shards)parts.push(curHtml('shard',b.shards,true));
           return '<div class="bonusCell'+(day===(p.loginStreak||0)?' today':'')+'">'+
             '<div class="d">'+esc(day)+'日目</div>'+(parts.join('<br>')||'-')+'</div>';
         }).join('')+'</div>'
@@ -4834,17 +4884,17 @@ PANEL_RENDER.quests=function(body){
       const done=(q.progress||0)>=(q.target||1);
       const pct=clamp((q.progress||0)/Math.max(1,q.target||1)*100,0,100);
       const rewards=[];
-      if(q.coins)rewards.push('●'+fmt(q.coins));
-      if(q.gems)rewards.push('◆'+fmt(q.gems));
-      if(q.xp)rewards.push('XP'+fmt(q.xp));
+      if(q.coins)rewards.push(rwHtml('coin',q.coins));
+      if(q.gems)rewards.push(rwHtml('gem',q.gems));
+      if(q.xp)rewards.push(rwHtml('xp',q.xp));
       return '<div class="questRow"><div class="grow">'+
-        '<div style="font-weight:800">'+esc(q.name||q.id)+'</div>'+
-        '<div class="bar" style="margin:7px 0"><i style="width:'+pct+'%"></i></div>'+
-        '<div class="small muted">'+fmt(q.progress)+' / '+fmt(q.target)+
-        (rewards.length?'　報酬: '+rewards.join(' '):'')+'</div></div>'+
-        (q.claimed?'<span class="chip" style="color:var(--ok)">受取済み</span>'
-          :'<button class="btn '+(done?'gold':'')+'" data-claim="'+esc(q.id)+'"'+
-           (done?'':' disabled')+'>受け取る</button>')+
+        '<div class="qTitle">'+esc(q.name||q.id)+'</div>'+
+        '<div class="bar" style="margin:9px 0"><i style="width:'+pct+'%"></i></div>'+
+        '<div class="qMeta"><b>'+fmt(q.progress)+' / '+fmt(q.target)+'</b><span class="muted">('+Math.floor(pct)+'%)</span>'+
+        (rewards.length?'<span class="muted">報酬</span>'+rewards.join(''):'')+'</div></div>'+
+        (q.claimed?'<span class="chip" style="color:var(--ok);border-color:var(--ok)">✓ 受取済み</span>'
+          :done?'<button class="btn claimReady" data-claim="'+esc(q.id)+'">受け取る！</button>'
+          :'<button class="btn claimWait" disabled>未達成</button>')+
         '</div>';
     }).join(''):'<p class="muted">このカテゴリのクエストはありません。</p>');
   body.querySelectorAll('[data-qtab]').forEach(b=>{
@@ -4879,10 +4929,10 @@ PANEL_RENDER.pass=function(body){
       const isClaimed=Array.isArray(claimed)?claimed.includes(tierNo):!!claimed[tierNo];
       const reachable=xp>=need;
       const rewards=[];
-      if(t.coins)rewards.push('● '+fmt(t.coins));
-      if(t.gems)rewards.push('◆ '+fmt(t.gems));
-      if(t.shards)rewards.push('▲ '+fmt(t.shards));
-      if(t.ginger)rewards.push('■ '+fmt(t.ginger));
+      if(t.coins)rewards.push(curHtml('coin',t.coins));
+      if(t.gems)rewards.push(curHtml('gem',t.gems));
+      if(t.shards)rewards.push(curHtml('shard',t.shards));
+      if(t.ginger)rewards.push(curHtml('token',t.ginger));
       if(t.unitId){const u=unitOf(t.unitId);rewards.push(esc(u?u.name:t.unitId));}
       if(t.skinId)rewards.push('スキン');
       return '<div class="tier'+(isClaimed?' done':'')+'">'+
@@ -4890,9 +4940,9 @@ PANEL_RENDER.pass=function(body){
         '<div class="rw">'+(rewards.join('<br>')||'報酬')+'</div>'+
         '<div class="small muted">必要XP '+fmt(need)+'</div>'+
         '<div style="margin-top:8px">'+
-        (isClaimed?'<span class="chip" style="color:var(--ok)">受取済み</span>'
-          :'<button class="btn small '+(reachable?'gold':'')+'" data-pass="'+esc(tierNo)+'"'+
-           (reachable?'':' disabled')+'>受け取る</button>')+
+        (isClaimed?'<span class="chip" style="color:var(--ok);border-color:var(--ok)">✓ 受取済み</span>'
+          :reachable?'<button class="btn small claimReady" data-pass="'+esc(tierNo)+'">受け取る！</button>'
+          :'<button class="btn small claimWait" disabled>未達成</button>')+
         '</div></div>';
     }).join('')+'</div>'+
     '<p class="small muted">バトルやクエストでXPをためて報酬を解放しよう。</p>';
@@ -5169,7 +5219,7 @@ PANEL_RENDER.mail=function(body){
   const p=S.profile||{};const mail=p.mailbox||[];
   body.innerHTML='<div class="row"><button class="btn gold" id="mailAll">全部受け取る</button></div>'+
    (mail.length?mail.map(m=>'<div class="questRow"><div class="grow"><div style="font-weight:800">'+esc(m.title||'メール')+(m.claimed?' <span class="chip">受取済</span>':'')+'</div>'+
-     '<div class="small muted">'+esc(m.from||'')+'　'+(m.coins?'●'+fmt(m.coins)+' ':'')+(m.gems?'◆'+fmt(m.gems):'')+'</div></div>'+
+     '<div class="small muted">'+esc(m.from||'')+'　'+(m.coins?curHtml('coin',m.coins)+' ':'')+(m.gems?curHtml('gem',m.gems):'')+'</div></div>'+
      (m.claimed?'':'<button class="btn small primary" data-mail="'+esc(m.id)+'">受け取る</button>')+'</div>').join('')
    :'<p class="muted">メールはありません。</p>');
   $('mailAll').onclick=()=>act('claimMail',{},'mail','メールを受け取った');
@@ -5208,19 +5258,19 @@ PANEL_RENDER.market=function(body){
      '<p class="small muted">被りユニットをジェムで出品できます。価値は目安です。直接トレードはオンライン一覧から申請（二段階確認あり）。</p>'+
      (list.length?list.map(l=>{const u=unitOf(l.unitId)||{name:l.unitId,rarity:'common'};
        return '<div class="questRow"><div class="grow"><b>'+esc(u.name)+'</b> <span class="small" style="color:'+esc(rarityInfo(u.rarity).color)+'">'+esc(rarityInfo(u.rarity).label)+'</span>'+
-       '<div class="small muted">出品: '+esc(l.sellerName)+'　価値目安 ◆'+unitValue(u)+'</div></div>'+
-       '<span class="chip">◆'+fmt(l.price)+'</span><button class="btn small gold" data-buy="'+esc(l.sellerId)+'">購入</button></div>';}).join('')
+       '<div class="small muted">出品: '+esc(l.sellerName)+'　価値目安 '+curHtml('gem',unitValue(u))+'</div></div>'+
+       '<span class="chip">'+curHtml('gem',l.price)+'</span><button class="btn small gold" data-buy="'+esc(l.sellerId)+'">購入</button></div>';}).join('')
       :'<p class="muted">出品はまだありません。</p>')+
      '<div class="section">自分のブース</div>'+
-     (p.marketListing?'<div class="row"><span class="chip">出品中: '+esc((unitOf(p.marketListing.unitId)||{}).name||p.marketListing.unitId)+' ◆'+fmt(p.marketListing.price)+'</span>'+
+     (p.marketListing?'<div class="row"><span class="chip">出品中: '+esc((unitOf(p.marketListing.unitId)||{}).name||p.marketListing.unitId)+' '+curHtml('gem',p.marketListing.price)+'</span>'+
        '<button class="btn danger small" id="marketCancel">取り下げ</button></div>'
-      :(dupes.length?'<div class="row"><select id="marketUnit" class="inp">'+dupes.map(u=>'<option value="'+esc(u.id)+'">'+esc(u.name)+'（価値◆'+unitValue(u)+'）</option>').join('')+'</select>'+
+      :(dupes.length?'<div class="row"><select id="marketUnit" class="inp">'+dupes.map(u=>'<option value="'+esc(u.id)+'">'+esc(u.name)+'（価値ジェム'+unitValue(u)+'）</option>').join('')+'</select>'+
        '<input id="marketPrice" class="inp" type="number" placeholder="価格ジェム" style="width:140px">'+
        '<button class="btn primary" id="marketList">出品する</button></div>'
        :'<p class="muted small">出品できる被りユニットがありません。</p>'))+
      '<div class="section">最近の取引</div>'+
      (feed.length?'<div class="contentsList">'+feed.slice(0,15).map(f=>{
-        if(f.type==='market'){const u=unitOf(f.unitId);return '<div>'+esc(f.from)+' → '+esc(f.to)+' : <b>'+esc(u?u.name:f.unitId)+'</b> ◆'+fmt(f.price)+'</div>';}
+        if(f.type==='market'){const u=unitOf(f.unitId);return '<div>'+esc(f.from)+' → '+esc(f.to)+' : <b>'+esc(u?u.name:f.unitId)+'</b> '+curHtml('gem',f.price)+'</div>';}
         const names=ids=>(ids||[]).map(id=>{const u=unitOf(id);return u?u.name:id;}).join(',');
         return '<div>'+esc(f.from)+' ⇄ '+esc(f.to)+' : '+esc(names(f.gave))+' / '+esc(names(f.received))+'</div>';}).join('')+'</div>'
       :'<p class="muted small">まだ取引がありません。</p>');
@@ -5234,11 +5284,11 @@ PANEL_RENDER.collection=function(body){
   const rewards=(S.catalog&&S.catalog.collectionRewards)||[];
   body.innerHTML='<div class="row"><span class="chip">収集 '+owned.length+' / '+all.length+'</span>'+
    '<button class="btn gold" id="colClaim">コレクション報酬を受け取る</button></div>'+
-   '<div class="section">報酬</div><div class="row">'+rewards.map(r=>'<span class="chip">'+r.count+'種: ●'+fmt(r.coins)+' ◆'+fmt(r.gems)+(((S.profile||{}).collectionClaimed||[]).includes(r.count)?' ✓':'')+'</span>').join('')+'</div>'+
+   '<div class="section">報酬</div><div class="row">'+rewards.map(r=>'<span class="chip">'+r.count+'種: '+curHtml('coin',r.coins)+' '+curHtml('gem',r.gems)+(((S.profile||{}).collectionClaimed||[]).includes(r.count)?' ✓':'')+'</span>').join('')+'</div>'+
    '<div class="section">図鑑</div><div class="grid">'+all.map(u=>{
      const own=ownedOf(u.id);
      return '<div class="ucard" style="cursor:default;'+(own?'':'opacity:.45')+'"><div class="face" style="background:linear-gradient(160deg,'+colorCss(lighten(unitColor(u),0.25))+','+colorCss(darken(unitColor(u),0.35))+')">'+esc(u.name.slice(0,1))+'</div>'+
-     '<div class="nm">'+(own?esc(u.name):'？？？')+'</div><div class="st">'+esc(rarityInfo(u.rarity).label)+'<br>攻撃 '+fmt(u.atk)+' HP '+fmt(u.hp)+'<br>価値 ◆'+unitValue(u)+((own&&own.shiny)?'<br>シャイニー':'')+'</div></div>';}).join('')+'</div>';
+     '<div class="nm">'+(own?esc(u.name):'？？？')+'</div><div class="st">'+esc(rarityInfo(u.rarity).label)+'<br>攻撃 '+fmt(u.atk)+' HP '+fmt(u.hp)+'<br>価値 '+curHtml('gem',unitValue(u))+((own&&own.shiny)?'<br>シャイニー':'')+'</div></div>';}).join('')+'</div>';
   $('colClaim').onclick=()=>act('claimCollection',{},'collection','コレクション報酬を受け取った');
 };
 
@@ -5330,7 +5380,7 @@ function showPullResults(results){
         esc((u.name||'?').slice(0,1))+'</div>'+
       '<div class="nm">'+esc(u.name)+'</div>'+
       '<div class="small" style="color:'+esc(ri.color)+';font-weight:800">'+esc(ri.label)+'</div>'+
-      (r.shards?'<div class="small muted">▲シャード +'+fmt(r.shards)+'</div>':'')+
+      (r.shards?'<div>'+curHtml('shard',r.shards,true)+'</div>':'')+
       '</div>';
   }).join('')+'</div>'+
   '<button class="btn primary" id="gachaOk" style="padding:12px 42px;font-size:16px">OK</button>';
