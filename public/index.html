@@ -670,7 +670,7 @@ body:not(.battleMode) #chatBox{top:58px;width:min(318px,37vw)}
     <button id="loginGo" class="btn primary big">ログイン</button>
     <button id="guestGo" class="btn big">ゲストでプレイ</button>
     <div id="connState">サーバーに接続中…</div>
-    <div id="releaseTag">v2026.12.26-phase3</div>
+    <div id="releaseTag">v2026.12.26-townfix</div>
   </div>
 </div>
 
@@ -689,9 +689,9 @@ function angLerp(a,b,t){let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.floor(Number(n)||0).toLocaleString('ja-JP');
 /* ===== Phase 0 基盤: リリース/プロトコル/機能フラグ/性能計測/遅延読み込み ===== */
-const RELEASE='2026.12.26-phase3';
+const RELEASE='2026.12.26-townfix';
 const PROTOCOL_VERSION=1;
-const FLAGS={perfOverlay:false,lazyModels:true,townLobby:true,worldMap:true};
+const FLAGS={perfOverlay:false,lazyModels:true,townLobby:true,worldMap:true,story:false};
 function flagOn(name){return !!FLAGS[name];}
 const PERF={t0:performance.now(),marks:{},fps:0,frames:0,lastFpsAt:performance.now()};
 function perfMark(name){PERF.marks[name]=Math.round(performance.now()-PERF.t0);}
@@ -745,7 +745,7 @@ const S={
   socket:null, catalog:null, profile:null, mySid:null,
   lobbyPlayers:[], battle:null, prevPhase:null, battleOverShown:false,
   selectedUnit:null, placing:null, selectedTower:null,
-  playSel:{stage:null,islandId:null,difficulty:null,roomCode:'',mode:'normal'},
+  playSel:{stage:null,islandId:null,storyChapter:null,difficulty:null,roomCode:'',mode:'normal'},
   trade:null, panel:null, camMode:'follow',
   settings:Object.assign({quality:'high',volume:0.7,bgm:true,se:true,sens:1,effects:1,dmgNumbers:true},
     JSON.parse(localStorage.getItem('neonSettings')||'{}')),
@@ -3035,7 +3035,7 @@ function buildLobby(){
   facilities.push({x:0,z:-26.5,r:6.2,label:'ワールドゲート（マップ）',action:'play',auto:true});
 
   /* summon gate / gacha (west) */
-  const gate=new THREE.Group();gate.position.set(-29,0,-6);gate.rotation.y=Math.PI/2.4;world.add(gate);
+  const gate=new THREE.Group();gate.position.set(-32,0,-2);gate.rotation.y=Math.PI/2;world.add(gate);
   addCyl(gate,0.55,0.8,7.5,-3.4,3.75,0,mat(0x312e81),8);
   addCyl(gate,0.55,0.8,7.5,3.4,3.75,0,mat(0x312e81),8);
   addSph(gate,0.62,-3.4,7.9,0,glowMat(0xa855f7));
@@ -3047,20 +3047,20 @@ function buildLobby(){
   gdisc.position.y=4.1;gate.add(gdisc);
   worldAnims.push(t=>{gring.rotation.z=-t*0.55;gdisc.material.opacity=0.26+Math.sin(t*2.6)*0.12;});
   addSign(gate,'召喚ゲート','#c084fc',6.6,0,9.3,0.3,0,'ガチャ');
-  colliders.push({x:-29,z:-6,r:3.4});
-  facilities.push({x:-26,z:-4.6,r:5.2,label:'召喚ゲート（ガチャ）',action:'gacha'});
+  colliders.push({x:-32,z:-2,r:3.4});
+  facilities.push({x:-27.5,z:-2,r:4.6,label:'召喚ゲート（ガチャ）',action:'gacha'});
 
   /* shop (east) */
-  building(29,-6,11,8,8.5,0x14304d,'ショップ','#fbbf24',-Math.PI/2.4,'ボックス / スキン');
-  facilities.push({x:25.6,z:-4.6,r:5.4,label:'ショップ',action:'shop'});
+  building(32,-14,10,7.5,8.5,0x14304d,'ショップ','#fbbf24',-Math.PI/2,'ボックス / スキン');
+  facilities.push({x:27.2,z:-14,r:4.8,label:'ショップ',action:'shop'});
   /* HQ / quests (northwest) */
-  const hq=building(-24,-24,10,9,15,0x16283f,'司令部','#38bdf8',Math.PI/4,'クエスト');
+  const hq=building(-27,-27,9,8,15,0x16283f,'司令部','#38bdf8',Math.PI/4,'クエスト');
   addCyl(hq,0.07,0.07,5,0,17.5,0,mat(0x64748b),6);
   const beacon=addSph(hq,0.3,0,20.1,0,glowMat(0xf43f5e));
   worldAnims.push(t=>{beacon.material=glowMat(Math.sin(t*4)>0?0xf43f5e:0x7f1d2d);});
-  facilities.push({x:-19.6,z:-19.6,r:5.6,label:'司令部（クエスト）',action:'quests'});
+  facilities.push({x:-22.4,z:-22.4,r:4.8,label:'司令部（クエスト）',action:'quests'});
   /* ranking hologram tower (northeast) */
-  const rt=new THREE.Group();rt.position.set(24,0,-24);world.add(rt);
+  const rt=new THREE.Group();rt.position.set(27,0,-27);world.add(rt);
   addCyl(rt,2.6,3.4,9,0,4.5,0,mat(0x1c2f4d),10);
   addCyl(rt,3.5,3.5,0.5,0,9.2,0,glowMat(0x0ea5e9),18);
   const holo=new THREE.Mesh(coneGeo(2.5,5.5,20),
@@ -3071,10 +3071,10 @@ function buildLobby(){
   worldAnims.push(t=>{trophy.rotation.y=t*1.4;trophy.position.y=13.6+Math.sin(t*1.8)*0.25;
     holo.material.opacity=0.15+Math.sin(t*2.4)*0.07;});
   addSign(rt,'ランキング','#38bdf8',6.4,0,7.4,3.1,-Math.PI/4);
-  colliders.push({x:24,z:-24,r:3.6});
-  facilities.push({x:20,z:-20,r:5.6,label:'ランキング塔',action:'ranking'});
+  colliders.push({x:27,z:-27,r:3.6});
+  facilities.push({x:22.4,z:-22.4,r:4.8,label:'ランキング塔',action:'ranking'});
   /* trade plaza (southeast) */
-  const tp=new THREE.Group();tp.position.set(24,0,15);world.add(tp);
+  const tp=new THREE.Group();tp.position.set(27,0,20);world.add(tp);
   const tplat=new THREE.Mesh(new THREE.CircleGeometry(6,36),
     new THREE.MeshLambertMaterial({color:xmas?0x22334f:0x1a2c4e}));
   tplat.rotation.x=-Math.PI/2;tplat.position.y=0.03;tp.add(tplat);
@@ -3087,28 +3087,27 @@ function buildLobby(){
   const scale1=addSph(tp,0.55,-1.8,3.6,0,glowMat(0x34d399));
   const scale2=addSph(tp,0.55,1.8,3.6,0,glowMat(0xfbbf24));
   worldAnims.push(t=>{scale1.position.y=3.6+Math.sin(t*2)*0.3;scale2.position.y=3.6-Math.sin(t*2)*0.3;});
-  colliders.push({x:20.4,z:11.6,r:0.7},{x:27.6,z:11.6,r:0.7});
-  facilities.push({x:24,z:15,r:6,label:'トレード広場（オンライン一覧）',action:'online'});
+  colliders.push({x:23.4,z:16.6,r:0.7},{x:30.6,z:16.6,r:0.7});
+  facilities.push({x:27,z:20,r:5.2,label:'トレード広場（オンライン一覧）',action:'online'});
   /* xmas tree / event (southwest) */
-  neonTree(-24,15,xmas?1.55:1.05,xmas);
-  addSign(world,xmas?'クリスマスイベント':'イベント',xmas?'#f43f5e':'#fbbf24',6.6,-24,xmas?11.4:8.2,15.4,Math.PI/5,
+  neonTree(-27,20,xmas?1.55:1.05,xmas);
+  addSign(world,xmas?'クリスマスイベント':'イベント',xmas?'#f43f5e':'#fbbf24',6.6,-27,xmas?11.4:8.2,20.4,Math.PI/5,
     xmas?'限定ボックス開催中':'');
-  facilities.push({x:-20.5,z:12.5,r:6,label:xmas?'クリスマスイベント':'イベント',action:'event'});
+  facilities.push({x:-23,z:17,r:5,label:xmas?'クリスマスイベント':'イベント',action:'event'});
   /* loadout / armory (south) */
-  building(13,29,10,7.5,7,0x1d2b4d,'編成庫','#22d3ee',Math.PI,'ユニット編成');
-  facilities.push({x:13,z:24.6,r:5.2,label:'編成庫（編成）',action:'loadout'});
-  building(-13,29,10,7.5,9.5,0x241d42,'バトルパス','#c084fc',Math.PI,'報酬を受け取る');
-  facilities.push({x:-13,z:24.6,r:5.2,label:'バトルパス',action:'pass'});
+  building(15,32,10,7.5,7,0x1d2b4d,'編成庫','#22d3ee',Math.PI,'ユニット編成');
+  facilities.push({x:15,z:27.4,r:4.8,label:'編成庫（編成）',action:'loadout'});
+  building(-15,32,10,7.5,9.5,0x241d42,'バトルパス','#c084fc',Math.PI,'報酬を受け取る');
+  facilities.push({x:-15,z:27.4,r:4.8,label:'バトルパス',action:'pass'});
 
   if(flagOn('townLobby'))buildTown(xmas);
 
   /* decorations */
-  [[-11,-11],[11,-11],[-11,11],[11,11],[-33,8],[33,8],[-8,-33],[8,-33],[-33,-20],[33,-20]]
+  [[-12,-12],[12,-12],[-12,12],[12,12],[-5,-21],[5,-21],[-21,5],[21,-5]]
     .forEach((p,i)=>lamp(p[0],p[1],[0x7dd3fc,0xf9a8d4,0xfde68a][i%3]));
-  crystal(-17,-2,1.5,0x22d3ee);crystal(17,3,1.2,0xa855f7);crystal(-4,20,1.1,0x34d399);
-  crystal(6,-17,1.3,0xf472b6);crystal(-19,22,1.0,0x38bdf8);crystal(31,22,1.4,0xfbbf24);
-  crystal(-35,-14,1.8,0x818cf8);crystal(35,-15,1.6,0x22d3ee);
-  neonTree(-35,26,0.9,xmas);neonTree(35,28,1.0,xmas);neonTree(-36,-30,1.1,xmas);neonTree(36,-32,0.9,xmas);
+  crystal(-17,-6,1.3,0x22d3ee);crystal(17,-6,1.2,0xa855f7);crystal(-6,17,1.0,0x34d399);
+  crystal(6,-17,1.2,0xf472b6);crystal(-17,12,1.0,0x38bdf8);crystal(17,12,1.1,0xfbbf24);
+  neonTree(-38,-38,0.9,xmas);neonTree(38,-38,0.9,xmas);neonTree(38,38,0.9,xmas);
   /* point lights (few) */
   [[0,7,-26,0xf472b6],[-26,7,-5,0xa855f7],[26,7,-5,0xfbbf24],[0,8,0,0x22d3ee]].forEach(L=>{
     const pl=new THREE.PointLight(L[3],0.85,34);pl.position.set(L[0],L[1],L[2]);world.add(pl);
@@ -3281,50 +3280,46 @@ function buildTown(xmas){
   });
 
   /* --- new facility buildings (walk-in entrances) --- */
-  townHouse(-29,10,Math.PI/2,10,9,0x1d2b4d,'クラン会館','#34d399');
-  facilities.push({x:-24.6,z:10,r:5.2,label:'クラン会館',action:'clan'});
-  townHouse(29,10,-Math.PI/2,10,8,0x2b2140,'マーケット','#fbbf24');
-  facilities.push({x:24.6,z:10,r:5.2,label:'マーケット',action:'market'});
-  townHouse(-16,-29,0,9,7.5,0x14304d,'郵便局','#38bdf8');
-  facilities.push({x:-16,z:-24.6,r:5.2,label:'郵便局（郵便）',action:'mail'});
-  townHouse(16,-29,0,9,8.5,0x241d42,'図鑑ホール','#a855f7');
-  facilities.push({x:16,z:-24.6,r:5.2,label:'図鑑ホール（図鑑）',action:'collection'});
-  townHouse(-29,-18,Math.PI/2,9,7,0x2b2a1c,'装備工房','#f59e0b');
-  facilities.push({x:-24.6,z:-18,r:5.2,label:'装備工房（装備）',action:'equipment'});
+  townHouse(-32,13,Math.PI/2,10,9,0x1d2b4d,'クラン会館','#34d399');
+  facilities.push({x:-27.2,z:13,r:4.8,label:'クラン会館',action:'clan'});
+  townHouse(32,1,-Math.PI/2,10,8,0x2b2140,'マーケット','#fbbf24');
+  facilities.push({x:27.2,z:1,r:4.8,label:'マーケット',action:'market'});
+  townHouse(-14,-32,0,9,7.5,0x14304d,'郵便局','#38bdf8');
+  facilities.push({x:-14,z:-27.4,r:4.8,label:'郵便局（郵便）',action:'mail'});
+  townHouse(14,-32,0,9,8.5,0x241d42,'図鑑ホール','#a855f7');
+  facilities.push({x:14,z:-27.4,r:4.8,label:'図鑑ホール（図鑑）',action:'collection'});
+  townHouse(-32,-16,Math.PI/2,9,7,0x2b2a1c,'装備工房','#f59e0b');
+  facilities.push({x:-27.2,z:-16,r:4.8,label:'装備工房（装備）',action:'equipment'});
 
   /* --- arena entrance + minigame plaza (places first, systems later) --- */
-  const arena=new THREE.Group();arena.position.set(0,0,33);world.add(arena);
+  const arena=new THREE.Group();arena.position.set(0,0,34);world.add(arena);
   [-3.6,3.6].forEach(px=>{addBox(arena,0.9,6,0.9,px,3,0,mat(0x2b2140));
-    addSph(arena,0.32,px,6.4,0,glowMat(0xf43f5e));colliders.push({x:px,z:33,r:0.8});});
+    addSph(arena,0.32,px,6.4,0,glowMat(0xf43f5e));colliders.push({x:px,z:34,r:0.8});});
   addBox(arena,8.4,1.0,0.9,0,5.9,0,mat(0x1c2f4d));
   addSign(arena,'アリーナ','#f43f5e',6.4,0,5.9,-0.52,Math.PI,'近日オープン');
-  facilities.push({x:0,z:29.5,r:4.6,label:'アリーナ入口（出撃）',action:'play'});
+  facilities.push({x:0,z:30.5,r:4.4,label:'アリーナ入口（出撃）',action:'play'});
   const mg=new THREE.Mesh(new THREE.CircleGeometry(5.6,30),
     new THREE.MeshLambertMaterial({color:xmas?0x22334f:0x1a2c4e}));
-  mg.rotation.x=-Math.PI/2;mg.position.set(-33,0.03,29);world.add(mg);
-  addSign(world,'ミニゲーム広場','#34d399',6.2,-33,6.4,29,Math.PI/4,'近日オープン');
-  addCyl(world,0.09,0.09,6,-33,3,29,mat(0x475569),8);
-  colliders.push({x:-33,z:29,r:0.5});
+  mg.rotation.x=-Math.PI/2;mg.position.set(-33,0.03,33);world.add(mg);
+  addSign(world,'ミニゲーム広場','#34d399',6.2,-33,6.4,33,Math.PI/4,'近日オープン');
+  addCyl(world,0.09,0.09,6,-33,3,33,mat(0x475569),8);
+  colliders.push({x:-33,z:33,r:0.5});
 
   /* --- street houses (deterministic row, no random layout) --- */
   const houses=[
-    [-18,-14,Math.PI/2,'ネオン横丁','#22d3ee',0x16283f,6.5],
-    [18,-14,-Math.PI/2,'武器屋','#f59e0b',0x2b2a1c,7.5],
-    [-18,20,Math.PI/2,'カフェ・ルナ','#f9a8d4',0x2b2140,6],
-    [18,20,-Math.PI/2,'道具屋','#34d399',0x14304d,7],
-    [-18,-24,Math.PI/2,'宿屋','#38bdf8',0x1d2b4d,8],
-    [18,26,-Math.PI/2,'工房','#a855f7',0x241d42,6.5],
-    [-36,2,Math.PI/2,'倉庫','#94a3b8',0x1e293b,7],
-    [36,2,-Math.PI/2,'交易所','#fbbf24',0x2b2140,8],
+    [-18,-18,Math.PI/4,'ネオン横丁','#22d3ee',0x16283f,6],
+    [18,-18,-Math.PI/4,'武器屋','#f59e0b',0x2b2a1c,6.5],
+    [-18,26,Math.PI/2,'カフェ・ルナ','#f9a8d4',0x2b2140,5.5],
+    [26,32,Math.PI,'道具屋','#34d399',0x14304d,6],
   ];
-  houses.slice(0,low?5:8).forEach(([x,z,ry,sign,col,body,h])=>
-    townHouse(x,z,ry,7.5,h,body,sign,col));
+  houses.slice(0,low?2:4).forEach(([x,z,ry,sign,col,body,h])=>
+    townHouse(x,z,ry,6.5,h,body,sign,col));
 
   /* --- market stalls flanking the south street --- */
-  townStall(-6.8,19.5,Math.PI/2,0xf43f5e,'屋台');
-  townStall(7.2,19.5,-Math.PI/2,0x0ea5e9,'屋台');
-  townStall(19,15.5,-Math.PI/2,0x34d399,'露店');
-  townStall(-19,15.5,Math.PI/2,0x38bdf8,'露店');
+  townStall(-7,17.5,Math.PI/2,0xf43f5e,'屋台');
+  townStall(7,17.5,-Math.PI/2,0x0ea5e9,'屋台');
+  townStall(-7,23.5,Math.PI/2,0x34d399,'露店');
+  townStall(7,23.5,-Math.PI/2,0x38bdf8,'露店');
 
   /* --- string lights across the south street --- */
   if(!low){
@@ -3338,15 +3333,15 @@ function buildTown(xmas){
   }
 
   /* --- NPCs --- */
-  townNpc(-5.2,17.8,Math.PI/2,0xdb2777,0xf9a8d4,'案内係ミオ');
-  townNpc(5.6,21.2,-Math.PI/2,0x0369a1,0x38bdf8,'屋台のケン');
-  townNpc(-22.5,10,Math.PI/2,0x047857,0x34d399,'クラン受付');
-  townNpc(22.5,10,-Math.PI/2,0xb45309,0xfbbf24,'商人ゴルド');
+  townNpc(-4.6,15.6,Math.PI/2,0xdb2777,0xf9a8d4,'案内係ミオ');
+  townNpc(4.8,20.4,-Math.PI/2,0x0369a1,0x38bdf8,'屋台のケン');
+  townNpc(-25.8,10.4,Math.PI/2,0x047857,0x34d399,'クラン受付');
+  townNpc(25.8,-1.6,-Math.PI/2,0xb45309,0xfbbf24,'商人ゴルド');
   townNpc(0,0,0,0x6d28d9,0xa855f7,'巡回ロボ',[-14,-6.2,14,-6.2]);
   townNpc(0,0,0,0x0f766e,0x2dd4bf,'配達員リン',[6.2,-16,6.2,10]);
 
   /* --- billboard with live ranking --- */
-  townBillboard(13.5,-13.5,-0.55,xmas);
+  townBillboard(21,6,-Math.PI/3,xmas).scale.setScalar(0.78);
 
   /* --- crosswalk stripes on the four roads --- */
   [[0,-12.5,0],[0,12.5,0],[-12.5,0,1],[12.5,0,1]].forEach(([x,z,side])=>{
@@ -4296,7 +4291,7 @@ function serverUrl(){
   const q=new URLSearchParams(location.search).get('server');
   return q||window.GAME_SERVER_URL||undefined;
 }
-const OP_EVENTS=new Set(['upgradeUnit','evolveUnit','pullGacha','openBox','exchangeGinger','exchangeSantaFarm','claimQuest','claimBattlePass','buySkin','redeemCode','claimMail','sendGift','claimAfk','claimCollection','claimBeginner','rollTrait','exchangeDupes','clanCreate','clanDonate','marketBuy','claimRankingReward','redeemInvite','pullEquipGacha','enhanceEquip','dismantleEquip','adminGrant','adminGrantChance','adminGrantRandom','adminMail']);
+const OP_EVENTS=new Set(['upgradeUnit','evolveUnit','pullGacha','openBox','exchangeGinger','exchangeSantaFarm','claimQuest','claimBattlePass','buySkin','redeemCode','claimMail','sendGift','claimAfk','claimCollection','claimBeginner','rollTrait','exchangeDupes','clanCreate','clanDonate','marketBuy','claimRankingReward','redeemInvite','pullEquipGacha','enhanceEquip','dismantleEquip','adminGrant','adminGrantChance','adminGrantRandom','adminMail','claimStoryReward']);
 function emitCb(event,payload){
   /* Phase 1: 通貨操作にはopIdを付け、二重送信・再送で二重付与/二重消費しない */
   if(OP_EVENTS.has(event)&&payload&&typeof payload==='object'&&!payload.opId)
@@ -4650,7 +4645,7 @@ function joinBattle(roomCode){
   const diffs=(S.catalog&&S.catalog.difficulties)||[];
   const stage=S.playSel.stage||(stages[0]&&stages[0].id);
   const difficulty=S.playSel.difficulty||(diffs[0]&&diffs[0].id);
-  return emitCb('enterBattle',{stage:stage,islandId:flagOn('worldMap')?(S.playSel.islandId||null):null,difficulty:difficulty,mode:S.playSel.mode||'normal',roomCode:roomCode||''})
+  return emitCb('enterBattle',{stage:stage,islandId:flagOn('worldMap')?(S.playSel.islandId||null):null,storyChapter:S.playSel.storyChapter||null,difficulty:difficulty,mode:S.playSel.mode||'normal',roomCode:roomCode||''})
     .then(res=>{
       if(res&&res.ok===false){toast(res.error||'バトルに入れませんでした');SE.error();return res;}
       closePanel();
@@ -4689,6 +4684,7 @@ const PANEL_TITLES={
   online:'オンライン <span class="accent">/ PLAYERS</span>',
   settings:'設定 <span class="accent">/ SETTINGS</span>',
   profile:'プロフィール <span class="accent">/ PROFILE</span>',
+  story:'ストーリー <span class="accent">/ STORY</span>',
   play:'ワールドマップ <span class="accent">/ WORLD MAP</span>',
   admin:'管理者 <span class="accent">/ ADMIN</span>',
   mail:'郵便 <span class="accent">/ MAIL</span>',
@@ -5660,7 +5656,8 @@ PANEL_RENDER.play=function(body){
         '</div>'+
         (un?'':'<div class="small" style="color:#fda4af">解放条件: '+esc(isl.unlockText||'')+'</div>')+
       '</div>';
-    })();
+    })()+
+    (flagOn('story')?'<div class="row" style="margin-top:12px"><button class="btn gold" id="goStory">ストーリー第1〜4章（会話＋章クリア報酬）</button></div>':'');
   }
   body.innerHTML=
     (islands.length?mapHtml:
@@ -5694,6 +5691,7 @@ PANEL_RENDER.play=function(body){
       '<button class="btn" id="spectateBtn"> 観戦する</button>'+
     '</div>'+
     '<p class="small muted" style="text-align:center">編成は左端の「編成」からいつでも変更できます。</p>';
+  const gs=$('goStory');if(gs)gs.onclick=()=>{SE.click();openPanel('story');};
   body.querySelectorAll('[data-island]').forEach(b=>{
     b.onclick=()=>{S.playSel.islandId=b.dataset.island;SE.click();renderPanel('play');};
   });
@@ -5711,6 +5709,7 @@ PANEL_RENDER.play=function(body){
     $('roomCodeInp').value=S.playSel.roomCode;SE.click();
   };
   $('enterBattleBtn').onclick=()=>{
+    S.playSel.storyChapter=null;
     S.playSel.roomCode=$('roomCodeInp').value.trim();
     joinBattle(S.playSel.roomCode);
   };
@@ -5722,6 +5721,41 @@ PANEL_RENDER.play=function(body){
       closePanel();if(S.mode!=='battle')enterBattleMode(null);toast('観戦中 ');
     });
   };
+};
+
+PANEL_RENDER.story=function(body){
+  const chapters=(S.catalog&&S.catalog.storyChapters)||[];
+  const prog=(S.profile&&S.profile.storyProgress)||{cleared:[],claimed:[]};
+  const islands=(S.catalog&&S.catalog.islands)||[];
+  body.innerHTML='<div class="section" style="margin-top:0">ストーリー ― 章を選んで出撃、Wave10クリアで章クリア（全20章予定、まず1〜4章）</div>'+
+    chapters.map(ch=>{
+      const isl=islands.find(i=>i.id===ch.islandId)||{};
+      const cleared=prog.cleared.includes(ch.id), claimed=prog.claimed.includes(ch.id);
+      const unlocked=ch.no<=1||prog.cleared.includes('ch'+(ch.no-1))||(S.profile&&S.profile.isAdmin);
+      return '<div class="questRow"><div class="grow">'+
+        '<div style="font-weight:900;font-size:16px">'+esc(ch.title)+
+        (cleared?' <span class="chip okChip">クリア済み</span>':unlocked?' <span class="chip">挑戦可能</span>':' <span class="chip lockChip">未解放</span>')+'</div>'+
+        '<div class="small muted">舞台: '+esc(isl.name||'')+'　報酬 '+curHtml('coin',ch.reward.coins)+' '+curHtml('gem',ch.reward.gems)+' XP'+ch.reward.xp+'</div>'+
+        '<div class="small muted" style="margin-top:4px">'+ch.lines.map(l=>esc(l[0])+'「'+esc(l[1])+'」').join('<br>')+'</div></div>'+
+        '<div style="display:flex;flex-direction:column;gap:8px">'+
+        '<button class="btn primary" data-story-go="'+esc(ch.id)+'"'+(unlocked?'':' disabled')+'>出撃</button>'+
+        (cleared&&!claimed?'<button class="btn gold" data-story-claim="'+esc(ch.id)+'">報酬を受け取る</button>':
+         claimed?'<button class="btn" disabled>受取済み</button>':'')+
+        '</div></div>';
+    }).join('')+
+    '<p class="small muted">第5章以降は順次追加。章クリアは協力プレイでも達成できる。</p>';
+  body.querySelectorAll('[data-story-go]').forEach(b=>{
+    b.onclick=()=>{
+      const ch=chapters.find(c=>c.id===b.dataset.storyGo);if(!ch)return;
+      S.playSel.storyChapter=ch.id;S.playSel.islandId=ch.islandId;S.playSel.mode='story';
+      showSimpleModal(esc(ch.title),ch.lines.map(l=>'<b>'+esc(l[0])+'</b>「'+esc(l[1])+'」').join('<br>'));
+      const ok=$('modalOk');
+      if(ok)ok.onclick=()=>{closeModal();joinBattle('');};
+    };
+  });
+  body.querySelectorAll('[data-story-claim]').forEach(b=>{
+    b.onclick=()=>act('claimStoryReward',{chapterId:b.dataset.storyClaim},'story','ストーリー報酬を受け取った！');
+  });
 };
 
 PANEL_RENDER.mail=function(body){

@@ -49,7 +49,7 @@ try:
         t0 = time.time()
         page.goto(f"http://127.0.0.1:{PORT}/?perf=1")
         page.wait_for_selector("#guestGo", timeout=15000)
-        check("login screen + release tag", "phase" in page.inner_text("#releaseTag"),
+        check("login screen + release tag", "2026" in page.inner_text("#releaseTag"),
               page.inner_text("#releaseTag"))
         page.wait_for_function("document.getElementById('connState').textContent.includes('接続済み')", timeout=15000)
         check("connected", True, f"{time.time()-t0:.1f}s")
@@ -83,6 +83,14 @@ try:
         # server must reject entering a locked island even if client is tampered
         rej = page.evaluate("emitCb('enterBattle',{islandId:'neon_abyss',difficulty:'easy',mode:'normal',roomCode:'LOCKTEST'})")
         check("locked island rejected by server", rej and rej.get("ok") is False and "未解放" in (rej.get("error") or ""), str(rej))
+        # Phase 4: story panel + locked chapter rejection
+        page.evaluate("openPanel('story')"); page.wait_for_timeout(700)
+        chapters = page.evaluate("document.querySelectorAll('[data-story-go]').length")
+        check("story chapters panel", chapters == 4, f"chapters={chapters}")
+        page.screenshot(path=SHOT + "/story.png")
+        rej2 = page.evaluate("emitCb('enterBattle',{storyChapter:'ch4',difficulty:'easy',mode:'story',roomCode:'STORYLOCK'})")
+        check("locked story chapter rejected", rej2 and rej2.get("ok") is False, str(rej2))
+        page.evaluate("openPanel('play')"); page.wait_for_timeout(500)
         # select first island and enter via map button
         page.click("[data-island='neon_meadow']")
         page.wait_for_timeout(400)

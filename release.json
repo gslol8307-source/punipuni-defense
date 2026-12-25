@@ -21,8 +21,8 @@
   "apps-script/index.html"
  ],
  "protocolVersion": 1,
- "release": "2026.12.26-phase3",
- "schemaVersion": 4,
+ "release": "2026.12.26-townfix",
+ "schemaVersion": 5,
  "serverFiles": [
   "server.js",
   "server/infra.js",
