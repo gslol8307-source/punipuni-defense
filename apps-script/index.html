@@ -426,6 +426,78 @@ h2.ptitle{text-shadow:0 2px 0 rgba(0,0,0,.6);font-size:24px}
   .placeCard{width:68px}
 }
 @media (max-width:760px){.railBtn{width:52px;height:50px}}
+
+/* ===== UI readability pass 2026-12-26 (currency / title / chat / rail / ground) ===== */
+#modeLabel{top:8px;left:8px;z-index:26;background:rgba(6,12,26,.9);border:2px solid #3a5f8f;
+  border-radius:14px;padding:7px 13px 6px;font-size:16px;line-height:1.15;color:#c9f2ff;
+  box-shadow:0 4px 0 rgba(0,0,0,.5),0 0 16px rgba(34,211,238,.25)}
+#modeLabel .sub{font-size:11.5px;color:#b9cdf0;margin-top:2px;letter-spacing:.22em}
+#topBar{top:8px;left:198px;gap:7px;flex-wrap:nowrap;max-width:calc(100vw - 330px);z-index:26}
+.cur{min-height:42px;padding:4px 15px 4px 6px;gap:8px;color:#fff;font-size:18px;font-weight:900;
+  letter-spacing:.02em;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px rgba(0,0,0,.7);
+  background:linear-gradient(180deg,#1d3050,#0a1526);border:2px solid #3a5f8f;
+  box-shadow:0 3px 0 rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.14)}
+.cur .ic{width:30px;height:30px;border:none;background:transparent;border-radius:0;flex:none}
+.cur .ic svg{width:30px;height:30px;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+.cur .curTxt{display:flex;flex-direction:column;line-height:1.05}
+.cur .curTxt small{font-size:9.5px;font-weight:800;letter-spacing:.14em;color:#a9c2e4}
+.cur .curTxt b{font-size:18px;font-weight:900}
+#profileBtn{min-height:42px;padding:4px 15px 4px 6px;gap:8px;font-size:15.5px;color:#fff;
+  background:linear-gradient(180deg,#23456e,#0f2138);border:2px solid var(--cyan);
+  box-shadow:0 3px 0 rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.16)}
+#profileBtn .lv{font-size:13px;font-weight:900;padding:4px 10px;border:1.5px solid #7dd3fc}
+#profName{max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fsBtn{top:8px;right:8px;padding:9px 13px;font-size:13.5px;background:rgba(6,12,26,.92);
+  border:2px solid #3a5f8f;box-shadow:0 3px 0 rgba(0,0,0,.5)}
+body:not(.battleMode) #chatBox{top:58px;width:min(318px,37vw)}
+#chatInp{padding:8px 13px;font-size:14.5px;border-radius:12px;color:#fff;
+  background:rgba(6,12,26,.92);border:2px solid #3a5f8f;box-shadow:0 3px 0 rgba(0,0,0,.45)}
+#chatInp::placeholder{color:#8fa8cc}
+#chatLog{font-size:13.5px;max-height:88px;background:rgba(6,12,26,.88);border:2px solid #2b4a73}
+#rail{top:74px;left:8px;gap:8px}
+.railBtn{width:76px;height:66px;font-size:12.5px;gap:3px;border-radius:16px;color:#fff;
+  border:2.5px solid rgba(255,255,255,.4)}
+.railBtn .ic{font-size:0;line-height:0}
+.railBtn .ic svg{width:27px;height:27px;display:block;filter:drop-shadow(0 2px 2px rgba(0,0,0,.55))}
+.railBtn .badge{min-width:21px;height:21px;font-size:12px;top:-6px;right:-6px;border:2px solid #fff}
+.touchBtn{font-size:14px;border-width:3px;box-shadow:0 5px 0 rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.2)}
+#jumpBtn{width:76px;height:76px}
+#interactBtn{width:66px;height:66px}
+#stickBase{border-color:#3a5f8f;box-shadow:0 5px 0 rgba(0,0,0,.45)}
+#stickKnob{background:linear-gradient(180deg,#1d4e63,#0d2438);border-color:#7dd3fc}
+.bstat{font-size:17px;padding:8px 16px;color:#fff;font-variant-numeric:tabular-nums}
+.placeCard .cost{font-size:13px}
+@media (max-height:540px){
+  #modeLabel{top:6px;left:6px;font-size:13px;padding:5px 10px 4px}
+  #modeLabel .sub{font-size:10px}
+  #topBar{top:6px;left:168px;gap:5px;max-width:calc(100vw - 290px)}
+  .cur{min-height:36px;padding:3px 11px 3px 5px;gap:6px}
+  .cur .ic,.cur .ic svg{width:25px;height:25px}
+  .cur .curTxt small{font-size:8.5px}
+  .cur .curTxt b{font-size:15.5px}
+  #profileBtn{min-height:36px;font-size:13.5px;padding:3px 11px 3px 5px}
+  #profName{max-width:96px}
+  body:not(.battleMode) #chatBox{top:48px;width:min(262px,35vw)}
+  #chatInp{padding:6px 10px;font-size:13.5px}
+  #chatLog{max-height:56px;font-size:12px}
+  #rail{top:62px;left:6px;gap:6px}
+  .railBtn{width:60px;height:54px;font-size:11px;border-radius:13px}
+  .railBtn .ic svg{width:22px;height:22px}
+  #fsBtn{top:6px;right:6px;padding:7px 10px;font-size:12px}
+  #jumpBtn{width:68px;height:68px}
+  #interactBtn{width:58px;height:58px}
+}
+@media (max-width:760px){
+  #modeLabel{font-size:12.5px;padding:5px 9px 4px}
+  #chatBox{top:8px;left:154px;right:96px;width:auto;transform:none}
+  body:not(.battleMode) #chatBox{top:8px;width:auto}
+  #topBar{top:56px;left:70px;flex-direction:column;align-items:flex-start;gap:6px;max-width:52vw}
+  .cur{min-height:36px}
+  .cur .curTxt b{font-size:15.5px}
+  #rail{top:56px;left:6px;gap:6px}
+  .railBtn{width:58px;height:54px;font-size:11px}
+  .railBtn .ic svg{width:22px;height:22px}
+}
 </style>
 </head>
 <body class="loginMode">
@@ -435,18 +507,18 @@ h2.ptitle{text-shadow:0 2px 0 rgba(0,0,0,.6);font-size:24px}
 <div id="modeLabel" class="hudEl hidden">NEON DEFENSE<span class="sub" id="modeSub">ロビー</span></div>
 
 <div id="topBar" class="hudEl hidden">
-  <span class="cur" title="コイン"><span class="ic" style="color:var(--gold)">●</span><span id="curCoins">0</span></span>
-  <span class="cur" title="ジェム"><span class="ic" style="color:var(--cyan)">◆</span><span id="curGems">0</span></span>
-  <span class="cur" title="シャード"><span class="ic" style="color:#c4b5fd">▲</span><span id="curShards">0</span></span>
-  <span class="cur hidden" id="curGingerWrap" title="ジンジャーブレッドToken"><span class="ic" style="color:#f59e0b">■</span><span id="curGinger">0</span></span>
+  <span class="cur" title="コイン"><span class="ic"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><radialGradient id="curCoinG" cx="35%" cy="30%" r="80%"><stop offset="0%" stop-color="#fff3b0"/><stop offset="45%" stop-color="#ffd23e"/><stop offset="100%" stop-color="#d97706"/></radialGradient></defs><circle cx="24" cy="24" r="20" fill="url(#curCoinG)" stroke="#92400e" stroke-width="3"/><circle cx="24" cy="24" r="14.5" fill="none" stroke="#b45309" stroke-width="2.4"/><path d="M24 14l3.1 6.3 6.9 1-5 4.9 1.2 6.8L24 29.8l-6.2 3.2L19 26.2l-5-4.9 6.9-1z" fill="#fff7d6" stroke="#b45309" stroke-width="1.6" stroke-linejoin="round"/></svg></span><span class="curTxt"><small>コイン</small><b id="curCoins">0</b></span></span>
+  <span class="cur" title="ジェム"><span class="ic"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="curGemG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a5f3fc"/><stop offset="55%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#0369a1"/></linearGradient></defs><path d="M14 6h20l9 12-19 24L5 18z" fill="url(#curGemG)" stroke="#075985" stroke-width="3" stroke-linejoin="round"/><path d="M5 18h38M14 6l10 12L34 6M24 18v24M14 6l-4 12M34 6l4 12" fill="none" stroke="#e0faff" stroke-width="2" stroke-linejoin="round"/><path d="M14 6h10l-6 12z" fill="rgba(255,255,255,.55)"/></svg></span><span class="curTxt"><small>ジェム</small><b id="curGems">0</b></span></span>
+  <span class="cur" title="シャード"><span class="ic"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="curShardG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ede9fe"/><stop offset="55%" stop-color="#a78bfa"/><stop offset="100%" stop-color="#6d28d9"/></linearGradient></defs><path d="M24 3l13 20-6 22H17L11 23z" fill="url(#curShardG)" stroke="#4c1d95" stroke-width="3" stroke-linejoin="round"/><path d="M24 3v42M11 23h26M24 23l-7 22M24 23l7 22" fill="none" stroke="#f5f3ff" stroke-width="2" stroke-linejoin="round"/><path d="M24 3l-8 20h8z" fill="rgba(255,255,255,.5)"/></svg></span><span class="curTxt"><small>シャード</small><b id="curShards">0</b></span></span>
+  <span class="cur hidden" id="curGingerWrap" title="ジンジャーブレッドToken"><span class="ic"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="curTokenG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fde68a"/><stop offset="55%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs><rect x="7" y="14" width="34" height="28" rx="4" fill="url(#curTokenG)" stroke="#78350f" stroke-width="3"/><rect x="4" y="7" width="40" height="10" rx="3" fill="#dc2626" stroke="#7f1d1d" stroke-width="2.6"/><path d="M24 7v35" stroke="#fff7ed" stroke-width="5"/><path d="M24 7c-7 0-10-3.4-8.6-6C17 1 21 3.4 24 7c3-3.6 7-6 8.6-6C34 3.6 31 7 24 7z" fill="#f87171" stroke="#7f1d1d" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="curTxt"><small>Token</small><b id="curGinger">0</b></span></span>
   <button id="profileBtn"><span class="lv" id="profLv">Lv1</span><span id="profName">-</span></button>
 </div>
 
 <nav id="rail" class="hudEl hidden">
-  <button class="railBtn" data-open="shop"><span class="ic">🛒</span>ショップ</button>
-  <button class="railBtn" data-open="loadout"><span class="ic">⚔️</span>編成</button>
-  <button class="railBtn" data-open="event"><span class="ic">🎄</span>イベント<span class="badge hidden" id="questBadge">!</span></button>
-  <button class="railBtn hidden" id="adminBtn" data-open="admin"><span class="ic">👑</span>管理者</button>
+  <button class="railBtn" data-open="shop"><span class="ic"><svg viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h6l4.5 24h22L42 14H13"/><circle cx="17" cy="40" r="3.6" fill="#fff" stroke="none"/><circle cx="35" cy="40" r="3.6" fill="#fff" stroke="none"/><path d="M19 21h15M20.5 27h12"/></svg></span>ショップ</button>
+  <button class="railBtn" data-open="loadout"><span class="ic"><svg viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6l24 24M38 6L14 30"/><path d="M10 6l-2 8 8-2M38 6l2 8-8-2"/><path d="M30 34l6 6M18 34l-6 6"/><circle cx="38.5" cy="42.5" r="3"/><circle cx="9.5" cy="42.5" r="3"/></svg></span>編成</button>
+  <button class="railBtn" data-open="event"><span class="ic"><svg viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 4l9 13h-6l8 11H13l8-11h-6z" fill="rgba(255,255,255,.25)"/><path d="M24 28v9M17 43h14M24 37v6"/><circle cx="24" cy="16" r="2.6" fill="#fde68a" stroke="none"/><circle cx="19" cy="24" r="2.2" fill="#fca5a5" stroke="none"/><circle cx="29" cy="24" r="2.2" fill="#93c5fd" stroke="none"/></svg></span>イベント<span class="badge hidden" id="questBadge">!</span></button>
+  <button class="railBtn hidden" id="adminBtn" data-open="admin"><span class="ic"><svg viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 36l-2-20 12 8L24 10l8 14 12-8-2 20z" fill="rgba(255,255,255,.3)"/><path d="M7 42h34"/><circle cx="24" cy="30" r="2.8" fill="#fde68a" stroke="none"/></svg></span>管理者</button>
 </nav>
 
 <div id="battleHud" class="hudEl hidden">
@@ -816,7 +888,7 @@ function nameTag(name,isAdmin,color){
   g.textAlign='center';g.textBaseline='middle';
   g.font='800 40px "Segoe UI","Hiragino Sans",sans-serif';
   g.fillStyle=isAdmin?'#fde68a':'#ffffff';
-  g.fillText((isAdmin?'👑 ':'')+name,192,50,352);
+  g.fillText((isAdmin?'★ ':'')+name,192,50,352);
   const tx=new THREE.CanvasTexture(cv);tx.encoding=THREE.sRGBEncoding;
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,depthWrite:false}));
   sp.scale.set(2.1,0.53,1);return sp;
@@ -2622,14 +2694,14 @@ function groundTexture(base,line,xmas){
   g.fillStyle=base;g.fillRect(0,0,256,256);
   g.strokeStyle=line;g.lineWidth=2;
   g.strokeRect(1,1,254,254);
-  g.fillStyle=xmas?'rgba(255,255,255,0.5)':'rgba(56,189,248,0.10)';
+  g.fillStyle=xmas?'rgba(219,234,254,0.30)':'rgba(56,189,248,0.10)';
   for(let i=0;i<40;i++)g.fillRect(Math.random()*256,Math.random()*256,3,3);
   const tx=new THREE.CanvasTexture(cv);
   tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.encoding=THREE.sRGBEncoding;
   return tx;
 }
 function makeGround(size,xmas,centerX,centerZ){
-  const tx=groundTexture(xmas?'#93b4da':'#101a30',xmas?'#93c5fd':'#1e3a5f',xmas);
+  const tx=groundTexture(xmas?'#22345a':'#101a30',xmas?'#425f8a':'#1e3a5f',xmas);
   tx.repeat.set(size/4,size/4);
   const m=new THREE.Mesh(new THREE.PlaneGeometry(size,size),
     new THREE.MeshLambertMaterial({map:tx}));
@@ -2638,7 +2710,7 @@ function makeGround(size,xmas,centerX,centerZ){
 }
 function road(x,z,w,d,ry,color){
   const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),
-    new THREE.MeshLambertMaterial({color:color||0x16233f}));
+    new THREE.MeshLambertMaterial({color:color||0x101f38}));
   m.rotation.x=-Math.PI/2;if(ry)m.rotation.z=ry;
   m.position.set(x,0.015,z);world.add(m);
   const edge=new THREE.Mesh(new THREE.PlaneGeometry(w,0.14),
@@ -2715,7 +2787,7 @@ function stars(){
   g.setAttribute('position',new THREE.BufferAttribute(pos,3));
   const p=new THREE.Points(g,new THREE.PointsMaterial({color:0xcfe9ff,size:1.1,sizeAttenuation:false,transparent:true,opacity:0.85}));
   world.add(p);
-  const moon=addSph(world,7,-70,62,-120,mat(0xf1f5ff,0xdbeafe,0.7));
+  const moon=addSph(world,5.5,-86,72,-140,mat(0xb9d4ee,0x7fb2dd,0.35));
   moon.scale.z=0.25;
 }
 function cityRing(xmas){
@@ -2769,7 +2841,7 @@ function buildLobby(){
   stars();cityRing(xmas);
   /* plaza + roads */
   const plaza=new THREE.Mesh(new THREE.CircleGeometry(11,40),
-    new THREE.MeshLambertMaterial({color:xmas?0xa9c2e0:0x182a4a}));
+    new THREE.MeshLambertMaterial({color:xmas?0x24365a:0x182a4a}));
   plaza.rotation.x=-Math.PI/2;plaza.position.y=0.02;world.add(plaza);
   const plazaRing=new THREE.Mesh(new THREE.RingGeometry(10.6,11.05,48),
     new THREE.MeshBasicMaterial({color:0x22d3ee,transparent:true,opacity:0.8,side:THREE.DoubleSide}));
@@ -2845,7 +2917,7 @@ function buildLobby(){
   /* trade plaza (southeast) */
   const tp=new THREE.Group();tp.position.set(24,0,15);world.add(tp);
   const tplat=new THREE.Mesh(new THREE.CircleGeometry(6,36),
-    new THREE.MeshLambertMaterial({color:xmas?0xe2e8f0:0x1a2c4e}));
+    new THREE.MeshLambertMaterial({color:xmas?0x22334f:0x1a2c4e}));
   tplat.rotation.x=-Math.PI/2;tplat.position.y=0.03;tp.add(tplat);
   [-3.6,3.6].forEach(x=>{
     addBox(tp,0.7,5.4,0.7,x,2.7,-3.4,mat(0x274060));
@@ -3713,8 +3785,8 @@ function renderTowerPanel(){
     (tw.aoe?'　AoE '+esc(tw.aoe):'')+(tw.farm?'<br>生成 ●'+fmt(tw.farm)+'/Wave':'')+
     ((tw.equip&&tw.equip.length)?'<br>装備: '+tw.equip.map(e=>esc(e.icon||'')+esc(e.name)+' Lv'+esc(e.lv)).join(' / '):'')+'</div>'+
     (mine
-      ?'<div class="row"><button class="btn primary small" data-branch="power">⚔️攻撃強化</button>'+
-       '<button class="btn small" data-branch="range">🎯射程強化</button>'+
+      ?'<div class="row"><button class="btn primary small" data-branch="power">◆攻撃強化</button>'+
+       '<button class="btn small" data-branch="range">◎射程強化</button>'+
        '<button class="btn small" data-branch="speed">⚡速度強化</button></div>'+
        '<div class="row" style="margin-top:6px">'+
        '<button class="btn danger small" id="twSell">売却</button>'+
@@ -3764,8 +3836,8 @@ function renderPlaceBar(){
   });
   if(!loadout.length)html+='<span class="bstat small">編成が空です（ロビーの編成から設定）</span>';
   const waveLabel=phase==='build'
-    ?'⏩ スキップ'+(prepLeft!==null?'（あと'+prepLeft+'秒）':'')
-    :(phase==='over'?'終了':'⚔️ WAVE中…');
+    ?'▶▶ スキップ'+(prepLeft!==null?'（あと'+prepLeft+'秒）':'')
+    :(phase==='over'?'終了':'◆ WAVE中…');
   html+='<div id="waveBtns">'+
     '<button class="btn primary" id="startWaveBtn"'+(phase==='build'?'':' disabled')+'>'+waveLabel+'</button>'+
     '<button class="btn" id="speedBtn">'+speed+'倍速 ⇄</button>'+' '+
@@ -3792,7 +3864,7 @@ function showGameOver(win,state){
   const wrap=$('modalWrap');
   const div=document.createElement('div');
   div.className='overlay';div.id='gameOver';
-  div.innerHTML='<div class="sheet"><h2>'+(win?'🏆 VICTORY!':'💀 GAME OVER')+'</h2>'+
+  div.innerHTML='<div class="sheet"><h2>'+(win?'★ VICTORY!':'✕ GAME OVER')+'</h2>'+
     '<p class="muted">到達 WAVE: <b style="color:var(--text)">'+esc(state.wave||0)+(state.finalWave?' / '+esc(state.finalWave):'')+'</b><br>モード: '+esc(state.mode||'normal')+'　報酬は自動で付与されました</p>'+
     '<div class="row" style="justify-content:center;margin-top:16px">'+
     '<button class="btn primary" id="goLobby">ロビーへ戻る</button>'+
@@ -4044,7 +4116,7 @@ function connect(forcePolling){
   sk.on('tradeDone',data=>{
     S.trade=null;closeModal();
     const received=(data&&data.received)||[];
-    showSimpleModal('🤝 トレード成立！',
+    showSimpleModal('◆ トレード成立！',
       received.length
         ?'受け取ったユニット:<br>'+received.map(id=>{
             const u=unitOf(id);return '<b>'+esc(u?u.name:id)+'</b>';}).join('<br>')
@@ -4079,7 +4151,7 @@ function onAuth(res,silent){
     if(b.coins)parts.push('● コイン +'+fmt(b.coins));
     if(b.gems)parts.push('◆ ジェム +'+fmt(b.gems));
     if(b.ginger)parts.push('■ Token +'+fmt(b.ginger));
-    showSimpleModal('🎁 ログインボーナス（'+esc(b.day||1)+'日目）',
+    showSimpleModal('◆ ログインボーナス（'+esc(b.day||1)+'日目）',
       parts.join('<br>')||'ボーナスを受け取りました');
     SE.gacha();
   }else if(first){
@@ -4096,7 +4168,7 @@ function updateProfileUI(){
   $('curGingerWrap').classList.toggle('hidden',!xmas&&!(p.ginger>0));
   $('curGinger').textContent=fmt(p.ginger);
   $('profLv').textContent='Lv'+(p.level||1);
-  $('profName').textContent=(p.isAdmin?'👑 ':'')+(p.displayName||'-');
+  $('profName').textContent=(p.isAdmin?'★ ':'')+(p.displayName||'-');
   $('adminBtn').classList.toggle('hidden',!p.isAdmin);
   const claimable=(p.quests||[]).some(q=>!q.claimed&&(q.progress||0)>=(q.target||1));
   $('questBadge').classList.toggle('hidden',!claimable);
@@ -4186,7 +4258,7 @@ const PANEL_TITLES={
   collection:'図鑑 <span class="accent">/ COLLECTION</span>',
   equipment:'装備 <span class="accent">/ EQUIPMENT</span>',
 };
-const PANEL_NAV=[['quests','📜 クエスト'],['pass','🎟️ パス'],['ranking','🏆 ランキング'],['mail','📬 郵便'],['clan','🛡️ クラン'],['market','🤝 トレード広場'],['collection','📖 図鑑'],['equipment','⚔️ 装備'],['online','👥 オンライン'],['settings','⚙️ 設定']];
+const PANEL_NAV=[['quests','◆ クエスト'],['pass','◆ パス'],['ranking','★ ランキング'],['mail','◆ 郵便'],['clan','◆ クラン'],['market','◆ トレード広場'],['collection','◆ 図鑑'],['equipment','◆ 装備'],['online','◆ オンライン'],['settings','◆ 設定']];
 function renderPanelNav(name){
   const nav=$('panelNav');
   if(!['shop','loadout','event','quests','pass','ranking','online','settings','profile','mail','clan','market','collection','equipment'].includes(name)){
@@ -4385,7 +4457,7 @@ PANEL_RENDER.loadout=function(body){
          '<div class="small" style="color:'+esc(rarityInfo(sel.rarity).color)+';font-weight:800">'+
            esc(rarityInfo(sel.rarity).label)+'　'+roleTags(sel).join(' / ')+'</div>'+
          '<div class="small muted" style="line-height:1.8;margin:6px 0">'+
-           'Lv '+selSt.lv+'　進化 ★'+selSt.evo+'　所持 ×'+((selOwn&&selOwn.count)||0)+((selOwn&&selOwn.shiny)?'　✨シャイニー':'')+((selOwn&&selOwn.trait)?'　特性:'+esc(traitName(selOwn.trait)):'')+'　価値 ◆'+unitValue(sel)+'<br>'+
+           'Lv '+selSt.lv+'　進化 ★'+selSt.evo+'　所持 ×'+((selOwn&&selOwn.count)||0)+((selOwn&&selOwn.shiny)?'　シャイニー':'')+((selOwn&&selOwn.trait)?'　特性:'+esc(traitName(selOwn.trait)):'')+'　価値 ◆'+unitValue(sel)+'<br>'+
            '攻撃 <b style="color:var(--text)">'+fmt(selSt.atk)+'</b>　HP <b style="color:var(--text)">'+fmt(selSt.hp)+'</b><br>'+
            '射程 '+esc(sel.range||'-')+'　攻撃速度 '+esc(sel.rate||'-')+'　コスト ●'+fmt(sel.cost)+
            (sel.aoe?'<br>AoE範囲 '+esc(sel.aoe):'')+
@@ -4404,7 +4476,7 @@ PANEL_RENDER.loadout=function(body){
            '<button class="btn gold small" id="loUpgrade">強化（▲シャード）</button>'+
            '<button class="btn small" id="loEvolve" style="border-color:#c084fc;color:#e9d5ff">進化</button>'+
            '<button class="btn small" id="loTrait">特性ロール ▲10</button>'+
-           '<button class="btn small primary" id="loEquip">⚔️ 装備</button>'+
+           '<button class="btn small primary" id="loEquip">◆ 装備</button>'+
            '<button class="btn small" id="loFav">'+(((p.favorites||[]).includes(sel.id))?'★お気に入り':'☆お気に入り')+'</button>'+
          '</div>'+
          '<div class="small muted" style="margin-top:6px">所持シャード ▲'+fmt(p.shards)+'</div>'
@@ -4466,7 +4538,7 @@ PANEL_RENDER.gacha=function(body){
   const pity=(S.profile&&S.profile.pity);
   body.innerHTML=
     '<div style="text-align:center;padding:6px 0 2px">'+
-      '<div style="font-size:44px">🌀</div>'+
+      '<div style="font-size:44px">◎</div>'+
       '<div style="font-weight:900;font-size:20px;letter-spacing:.1em">ユニット召喚</div>'+
       (pu?'<div style="margin-top:8px"><span class="chip" style="color:var(--gold);border-color:var(--gold)">PICKUP</span> '+
         '<b style="color:'+esc(rarityInfo(pu.rarity).color)+'">'+esc(pu.name)+'</b>'+
@@ -4532,14 +4604,14 @@ PANEL_RENDER.shop=function(body){
   body.innerHTML=
     '<div class="row"><span class="chip">◆ ジェム '+fmt(p.gems)+'</span>'+
     '<span class="chip">■ Token '+fmt(p.ginger)+'</span>'+
-    '<span class="chip">🎫 ボックスチケット '+fmt(p.boxTickets)+'</span></div>'+
+    '<span class="chip">◆ ボックスチケット '+fmt(p.boxTickets)+'</span></div>'+
     '<div class="section">⚡ Lightning Box</div>'+
     boxCardHtml(boxes.lightning,'◆ジェム',boxes.lightning&&boxes.lightning.priceGems)+
     '<div class="section">■ ジンジャーブレッドToken交換</div>'+
     '<div class="boxCard"><div class="muted small" style="margin-bottom:10px">ジェムをクリスマスイベント用Tokenに交換します。</div>'+
     '<div class="row"><input id="exCount" class="inp" type="number" min="1" value="10" style="width:130px">'+
     '<button class="btn gold" id="exGo">交換する</button></div></div>'+
-    '<div class="section">🎟️ コード入力</div>'+
+    '<div class="section">◆ コード入力</div>'+
     '<div class="boxCard"><div class="row"><input id="codeInp" class="inp" placeholder="コード（例 NEONSTART）" style="width:220px">'+
     '<button class="btn gold" id="codeGo">受け取る</button></div>'+
     '<div class="small muted" style="margin-top:6px">配布コードを入力すると報酬がもらえます。</div></div>'+
@@ -4549,18 +4621,18 @@ PANEL_RENDER.shop=function(body){
     '<input id="giftCoins" class="inp" type="number" placeholder="コイン" style="width:110px">'+
     '<input id="giftGems" class="inp" type="number" placeholder="ジェム" style="width:110px">'+
     '<button class="btn primary" id="giftGo">ギフト送信</button></div></div>'+
-    '<div class="section">⚔️ 装備クレート</div>'+
+    '<div class="section">◆ 装備クレート</div>'+
     '<div class="boxCard"><h3>装備ガチャ</h3>'+
     '<div class="muted small">武器・防具・アクセサリーを入手してキャラに装備。攻撃・HP・射程などが上がる。</div>'+
     '<div class="row" style="margin-top:10px"><button class="btn gold" id="goEquip">装備画面へ</button></div></div>'+
-    '<div class="section">👕 アバタースキン</div>'+
+    '<div class="section">◆ アバタースキン</div>'+
     (skins.length
       ?'<div class="grid">'+skins.map(sk=>{
           const owned=ownedSkins.includes(sk.id)||p.skin===sk.id;
           const price=sk.priceGems!=null?sk.priceGems:(sk.price!=null?sk.price:sk.cost);
           return '<div class="ucard" style="cursor:default">'+
             '<div class="face" style="background:linear-gradient(160deg,'+
-              colorCss(lighten(skinColor(sk.id),0.3))+','+colorCss(darken(skinColor(sk.id),0.35))+')">👕</div>'+
+              colorCss(lighten(skinColor(sk.id),0.3))+','+colorCss(darken(skinColor(sk.id),0.35))+')">◆</div>'+
             '<div class="nm">'+esc(sk.name||sk.id)+'</div>'+
             '<div class="st">'+(owned?(p.skin===sk.id?'装備中':'所持中'):'◆ '+fmt(price))+'</div>'+
             '<div style="margin-top:8px">'+
@@ -4644,7 +4716,7 @@ PANEL_RENDER.equipment=function(body){
     '<span class="chip">▲ シャード '+fmt(p.shards)+'</span>'+
     '<span class="chip">装備 '+items.length+' 個</span>'+
     '<span class="chip">天井まであと '+Math.max(0,(g.pityAt||30)-(p.equipPity||0))+' 回</span></div>'+
-    '<div class="section">🎁 装備クレート（ガチャ）</div>'+
+    '<div class="section">◆ 装備クレート（ガチャ）</div>'+
     '<div class="boxCard"><div class="row">'+
     '<button class="btn primary" id="eqPull1" style="padding:12px 22px">1回 ●'+fmt(g.cost)+'</button>'+
     '<button class="btn gold" id="eqPull10" style="padding:12px 22px">10連 ●'+fmt(g.tenCost)+'</button></div>'+
@@ -4706,25 +4778,25 @@ PANEL_RENDER.event=function(body){
   const table=(S.catalog&&S.catalog.loginBonusTable)||[];
   body.innerHTML=
     (xmas
-      ?'<div style="text-align:center;font-size:30px">🎄✨</div>'+
+      ?'<div style="text-align:center;font-size:30px">▲</div>'+
        '<p style="text-align:center" class="muted">クリスマスイベント開催中！限定ユニットを手に入れよう。</p>'
       :'<p class="muted">現在開催中の季節イベントはありません。</p>')+
     '<div class="row"><span class="chip">■ Token '+fmt(p.ginger)+'</span>'+
     '<span class="chip">連続ログイン '+esc(p.loginStreak||0)+' 日</span></div>'+
     (xmasStage
-      ?'<div class="section">🎄 クリスマス限定ステージ</div>'+
+      ?'<div class="section">▲ クリスマス限定ステージ</div>'+
        '<div class="boxCard"><h3>'+esc(xmasStage.name)+'</h3>'+
        '<div class="muted small">'+esc(xmasStage.desc||'')+'</div>'+
        '<button class="btn primary" id="goXmasStage" style="margin-top:10px">このステージへ出撃</button></div>'
       :'')+
-    '<div class="section">🎅 イベント交換所</div>'+
+    '<div class="section">★ イベント交換所</div>'+
     '<div class="boxCard"><h3>Santa Farm（限定）</h3>'+
     '<div class="muted small">Christmas / ファーム：Waveごとにコイン+150→300→550→950→1500→2000・設置●300・最大3個・トレード可</div>'+
     '<div class="row" style="margin-top:10px"><span class="chip">必要 ■15000 Token</span>'+
     '<button class="btn gold" id="santaFarmGo"'+(((p.units||{}).santa_farm)?' disabled':'')+'>'+(((p.units||{}).santa_farm)?'所持中':'交換する')+'</button></div></div>'+
-    '<div class="section">🎁 Xmas Box</div>'+
+    '<div class="section">◆ Xmas Box</div>'+
     boxCardHtml(boxes.xmas,'■Token',boxes.xmas&&boxes.xmas.priceGinger)+
-    '<div class="section">📅 ログインボーナス</div>'+
+    '<div class="section">◆ ログインボーナス</div>'+
     (table.length
       ?'<div class="bonusGrid">'+table.map((b,i)=>{
           const day=b.day||i+1;
@@ -4843,7 +4915,7 @@ PANEL_RENDER.ranking=function(body){
       body.innerHTML='<p class="muted">ランキングデータがありません。</p>';return;
     }
     body.innerHTML='<div class="row" style="margin-bottom:10px"><button class="btn gold" id="rankReward">週間ランキング報酬を受け取る</button></div><table class="rank"><tr><th>順位</th><th>プレイヤー</th><th>最高WAVE</th><th>レベル</th></tr>'+
-      list.map((r,i)=>'<tr><td>'+(i===0?'👑':i+1)+'</td><td><b>'+esc(r.displayName)+'</b></td>'+
+      list.map((r,i)=>'<tr><td>'+(i===0?'★':i+1)+'</td><td><b>'+esc(r.displayName)+'</b></td>'+
         '<td>'+esc(r.bestWave||0)+'</td><td>Lv'+esc(r.level||1)+'</td></tr>').join('')+
       '</table>';
     const rb=$('rankReward');if(rb)rb.onclick=()=>act('claimRankingReward',{},'ranking','ランキング報酬を受け取った');
@@ -4904,7 +4976,7 @@ PANEL_RENDER.profile=function(body){
   body.innerHTML=
     '<div class="row"><span class="chip">ID: '+esc(p.id||'-')+'</span>'+
     (p.isGuest?'<span class="chip">ゲスト</span>':'')+
-    (p.isAdmin?'<span class="chip" style="color:var(--gold)">👑 管理者</span>':'')+
+    (p.isAdmin?'<span class="chip" style="color:var(--gold)">★ 管理者</span>':'')+
     (p.title?'<span class="chip">'+esc(p.title)+'</span>':'')+'</div>'+
     '<div class="section">表示名</div>'+
     '<div class="row"><input id="dispNameInp" class="inp" maxlength="16" style="width:240px" value="'+esc(p.displayName||'')+'">'+
@@ -4995,7 +5067,7 @@ PANEL_RENDER.online=function(body){
       ?list.map(pl=>{
           const me=pl.sid===S.mySid;
           return '<div class="questRow"><div class="grow">'+
-            '<div style="font-weight:800">'+(pl.isAdmin?'👑 ':'')+esc(pl.displayName||'Player')+
+            '<div style="font-weight:800">'+(pl.isAdmin?'★ ':'')+esc(pl.displayName||'Player')+
             (me?' <span class="chip">自分</span>':'')+'</div>'+
             '<div class="small muted">'+esc(pl.id||'')+'</div></div>'+
             (me?'':'<button class="btn small primary" data-invite="'+esc(pl.sid)+'">バトルに招待</button>'+
@@ -5041,7 +5113,7 @@ PANEL_RENDER.play=function(body){
       stages.map(st=>{
         const isXmas=/xmas|christmas|クリスマス/i.test(String(st.id)+' '+(st.name||''));
         return '<button class="stageCard'+(S.playSel.stage===st.id?' sel':'')+'" data-stage="'+esc(st.id)+'">'+
-          '<div class="nm">'+(isXmas?'🎄 ':'')+esc(st.name)+
+          '<div class="nm">'+(isXmas?'▲ ':'')+esc(st.name)+
           (cleared.includes(st.id)?' <span style="color:var(--ok)">✓</span>':'')+'</div>'+
           '<div class="small muted" style="margin-top:4px">'+esc(st.desc||'')+'</div></button>';
       }).join('')+
@@ -5063,7 +5135,7 @@ PANEL_RENDER.play=function(body){
       '<button class="btn" id="roomGen">ランダム生成</button></div>'+
     '<div class="row" style="margin-top:20px;justify-content:center">'+
       '<button class="btn primary" id="enterBattleBtn" style="padding:15px 44px;font-size:18px">▶ 出撃する</button>'+' '+
-      '<button class="btn" id="spectateBtn">👀 観戦する</button>'+
+      '<button class="btn" id="spectateBtn"> 観戦する</button>'+
     '</div>'+
     '<p class="small muted" style="text-align:center">編成は左端の「編成」からいつでも変更できます。</p>';
   body.querySelectorAll('[data-stage]').forEach(b=>{
@@ -5088,7 +5160,7 @@ PANEL_RENDER.play=function(body){
     if(!S.playSel.roomCode){toast('観戦するルームコードを入力してね');return;}
     emitCb('enterBattle',{stage:S.playSel.stage,difficulty:S.playSel.difficulty,mode:S.playSel.mode||'normal',roomCode:S.playSel.roomCode,spectate:true}).then(res=>{
       if(res&&res.ok===false){toast(res.error||'観戦できない');SE.error();return;}
-      closePanel();if(S.mode!=='battle')enterBattleMode(null);toast('観戦中 👀');
+      closePanel();if(S.mode!=='battle')enterBattleMode(null);toast('観戦中 ');
     });
   };
 };
@@ -5109,7 +5181,7 @@ PANEL_RENDER.clan=function(body){
     if(S.panel!=='clan')return;
     const members=(res&&res.members)||[];const clans=(res&&res.clans)||[];
     body.innerHTML=(res&&res.clanName
-      ?'<div class="section" style="margin-top:0">🛡️ '+esc(res.clanName)+'</div>'+
+      ?'<div class="section" style="margin-top:0">◆ '+esc(res.clanName)+'</div>'+
        members.map(m=>'<div class="questRow"><div class="grow"><b>'+esc(m.displayName)+'</b> <span class="muted small">Lv'+esc(m.level)+'</span></div><span class="chip">貢献 '+esc(m.contrib)+'</span></div>').join('')+
        '<div class="row" style="margin-top:12px"><button class="btn gold" id="clanDonate">100コイン寄付（貢献+10）</button>'+
        '<button class="btn danger" id="clanLeave">脱退</button></div>'
@@ -5132,7 +5204,7 @@ PANEL_RENDER.market=function(body){
     if(S.panel!=='market')return;
     const list=(res&&res.listings)||[];const feed=(res&&res.feed)||[];
     const dupes=Object.values(units()).filter(u=>ownedOf(u.id)&&ownedOf(u.id).count>=2);
-    body.innerHTML='<div class="section" style="margin-top:0">🤝 トレード広場（ブース出品）</div>'+
+    body.innerHTML='<div class="section" style="margin-top:0">◆ トレード広場（ブース出品）</div>'+
      '<p class="small muted">被りユニットをジェムで出品できます。価値は目安です。直接トレードはオンライン一覧から申請（二段階確認あり）。</p>'+
      (list.length?list.map(l=>{const u=unitOf(l.unitId)||{name:l.unitId,rarity:'common'};
        return '<div class="questRow"><div class="grow"><b>'+esc(u.name)+'</b> <span class="small" style="color:'+esc(rarityInfo(u.rarity).color)+'">'+esc(rarityInfo(u.rarity).label)+'</span>'+
@@ -5166,7 +5238,7 @@ PANEL_RENDER.collection=function(body){
    '<div class="section">図鑑</div><div class="grid">'+all.map(u=>{
      const own=ownedOf(u.id);
      return '<div class="ucard" style="cursor:default;'+(own?'':'opacity:.45')+'"><div class="face" style="background:linear-gradient(160deg,'+colorCss(lighten(unitColor(u),0.25))+','+colorCss(darken(unitColor(u),0.35))+')">'+esc(u.name.slice(0,1))+'</div>'+
-     '<div class="nm">'+(own?esc(u.name):'？？？')+'</div><div class="st">'+esc(rarityInfo(u.rarity).label)+'<br>攻撃 '+fmt(u.atk)+' HP '+fmt(u.hp)+'<br>価値 ◆'+unitValue(u)+((own&&own.shiny)?'<br>✨シャイニー':'')+'</div></div>';}).join('')+'</div>';
+     '<div class="nm">'+(own?esc(u.name):'？？？')+'</div><div class="st">'+esc(rarityInfo(u.rarity).label)+'<br>攻撃 '+fmt(u.atk)+' HP '+fmt(u.hp)+'<br>価値 ◆'+unitValue(u)+((own&&own.shiny)?'<br>シャイニー':'')+'</div></div>';}).join('')+'</div>';
   $('colClaim').onclick=()=>act('claimCollection',{},'collection','コレクション報酬を受け取った');
 };
 
@@ -5187,7 +5259,7 @@ function showInvite(fromName,roomCode){
   const div=document.createElement('div');
   div.className='overlay';
   div.innerHTML='<div class="sheet" style="width:min(440px,94vw);text-align:center">'+
-    '<h2>⚔️ バトル招待</h2>'+
+    '<h2>◆ バトル招待</h2>'+
     '<p><b>'+esc(fromName||'プレイヤー')+'</b> から招待が届きました</p>'+
     '<p class="muted">ルームコード: <b style="color:var(--text)">'+esc(roomCode||'')+'</b></p>'+
     '<div class="row" style="justify-content:center;margin-top:16px">'+
@@ -5211,7 +5283,7 @@ function doPull(event,payload){
   closeModal();
   const div=document.createElement('div');
   div.className='overlay';div.id='gachaOverlay';
-  div.innerHTML='<div id="gachaGate">🌀</div>'+
+  div.innerHTML='<div id="gachaGate">◎</div>'+
     '<div style="font-weight:900;letter-spacing:.2em;color:#a5f3fc">召喚中…</div>';
   $('modalWrap').appendChild(div);
   SE.gacha();
@@ -5242,9 +5314,9 @@ function showPullResults(results){
   let html='';
   if(featuredUnit){
     const u=unitOf(featuredUnit.unitId);
-    html+='<div id="featuredBanner">✨ PICKUP '+(u?esc(u.name):'')+' ✨</div>';
+    html+='<div id="featuredBanner"> PICKUP '+(u?esc(u.name):'')+' </div>';
   }else if(hasHigh){
-    html+='<div id="featuredBanner">✨ 高レアリティ出現！ ✨</div>';
+    html+='<div id="featuredBanner"> 高レアリティ出現！ </div>';
   }
   html+='<div id="gachaResults">'+results.map((r,i)=>{
     const u=unitOf(r.unitId)||{name:r.unitId,rarity:r.rarity};
@@ -5275,7 +5347,7 @@ function showTradeIncoming(fromSid,fromName){
   const div=document.createElement('div');
   div.className='overlay';
   div.innerHTML='<div class="sheet" style="width:min(440px,94vw);text-align:center">'+
-    '<h2>🤝 トレード申請</h2>'+
+    '<h2>◆ トレード申請</h2>'+
     '<p><b>'+esc(fromName||'プレイヤー')+'</b> からトレードの申請が届きました</p>'+
     '<div class="row" style="justify-content:center;margin-top:16px">'+
     '<button class="btn primary" id="tradeAccept">受諾する</button>'+
@@ -5320,7 +5392,7 @@ function renderTrade(){
   closeModal();
   const div=document.createElement('div');
   div.className='overlay';
-  div.innerHTML='<div class="sheet"><h2>🤝 トレード</h2>'+
+  div.innerHTML='<div class="sheet"><h2>◆ トレード</h2>'+
     '<div class="tradeCols">'+
       '<div class="tradeSide"><h4>あなた</h4>'+
         (myOffer.length?myOffer.map((id,i)=>offerItemHtml(id,'mine',i)).join('')
