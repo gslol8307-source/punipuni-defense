@@ -22,7 +22,7 @@ ok('migration v1->v2 preserves owned data', () => {
   };
   const before = JSON.stringify({ coins: a.coins, gems: a.gems, shards: a.shards, units: a.units, loadout: a.loadout });
   profile.ensureData(a, 'tester1');
-  assert.strictEqual(a.schemaVersion, 3);
+  assert.strictEqual(a.schemaVersion, 4);
   assert.deepStrictEqual(a.flagsSeen, {});
   const after = JSON.stringify({ coins: a.coins, gems: a.gems, shards: a.shards, units: a.units, loadout: a.loadout });
   // units gain trait/shiny defaults only; core fields must match
@@ -109,8 +109,35 @@ ok('migration v2->v3 adds ledger fields, preserves balances', () => {
   const a = { id: 'old1', schemaVersion: 2, flagsSeen: {}, migratedV2: true, coins: 777, gems: 5, shards: 1, ginger: 2,
     units: { vector: { lv: 2, count: 1, evo: 0 } }, loadout: ['vector'] };
   profile.ensureData(a, 'old1');
-  assert.strictEqual(a.schemaVersion, 3);
+  assert.strictEqual(a.schemaVersion, 4);
   assert.deepStrictEqual(a.ledgerRecent, []); assert.deepStrictEqual(a.processedOps, {});
   assert.strictEqual(a.coins, 777); assert.strictEqual(a.gems, 5);
+});
+
+ok('world map islands + unlock rules (Phase 3)', () => {
+  assert.ok(catalog.ISLANDS.filter(i => !i.event).length >= 10);
+  const isl = id => catalog.ISLAND_MAP[id];
+  assert.strictEqual(catalog.islandUnlocked(isl('neon_meadow'), { level: 1, clearedIslands: [] }), true);
+  assert.strictEqual(catalog.islandUnlocked(isl('crystal_bay'), { level: 1, clearedIslands: [] }), false);
+  assert.strictEqual(catalog.islandUnlocked(isl('crystal_bay'), { level: 1, clearedIslands: ['neon_meadow'] }), true);
+  assert.strictEqual(catalog.islandUnlocked(isl('crystal_bay'), { level: 4, clearedIslands: [] }), true);
+  assert.strictEqual(catalog.islandUnlocked(isl('neon_abyss'), { level: 3, clearedIslands: ['neon_meadow'] }), false);
+  assert.strictEqual(catalog.islandUnlocked(isl('neon_abyss'), { level: 3, clearedIslands: [], isAdmin: true }), true);
+  const c = catalog.catalogPayload();
+  assert.strictEqual(c.islands.length, catalog.ISLANDS.length);
+  assert.ok(c.islands.every(i => i.unlockText && i.recLv && i.rewardMul));
+  assert.strictEqual(infra.flagOn('worldMap'), true);
+});
+ok('migration v3->v4 island progress from clearedStages, balances intact', () => {
+  const a = { id: 'old3', schemaVersion: 3, flagsSeen: {}, ledgerRecent: [], processedOps: {}, pendingTx: null,
+    migratedV2: true, coins: 999, gems: 7, clearedStages: ['meadow', 'snow'],
+    units: { vector: { lv: 3, count: 2, evo: 0 } }, loadout: ['vector'] };
+  profile.ensureData(a, 'old3');
+  assert.strictEqual(a.schemaVersion, 4);
+  assert.deepStrictEqual(a.islandProgress.cleared.sort(), ['frost_sector', 'neon_meadow']);
+  assert.strictEqual(a.coins, 999); assert.strictEqual(a.gems, 7);
+  const snap = JSON.stringify(a);
+  profile.ensureData(a, 'old3');
+  assert.strictEqual(JSON.stringify(a), snap);
 });
 console.log(`\n${pass} tests PASS`);

@@ -13,8 +13,8 @@ function emitCb(event,payload){
     let done=false;
     const timer=setTimeout(()=>{if(!done){done=true;resolve({ok:false,error:'応答なし'});pingCheck();}},12000);
     const cb=res=>{if(!done){done=true;clearTimeout(timer);resolve(res||{ok:true});}};
-    if(payload===undefined)S.socket.emit(event,cb);
-    else S.socket.emit(event,payload,cb);
+    /* payload省略時も必ずオブジェクトを送る（省略するとサーバー側でackがpayload扱いになり応答が返らない） */
+    S.socket.emit(event,payload===undefined?{}:payload,cb);
   });
 }
 let connectGen=0;
@@ -99,6 +99,7 @@ function connect(forcePolling){
     const roomCode=(S.battle&&S.battle.roomCode)||S.playSel.roomCode||'';
     if(S.battle){
       if(S.battle.stage)S.playSel.stage=S.battle.stage;
+      if(S.battle.islandId)S.playSel.islandId=S.battle.islandId;
       if(S.battle.difficulty)S.playSel.difficulty=S.battle.difficulty;
     }
     const after=()=>{
@@ -328,7 +329,7 @@ function enterBattleMode(state){
   S.battleOverShown=false;S.prevPhase=null;lastPlaceBarKey='';
   closePanel();closeModal();
   clearRemotes();clearBattleEntities();
-  if(state&&state.path)buildBattleArena(state.path,state.stage);
+  if(state&&state.path)buildBattleArena(state.path,state.stage,state.islandId);
   const b=bounds;
   player.pos.set((b.minX+b.maxX)/2,0,b.maxZ-3);
   player.vel.set(0,0,0);player.ry=Math.PI;cam.yaw=0;
@@ -356,7 +357,7 @@ function joinBattle(roomCode){
   const diffs=(S.catalog&&S.catalog.difficulties)||[];
   const stage=S.playSel.stage||(stages[0]&&stages[0].id);
   const difficulty=S.playSel.difficulty||(diffs[0]&&diffs[0].id);
-  return emitCb('enterBattle',{stage:stage,difficulty:difficulty,mode:S.playSel.mode||'normal',roomCode:roomCode||''})
+  return emitCb('enterBattle',{stage:stage,islandId:flagOn('worldMap')?(S.playSel.islandId||null):null,difficulty:difficulty,mode:S.playSel.mode||'normal',roomCode:roomCode||''})
     .then(res=>{
       if(res&&res.ok===false){toast(res.error||'バトルに入れませんでした');SE.error();return res;}
       closePanel();

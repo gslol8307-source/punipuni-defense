@@ -10,7 +10,7 @@ const PANEL_TITLES={
   online:'オンライン <span class="accent">/ PLAYERS</span>',
   settings:'設定 <span class="accent">/ SETTINGS</span>',
   profile:'プロフィール <span class="accent">/ PROFILE</span>',
-  play:'バトル出撃 <span class="accent">/ PLAY</span>',
+  play:'ワールドマップ <span class="accent">/ WORLD MAP</span>',
   admin:'管理者 <span class="accent">/ ADMIN</span>',
   mail:'郵便 <span class="accent">/ MAIL</span>',
   clan:'クラン <span class="accent">/ CLAN</span>',
@@ -596,13 +596,17 @@ PANEL_RENDER.event=function(body){
   const table=(S.catalog&&S.catalog.loginBonusTable)||[];
   body.innerHTML=
     (xmas
-      ?'<div style="text-align:center;font-size:30px">▲</div>'+
+      ?'<div style="text-align:center"><svg viewBox="0 0 120 92" width="96" height="74" aria-hidden="true">'
+       +'<path d="M60 4l16 24H68l18 26H70l20 28H30L50 54H34l18-26h-8z" fill="#15803d" stroke="#052e16" stroke-width="2.5" stroke-linejoin="round"/>'
+       +'<rect x="54" y="80" width="12" height="10" fill="#92400e"/>'
+       +'<circle cx="60" cy="26" r="4" fill="#facc15"/><circle cx="48" cy="48" r="4" fill="#ef4444"/><circle cx="72" cy="48" r="4" fill="#38bdf8"/><circle cx="42" cy="70" r="4" fill="#f472b6"/><circle cx="78" cy="70" r="4" fill="#facc15"/><circle cx="60" cy="62" r="4" fill="#ffffff"/>'
+       +'<path d="M60 0l2.4 5 5.4.6-4 3.7 1.1 5.3L60 11.8l-4.9 2.8 1.1-5.3-4-3.7 5.4-.6z" fill="#fde68a" stroke="#b45309"/></svg></div>'+
        '<p style="text-align:center" class="muted">クリスマスイベント開催中！限定ユニットを手に入れよう。</p>'
       :'<p class="muted">現在開催中の季節イベントはありません。</p>')+
     '<div class="row"><span class="chip">'+curHtml('token',p.ginger)+'</span>'+
     '<span class="chip">連続ログイン '+esc(p.loginStreak||0)+' 日</span></div>'+
     (xmasStage
-      ?'<div class="section">▲ クリスマス限定ステージ</div>'+
+      ?'<div class="section">クリスマス限定ステージ</div>'+
        '<div class="boxCard"><h3>'+esc(xmasStage.name)+'</h3>'+
        '<div class="muted small">'+esc(xmasStage.desc||'')+'</div>'+
        '<button class="btn primary" id="goXmasStage" style="margin-top:10px">このステージへ出撃</button></div>'
@@ -631,7 +635,7 @@ PANEL_RENDER.event=function(body){
   const sf=$('santaFarmGo');if(sf)sf.onclick=()=>act('exchangeSantaFarm',{},'event','Santa Farmを交換した！');
   const go=$('goXmasStage');
   if(go)go.onclick=()=>{
-    S.playSel.stage=xmasStage.id;
+    S.playSel.stage=xmasStage.id;S.playSel.islandId='xmas_island';
     openPanel('play');
   };
 };
@@ -768,7 +772,7 @@ PANEL_RENDER.settings=function(body){
     b.onclick=()=>{
       S.settings.quality=b.dataset.quality;saveSettings();applyQuality();
       if(S.mode==='lobby')buildLobby();
-      else if(S.battle)buildBattleArena(S.battle.path,S.battle.stage);
+      else if(S.battle)buildBattleArena(S.battle.path,S.battle.stage,S.battle.islandId);
       SE.click();renderPanel('settings');
     };
   });
@@ -926,10 +930,61 @@ PANEL_RENDER.online=function(body){
 PANEL_RENDER.play=function(body){
   const stages=(S.catalog&&S.catalog.stages)||[];
   const diffs=(S.catalog&&S.catalog.difficulties)||[];
+  const islands=(flagOn('worldMap')&&S.catalog&&S.catalog.islands)||[];
   if(!S.playSel.stage&&stages[0])S.playSel.stage=stages[0].id;
   if(!S.playSel.difficulty&&diffs[0])S.playSel.difficulty=diffs[0].id;
   const cleared=(S.profile&&S.profile.clearedStages)||[];
+  const prog=(S.profile&&S.profile.islandProgress)||{cleared:[],bestWave:{}};
+  const myLv=(S.profile&&S.profile.level)||1;
+  const isAdmin=!!(S.profile&&S.profile.isAdmin);
+  const islUnlocked=isl=>{
+    if(isAdmin||isl.event||isl.no<=1)return true;
+    const prev=islands.find(i=>i.no===isl.no-1);
+    return (prev&&prog.cleared.includes(prev.id))||myLv>=isl.recLv+2;
+  };
+  let selIsland=null,mapHtml='';
+  if(islands.length){
+    if(!S.playSel.islandId||!islands.some(i=>i.id===S.playSel.islandId))S.playSel.islandId='neon_meadow';
+    selIsland=islands.find(i=>i.id===S.playSel.islandId);
+    S.playSel.stage=selIsland.stage;
+    const route=islands.filter(i=>!i.event).sort((a,b)=>a.no-b.no);
+    const pts=route.map(i=>i.x+','+i.y).join(' ');
+    const lockSvg='<svg viewBox="0 0 24 24" class="islLock" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" fill="#0f172a" stroke="#e2e8f0" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="#e2e8f0" stroke-width="2.4"/></svg>';
+    mapHtml=
+    '<div class="section" style="margin-top:0">ワールドマップ ― 島を選んで出撃（制圧 '+prog.cleared.filter(id=>id!=='xmas_island').length+' / 12）</div>'+
+    '<div class="worldMap">'+
+      '<svg class="wmRoute" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+
+        '<polyline points="'+pts+'" fill="none" stroke="rgba(125,211,252,.55)" stroke-width="0.7" stroke-dasharray="2.2 1.6" stroke-linecap="round"/>'+
+      '</svg>'+
+      islands.map(isl=>{
+        const un=islUnlocked(isl), done=prog.cleared.includes(isl.id), sel=selIsland.id===isl.id;
+        return '<button class="islNode'+(sel?' sel':'')+(un?'':' locked')+(done?' done':'')+'" data-island="'+esc(isl.id)+'" '+
+          'style="left:'+isl.x+'%;top:'+isl.y+'%;--isl:'+esc(isl.color)+'" title="'+esc(isl.name)+'">'+
+          '<span class="islDot">'+(un?(isl.event?'★':isl.no):lockSvg)+'</span>'+
+          '<span class="islName">'+esc(isl.name)+(done?' ✓':'')+'</span></button>';
+      }).join('')+
+    '</div>'+
+    (function(){
+      const isl=selIsland,un=islUnlocked(isl),done=prog.cleared.includes(isl.id);
+      const best=prog.bestWave[isl.id]||0;
+      return '<div class="islDetail" style="--isl:'+esc(isl.color)+'">'+
+        '<div class="islDetailHead"><span class="islBadge">'+(isl.event?'EVENT':'島 '+isl.no)+'</span>'+
+        '<b>'+esc(isl.name)+'</b><span class="muted small">'+esc(isl.theme)+'</span>'+
+        (done?'<span class="chip okChip">制圧済み</span>':un?'<span class="chip">出撃可能</span>':'<span class="chip lockChip">未解放</span>')+'</div>'+
+        '<div class="small muted">'+esc(isl.desc)+'</div>'+
+        '<div class="islStats">'+
+          '<span>推奨 <b>Lv'+isl.recLv+'</b></span>'+
+          '<span>敵HP <b>×'+isl.hpMul+'</b></span>'+
+          '<span>報酬 <b>×'+isl.rewardMul+'</b></span>'+
+          '<span>敵傾向 <b>'+esc(isl.bias.label)+'</b></span>'+
+          (best?'<span>最高 <b>Wave'+best+'</b></span>':'')+
+        '</div>'+
+        (un?'':'<div class="small" style="color:#fda4af">解放条件: '+esc(isl.unlockText||'')+'</div>')+
+      '</div>';
+    })();
+  }
   body.innerHTML=
+    (islands.length?mapHtml:
     '<div class="section" style="margin-top:0">ステージ選択</div>'+
     '<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">'+
       stages.map(st=>{
@@ -939,7 +994,7 @@ PANEL_RENDER.play=function(body){
           (cleared.includes(st.id)?' <span style="color:var(--ok)">✓</span>':'')+'</div>'+
           '<div class="small muted" style="margin-top:4px">'+esc(st.desc||'')+'</div></button>';
       }).join('')+
-    '</div>'+
+    '</div>')+
     '<div class="section">モード</div>'+
     '<div class="diffRow">'+((S.catalog&&S.catalog.modes)||[{id:'normal',name:'通常'}]).map(m=>
       '<button class="diffBtn'+((S.playSel.mode||'normal')===m.id?' sel':'')+'" data-mode="'+esc(m.id)+'">'+esc(m.name)+
@@ -956,10 +1011,13 @@ PANEL_RENDER.play=function(body){
       'placeholder="空欄で新規ルーム" value="'+esc(S.playSel.roomCode||'')+'">'+
       '<button class="btn" id="roomGen">ランダム生成</button></div>'+
     '<div class="row" style="margin-top:20px;justify-content:center">'+
-      '<button class="btn primary" id="enterBattleBtn" style="padding:15px 44px;font-size:18px">▶ 出撃する</button>'+' '+
+      '<button class="btn primary" id="enterBattleBtn" style="padding:15px 44px;font-size:18px">'+(selIsland&&!islUnlocked(selIsland)?'未解放の島':'▶ '+(selIsland?esc(selIsland.name)+'へ出撃':'出撃する'))+'</button>'+' '+
       '<button class="btn" id="spectateBtn"> 観戦する</button>'+
     '</div>'+
     '<p class="small muted" style="text-align:center">編成は左端の「編成」からいつでも変更できます。</p>';
+  body.querySelectorAll('[data-island]').forEach(b=>{
+    b.onclick=()=>{S.playSel.islandId=b.dataset.island;SE.click();renderPanel('play');};
+  });
   body.querySelectorAll('[data-stage]').forEach(b=>{
     b.onclick=()=>{S.playSel.stage=b.dataset.stage;SE.click();renderPanel('play');};
   });
@@ -980,7 +1038,7 @@ PANEL_RENDER.play=function(body){
   $('spectateBtn').onclick=()=>{
     S.playSel.roomCode=$('roomCodeInp').value.trim();
     if(!S.playSel.roomCode){toast('観戦するルームコードを入力してね');return;}
-    emitCb('enterBattle',{stage:S.playSel.stage,difficulty:S.playSel.difficulty,mode:S.playSel.mode||'normal',roomCode:S.playSel.roomCode,spectate:true}).then(res=>{
+    emitCb('enterBattle',{stage:S.playSel.stage,islandId:flagOn('worldMap')?(S.playSel.islandId||null):null,difficulty:S.playSel.difficulty,mode:S.playSel.mode||'normal',roomCode:S.playSel.roomCode,spectate:true}).then(res=>{
       if(res&&res.ok===false){toast(res.error||'観戦できない');SE.error();return;}
       closePanel();if(S.mode!=='battle')enterBattleMode(null);toast('観戦中 ');
     });

@@ -9,7 +9,7 @@ const fmt=n=>Math.floor(Number(n)||0).toLocaleString('ja-JP');
 /* ===== Phase 0 基盤: リリース/プロトコル/機能フラグ/性能計測/遅延読み込み ===== */
 const RELEASE='__RELEASE__';
 const PROTOCOL_VERSION=__PROTOCOL_VERSION__;
-const FLAGS={perfOverlay:false,lazyModels:true,townLobby:true};
+const FLAGS={perfOverlay:false,lazyModels:true,townLobby:true,worldMap:true};
 function flagOn(name){return !!FLAGS[name];}
 const PERF={t0:performance.now(),marks:{},fps:0,frames:0,lastFpsAt:performance.now()};
 function perfMark(name){PERF.marks[name]=Math.round(performance.now()-PERF.t0);}
@@ -63,7 +63,7 @@ const S={
   socket:null, catalog:null, profile:null, mySid:null,
   lobbyPlayers:[], battle:null, prevPhase:null, battleOverShown:false,
   selectedUnit:null, placing:null, selectedTower:null,
-  playSel:{stage:null,difficulty:null,roomCode:'',mode:'normal'},
+  playSel:{stage:null,islandId:null,difficulty:null,roomCode:'',mode:'normal'},
   trade:null, panel:null, camMode:'follow',
   settings:Object.assign({quality:'high',volume:0.7,bgm:true,se:true,sens:1,effects:1,dmgNumbers:true},
     JSON.parse(localStorage.getItem('neonSettings')||'{}')),

@@ -1,8 +1,8 @@
 'use strict';
 /* NEON DEFENSE profile/migration (Phase 0 split from server.js) */
-const { RARITIES, RARITY_HP, DUP_SHARDS, UNIT_ROWS, PLACE_LIMITS, UNITS, STARTERS, GACHA_RATES, GACHA, BOXES, STAGES, STAGE_MAP, DIFFICULTIES, DIFF_MAP, LOGIN_BONUS_TABLE, SKINS, QUESTS, ACHS, BP_TIERS, MODES, MODE_MAP, TRAITS, TRAIT_MAP, EQUIP_SLOTS, EQUIP_SLOT_LABEL, EQUIP_DEFS, EQUIP_MAP, EQUIP_GACHA, EQUIP_DISMANTLE, EQUIP_MAX_LV, equipScaledStats, equipBonus, grantEquip, CODES, COLLECTION_REWARDS, BEGINNER, challengeMod, OLD_UNIT_MAP, unitStats, pickupNow, catalogPayload } = require('./catalog');
+const { RARITIES, RARITY_HP, DUP_SHARDS, UNIT_ROWS, PLACE_LIMITS, UNITS, STARTERS, GACHA_RATES, GACHA, BOXES, STAGES, STAGE_MAP, ISLANDS, ISLAND_MAP, DIFFICULTIES, DIFF_MAP, LOGIN_BONUS_TABLE, SKINS, QUESTS, ACHS, BP_TIERS, MODES, MODE_MAP, TRAITS, TRAIT_MAP, EQUIP_SLOTS, EQUIP_SLOT_LABEL, EQUIP_DEFS, EQUIP_MAP, EQUIP_GACHA, EQUIP_DISMANTLE, EQUIP_MAX_LV, equipScaledStats, equipBonus, grantEquip, CODES, COLLECTION_REWARDS, BEGINNER, challengeMod, OLD_UNIT_MAP, unitStats, pickupNow, catalogPayload } = require('./catalog');
 const ADMIN_ID = String(process.env.ADMIN_ID || 'nubi2079').toLowerCase();
-const CURRENT_SCHEMA_VERSION = 3;
+const CURRENT_SCHEMA_VERSION = 4;
 // ===== アカウントデータ補完・移行 =====
 function todayJST() { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); }
 function weekKeyJST() {
@@ -20,12 +20,12 @@ function levelFromXp(xp) { return Math.floor(Math.sqrt(Math.max(0, xp || 0) / 10
 function xpForLevel(lv) { return 100 * (lv - 1) * (lv - 1); }
 function titleFor(a) {
   const lv = levelFromXp(a.xp);
-  if ((a.bestWave || 0) >= 20) return '👑 ヴォイドを砕く者';
-  if (lv >= 15) return '🌌 レジェンド・コマンダー';
-  if (lv >= 10) return '⭐ ベテラン・コマンダー';
-  if (lv >= 5) return '🛡️ 要塞の守護者';
-  if (lv >= 2) return '🔰 ルーキー・ディフェンダー';
-  return '🪖 新兵';
+  if ((a.bestWave || 0) >= 20) return 'ヴォイドを砕く者';
+  if (lv >= 15) return 'レジェンド・コマンダー';
+  if (lv >= 10) return 'ベテラン・コマンダー';
+  if (lv >= 5) return '要塞の守護者';
+  if (lv >= 2) return 'ルーキー・ディフェンダー';
+  return '新兵';
 }
 function migrateProfile(a) {
   /* schemaVersionマイグレーション（追加のみ・削除/改名禁止）。
@@ -42,6 +42,18 @@ function migrateProfile(a) {
     if (!a.processedOps || typeof a.processedOps !== 'object') a.processedOps = {};
     if (!('pendingTx' in a)) a.pendingTx = null;
     a.schemaVersion = 3;
+  }
+  if (a.schemaVersion < 4) {
+    /* v3 -> v4 (Phase 3): ワールドマップ進行の器を追加。既存クリア記録から初期移行するだけ。 */
+    if (!a.islandProgress || typeof a.islandProgress !== 'object') a.islandProgress = { cleared: [], bestWave: {} };
+    if (!Array.isArray(a.islandProgress.cleared)) a.islandProgress.cleared = [];
+    if (!a.islandProgress.bestWave || typeof a.islandProgress.bestWave !== 'object') a.islandProgress.bestWave = {};
+    const stageToIsland = { meadow: 'neon_meadow', desert: 'ember_dune', snow: 'frost_sector' };
+    for (const st of (Array.isArray(a.clearedStages) ? a.clearedStages : [])) {
+      const isl = stageToIsland[st];
+      if (isl && !a.islandProgress.cleared.includes(isl)) a.islandProgress.cleared.push(isl);
+    }
+    a.schemaVersion = 4;
   }
   return a;
 }
@@ -96,6 +108,13 @@ function ensureData(a, key) {
   if (!a.loadout.length) a.loadout = STARTERS.filter(id => a.units[id]).concat(Object.keys(a.units)).slice(0, 4);
   if (!Array.isArray(a.clearedStages)) a.clearedStages = [];
   a.clearedStages = [...new Set(a.clearedStages.filter(id => STAGE_MAP[id]))];
+  if (!a.islandProgress || typeof a.islandProgress !== 'object') a.islandProgress = { cleared: [], bestWave: {} };
+  if (!Array.isArray(a.islandProgress.cleared)) a.islandProgress.cleared = [];
+  a.islandProgress.cleared = [...new Set(a.islandProgress.cleared.filter(id => ISLAND_MAP[id]))];
+  if (!a.islandProgress.bestWave || typeof a.islandProgress.bestWave !== 'object') a.islandProgress.bestWave = {};
+  for (const k of Object.keys(a.islandProgress.bestWave)) {
+    if (!ISLAND_MAP[k] || typeof a.islandProgress.bestWave[k] !== 'number') delete a.islandProgress.bestWave[k];
+  }
   if (!Array.isArray(a.skinsOwned)) a.skinsOwned = [];
   a.skinsOwned = [...new Set(a.skinsOwned.filter(id => SKINS.some(s => s.id === id)))];
   if (!a.skinsOwned.includes('skin_default')) a.skinsOwned.unshift('skin_default');
@@ -158,7 +177,7 @@ function freshData(id, displayName, isGuest) {
     coins: 620, gems: 30, ginger: 0, shards: 0, xp: 0, pity: 0, totalGacha: 0,
     boxTickets: { lightning: 0, xmas: 0 },
     battlePass: { xp: 0, claimed: [] }, battlePassXp: 0,
-    units: {}, loadout: [...STARTERS], clearedStages: [],
+    units: {}, loadout: [...STARTERS], clearedStages: [], islandProgress: { cleared: [], bestWave: {} },
     skinsOwned: ['skin_default'], skin: 'skin_default',
     questStats: { kills: 0, waves: 0, games: 0, coop: 0, gacha: 0 },
     daily: { date: todayJST(), waves: 0, kills: 0, games: 0, gacha: 0 },
@@ -223,7 +242,7 @@ function publicProfile(a) {
     units: a.units, loadout: [...a.loadout],
     quests: questList(a), achievements: achList(a),
     battlePass: { xp: a.battlePass.xp, claimed: [...a.battlePass.claimed], tiers: BP_TIERS },
-    loginStreak: a.loginStreak, clearedStages: [...a.clearedStages],
+    loginStreak: a.loginStreak, clearedStages: [...a.clearedStages], islandProgress: { cleared: [...a.islandProgress.cleared], bestWave: { ...a.islandProgress.bestWave } },
     skinsOwned: [...a.skinsOwned], skin: a.skin,
     tradeHistory: a.tradeHistory.slice(0, 20),
     ledgerRecent: (a.ledgerRecent || []).slice(0, 30),

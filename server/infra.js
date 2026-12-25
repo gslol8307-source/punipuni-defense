@@ -12,6 +12,7 @@ const FLAGS = {
   ledger: true,        // Phase 1: 通貨台帳（FLAG_LEDGER=0で停止可）
   opIdempotency: true, // Phase 1: opId冪等（FLAG_OP_IDEMPOTENCY=0で停止可）
   townLobby: true,     // Phase 2: 街ロビー（FLAG_TOWN_LOBBY=0で旧ロビー）
+  worldMap: true,      // Phase 3: ワールドマップ（FLAG_WORLD_MAP=0で旧ステージ選択）
 };
 for (const name of Object.keys(FLAGS)) {
   const env = process.env['FLAG_' + name.replace(/([A-Z])/g, '_$1').toUpperCase()];

@@ -12,7 +12,7 @@ const { Server } = require('socket.io');
 const { RELEASE, PROTOCOL_VERSION, FLAGS, flagOn, audit, auditLog, serverInfo } = require('./server/infra');
 const catalog = require('./server/catalog');
 const ledger = require('./server/ledger');
-const { XMAS_ACTIVE, RARITIES, RARITY_HP, DUP_SHARDS, UNIT_ROWS, PLACE_LIMITS, UNITS, STARTERS, GACHA_RATES, GACHA, BOXES, STAGES, STAGE_MAP, DIFFICULTIES, DIFF_MAP, LOGIN_BONUS_TABLE, SKINS, QUESTS, ACHS, BP_TIERS, MODES, MODE_MAP, TRAITS, TRAIT_MAP, EQUIP_SLOTS, EQUIP_SLOT_LABEL, EQUIP_DEFS, EQUIP_MAP, EQUIP_GACHA, EQUIP_DISMANTLE, EQUIP_MAX_LV, equipScaledStats, equipBonus, grantEquip, CODES, COLLECTION_REWARDS, BEGINNER, challengeMod, OLD_UNIT_MAP, unitStats, pickupNow, catalogPayload } = catalog;
+const { XMAS_ACTIVE, RARITIES, RARITY_HP, DUP_SHARDS, UNIT_ROWS, PLACE_LIMITS, UNITS, STARTERS, GACHA_RATES, GACHA, BOXES, STAGES, STAGE_MAP, ISLANDS, ISLAND_MAP, islandUnlocked, islandUnlockText, DIFFICULTIES, DIFF_MAP, LOGIN_BONUS_TABLE, SKINS, QUESTS, ACHS, BP_TIERS, MODES, MODE_MAP, TRAITS, TRAIT_MAP, EQUIP_SLOTS, EQUIP_SLOT_LABEL, EQUIP_DEFS, EQUIP_MAP, EQUIP_GACHA, EQUIP_DISMANTLE, EQUIP_MAX_LV, equipScaledStats, equipBonus, grantEquip, CODES, COLLECTION_REWARDS, BEGINNER, challengeMod, OLD_UNIT_MAP, unitStats, pickupNow, catalogPayload } = catalog;
 const { CURRENT_SCHEMA_VERSION, todayJST, weekKeyJST, levelFromXp, xpForLevel, titleFor, ensureData, freshData, statValue, questClaimed, questList, achList, isAdminData, publicProfile } = require('./server/profile');
 
 const ADMIN_ID = String(process.env.ADMIN_ID || 'nubi2079').toLowerCase();
@@ -217,7 +217,7 @@ function checkQuestNotice(socketId, a) {
     const key = q.id + ':' + (q.kind === 'daily' ? todayJST() : q.kind === 'weekly' ? weekKeyJST() : '');
     if (!questClaimed(a, q) && statValue(a, q.stat) >= q.target && !s.has(key)) {
       s.add(key);
-      io.to(socketId).emit('notice', { msg: `✅ クエスト達成「${q.name}」報酬を受け取ろう` });
+      io.to(socketId).emit('notice', { msg: `クエスト達成「${q.name}」報酬を受け取ろう` });
     }
   }
 }
@@ -364,17 +364,17 @@ const ENEMY_DEFS = {
   megatitan: { hp: 26000, speed: 1.25, reward: 1200, name: 'メガタイタン', lives:10 },
 };
 const rooms = new Map();
-function newRoom(code, stage, difficulty, mode) {
+function newRoom(code, stage, difficulty, mode, islandId) {
   const r = {
-    code, stage, difficulty, mode: MODE_MAP[mode]?mode:'normal', spectators:new Map(), autoSkip:false, players: new Map(), towers: new Map(), enemies: new Map(),
+    code, stage, difficulty, islandId: ISLAND_MAP[islandId] ? islandId : null, mode: MODE_MAP[mode]?mode:'normal', spectators:new Map(), autoSkip:false, players: new Map(), towers: new Map(), enemies: new Map(),
     disconnected: new Map(), hits: [],
     wave: 0, lives: 20, phase: 'build', spawnQueue: [], spawnTimer: 0, speed: 1, prepEndsAt: null,
     nextEnemyId: 1, nextTowerId: 1, countedPlay: false, emptySince: null,
   };
   rooms.set(code, r); return r;
 }
-function resetRoom(r, stage, difficulty, mode) {
-  r.stage = stage; r.difficulty = difficulty; if(mode&&MODE_MAP[mode])r.mode=mode;
+function resetRoom(r, stage, difficulty, mode, islandId) {
+  r.stage = stage; r.difficulty = difficulty; r.islandId = ISLAND_MAP[islandId] ? islandId : null; if(mode&&MODE_MAP[mode])r.mode=mode;
   r.towers.clear(); r.enemies.clear(); r.disconnected.clear(); r.hits = [];
   r.wave = 0; r.lives = 20; r.phase = 'build'; r.spawnQueue = []; r.speed = 1; r.prepEndsAt = null;
   r.countedPlay = false;
@@ -384,7 +384,7 @@ function stashPlayer(room, p) {
   const key = p.accountKey ? 'acc:' + p.accountKey : 'guest:' + p.displayName;
   room.disconnected.set(key, { oldSid: p.sid, money: p.money, kills: p.kills || 0, color: p.color, statsRecorded: !!p.statsRecorded, leftAt: Date.now() });
 }
-function waveComp(wave, mode) {
+function waveComp(wave, mode, islandId) {
   const q = [];
   if(mode==='bossrush'){for(let i=0;i<Math.min(8,1+Math.floor(wave/2));i++)q.push('titan');for(let i=0;i<wave*2;i++)q.push(i%3?'raptor':'brute');return q;}
   if(mode==='raid'){q.push(wave>=5?'megatitan':'titan');for(let i=0;i<4+wave;i++)q.push(i%4?'drone':'brute');return q;}
@@ -400,6 +400,14 @@ function waveComp(wave, mode) {
   }
   if (wave % 10 === 0) for (let i = 0; i < 1 + Math.floor(wave / 30); i++) q.push(wave>=30?'megatitan':'titan');
   if (wave % 5 === 0 && wave % 10 !== 0) q.push('brute','brute');
+  /* Phase 3: 島ごとの敵傾向（既存敵の組み合わせで個性を出す） */
+  const isl = ISLAND_MAP[islandId];
+  if (isl && isl.bias && wave >= 2) {
+    let replaced = 0;
+    for (let i = 0; i < q.length && replaced < Math.ceil(wave / 2); i++) {
+      if (q[i] === 'drone' && i % 3 === 1) { q[i] = isl.bias.kind; replaced++; }
+    }
+  }
   return q;
 }
 function makeEnemy(room, kind) {
@@ -414,11 +422,12 @@ function makeEnemy(room, kind) {
   if(room.mode==='story'){modeReward=1.3;}
   if(room.mode==='legacy'){modeHp=0.7;modeReward=0.8;}
   if(room.mode==='pvp'){modeReward=1.2;}
-  const hp = Math.round(def.hp * waveMul * diff.hpMul * modeHp);
+  const isl = ISLAND_MAP[room.islandId];
+  const hp = Math.round(def.hp * waveMul * diff.hpMul * modeHp * (isl ? isl.hpMul : 1));
   const p = posAt(0);
   return {
     id: room.nextEnemyId++, kind, dist: 0, x: p.x, z: p.z, ang: p.ang,
-    hp, maxHp: hp, speed: def.speed*modeSpeed, reward: Math.round(def.reward * diff.rewardMul * modeReward),
+    hp, maxHp: hp, speed: def.speed*modeSpeed*(isl ? isl.speedMul : 1), reward: Math.round(def.reward * diff.rewardMul * modeReward * (isl ? isl.rewardMul : 1)),
     slowUntil: 0, slowFactor: 1,
   };
 }
@@ -436,31 +445,41 @@ function startWave(room) {
     }
   }
   room.wave++; room.phase = 'wave';
-  room.spawnQueue = waveComp(room.wave, room.mode); room.spawnTimer = 0;
+  room.spawnQueue = waveComp(room.wave, room.mode, room.islandId); room.spawnTimer = 0;
   // farm収入（Wave開始時に所有者へ）
   for (const t of room.towers.values()) {
     if (!t.farm) continue;
     const owner = room.players.get(t.ownerSid);
-    if (owner) { owner.money += t.farm; io.to(owner.sid).emit('notice', { msg: `💰 ${UNITS[t.unitId].name} 収入 +${t.farm}` }); }
+    if (owner) { owner.money += t.farm; io.to(owner.sid).emit('notice', { msg: `${UNITS[t.unitId].name} 収入 +${t.farm}` }); }
   }
   const isBoss = room.spawnQueue.some(k=>k.includes('titan'));
-  io.to(room.code).emit('notice', { msg: isBoss ? `🚨 WARNING ― Wave ${room.wave} タイタン接近` : `⚔️ Wave ${room.wave} 迎撃開始` });
+  io.to(room.code).emit('notice', { msg: isBoss ? `WARNING ― Wave ${room.wave} タイタン接近` : `Wave ${room.wave} 迎撃開始` });
 }
 function recordWaveCleared(room, clearedWave) {
   const diff = DIFF_MAP[room.difficulty] || DIFFICULTIES[0];
+  const isl = ISLAND_MAP[room.islandId];
+  const islMul = isl ? isl.rewardMul : 1;
   const coopMul = 1 + 0.25 * Math.max(0, room.players.size - 1);
   for (const p of room.players.values()) {
     const a = p.data; ensureData(a, a.id);
     a.totalWavesCleared++;
     a.questStats.waves++; a.daily.waves++; a.weekly.waves++;
     if (clearedWave > a.bestWave) a.bestWave = clearedWave;
-    const coins = Math.round((20 + clearedWave * 2) * diff.rewardMul * coopMul);
-    const xp = Math.round((10 + clearedWave * 2) * diff.rewardMul * coopMul);
+    const coins = Math.round((20 + clearedWave * 2) * diff.rewardMul * coopMul * islMul);
+    const xp = Math.round((10 + clearedWave * 2) * diff.rewardMul * coopMul * islMul);
     const ginger = room.stage === 'xmas' ? 3 + Math.floor(clearedWave / 5) : 0;
     grantReward(p.sid, a, { coins, ginger, xp, bpXp: xp, reason: `Wave ${clearedWave} クリア` });
+    if (isl) {
+      if (clearedWave > (a.islandProgress.bestWave[isl.id] || 0)) a.islandProgress.bestWave[isl.id] = clearedWave;
+      if (clearedWave >= 10 && !a.islandProgress.cleared.includes(isl.id)) {
+        a.islandProgress.cleared.push(isl.id); persist(a);
+        grantReward(p.sid, a, { coins: Math.round(300 * isl.rewardMul), gems: Math.min(30, 5 + isl.no * 2), xp: Math.round(150 * isl.rewardMul), reason: isl.name + ' 制圧完了' });
+        io.to(p.sid).emit('notice', { msg: isl.name + ' 制圧！ 次の島が解放された' });
+      }
+    }
     if (clearedWave === 10 && !a.clearedStages.includes(room.stage)) {
       a.clearedStages.push(room.stage); persist(a);
-      grantReward(p.sid, a, { coins: Math.round(300 * diff.rewardMul), xp: Math.round(150 * diff.rewardMul), reason: `🏆 ${STAGE_MAP[room.stage].name} 制圧完了` });
+      grantReward(p.sid, a, { coins: Math.round(300 * diff.rewardMul), xp: Math.round(150 * diff.rewardMul), reason: `${STAGE_MAP[room.stage].name} 制圧完了` });
     }
   }
 }
@@ -473,7 +492,8 @@ function recordGameOver(room) {
     a.gamesPlayed++;
     if (room.wave > a.bestWave) a.bestWave = room.wave;
     grantReward(p.sid, a, { coins: Math.round(room.wave * 5 * diff.rewardMul), xp: Math.round(room.wave * 10 * diff.rewardMul), reason: `Wave ${room.wave} 到達` });
-    a.history.unshift({at:Date.now(),mode:room.mode||'normal',stage:room.stage,difficulty:room.difficulty,wave:room.wave,kills:p.kills||0});
+    if (room.islandId && room.wave > (a.islandProgress.bestWave[room.islandId] || 0)) a.islandProgress.bestWave[room.islandId] = room.wave;
+    a.history.unshift({at:Date.now(),mode:room.mode||'normal',stage:room.stage,islandId:room.islandId||null,difficulty:room.difficulty,wave:room.wave,kills:p.kills||0});
     a.history=a.history.slice(0,50);
     if(room.mode==='pvp'&&room.players.size>1){
       const scores=[...room.players.values()].map(x=>(x.kills||0)).sort((x,y)=>y-x);
@@ -522,7 +542,7 @@ function tickRoom(room) {
       if (room.lives <= 0) {
         room.lives = 0; room.phase = 'over'; room.prepEndsAt = null;
         recordGameOver(room);
-        io.to(room.code).emit('notice', { msg: `💀 ゲームオーバー（Wave ${room.wave}）` });
+        io.to(room.code).emit('notice', { msg: `ゲームオーバー（Wave ${room.wave}）` });
       }
     } else { e.x = p.x; e.z = p.z; e.ang = p.ang; }
   }
@@ -559,8 +579,8 @@ function tickRoom(room) {
     if(room.wave>=finalWave){
       room.phase='over';room.prepEndsAt=null;room.won=true;
       recordWaveCleared(room,room.wave);recordGameOver(room);
-      for(const p of room.players.values())grantReward(p.sid,p.data,{coins:Math.round(200*diffW.rewardMul),gems:room.mode==='raid'?30:10,reason:'🏆 勝利ボーナス'});
-      io.to(room.code).emit('notice',{msg:`🏆 VICTORY! Wave ${room.wave} 制圧完了`});
+      for(const p of room.players.values())grantReward(p.sid,p.data,{coins:Math.round(200*diffW.rewardMul*((ISLAND_MAP[room.islandId]||{}).rewardMul||1)),gems:room.mode==='raid'?30:10,reason:'勝利ボーナス'});
+      io.to(room.code).emit('notice',{msg:`VICTORY! Wave ${room.wave} 制圧完了`});
       return;
     }
     room.phase = 'build';
@@ -569,7 +589,7 @@ function tickRoom(room) {
     const diff = DIFF_MAP[room.difficulty] || DIFFICULTIES[0];
     const bonus = Math.round((30 + room.wave * 5) * diff.rewardMul);
     for (const p of room.players.values()) p.money += bonus;
-    io.to(room.code).emit('notice', { msg: `🏆 Wave ${room.wave} 殲滅完了 ― 全員にボーナス ${bonus}` });
+    io.to(room.code).emit('notice', { msg: `Wave ${room.wave} 殲滅完了 ― 全員にボーナス ${bonus}` });
   }
 }
 setInterval(() => {
@@ -590,11 +610,11 @@ function battleSnapshot(room, forSid) {
   const bossE = [...room.enemies.values()].find(e => e.kind.includes('titan'));
   const me = room.players.get(forSid);
   return {
-    roomCode: room.code, stage: room.stage, difficulty: room.difficulty, mode: room.mode||'normal', autoSkip:!!room.autoSkip, spectatorCount:room.spectators?room.spectators.size:0,
+    roomCode: room.code, stage: room.stage, islandId: room.islandId || null, islandName: (ISLAND_MAP[room.islandId]||{}).name || null, difficulty: room.difficulty, mode: room.mode||'normal', autoSkip:!!room.autoSkip, spectatorCount:room.spectators?room.spectators.size:0,
     wave: room.wave, phase: room.phase, lives: room.lives, speed: room.speed,
     prepLeft: room.phase === 'build' && room.prepEndsAt ? Math.max(0, Math.ceil((room.prepEndsAt - Date.now()) / 1000)) : null,
     finalWave: room.mode==='endless'?null:(room.mode==='bossrush'?10:room.mode==='raid'?5:((DIFF_MAP[room.difficulty]||{}).waves||15)), won:!!room.won,
-    nextWave: room.phase==='build'?waveComp(room.wave+1,room.mode).reduce((m,k)=>(m[k]=(m[k]||0)+1,m),{}):null,
+    nextWave: room.phase==='build'?waveComp(room.wave+1,room.mode,room.islandId).reduce((m,k)=>(m[k]=(m[k]||0)+1,m),{}):null,
     myMoney: me ? me.money : 0,
     enemies: [...room.enemies.values()].map(e => ({
       id: e.id, kind: e.kind, x: e.x, z: e.z, ang: e.ang,
@@ -777,7 +797,7 @@ function executeTrade(trade) {
   const offerA = trade.offers[sidA] || [], offerB = trade.offers[sidB] || [];
   if (!validOffer(a, offerA) || !validOffer(b, offerB)) {
     clearTrade(trade);
-    for (const s of trade.sids) { io.to(s).emit('notice', { msg: '❌ トレード成立条件を満たさないため中止した' }); io.to(s).emit('tradeCancelled', {}); }
+    for (const s of trade.sids) { io.to(s).emit('notice', { msg: 'トレード成立条件を満たさないため中止した' }); io.to(s).emit('tradeCancelled', {}); }
     return;
   }
   const remove = (data, offer) => {
@@ -1084,7 +1104,7 @@ io.on('connection', (socket) => {
       const { isNew, shards, shiny } = grantUnit(a, unitId, 1);
       const featured = unitId === featuredId || unitId === 'frostqueen';
       if (unitId === 'frostqueen') {
-        io.emit('announce', { text: `❄️👑 ${a.displayName} がフロストクイーンを排出した！`, from: 'system' });
+        io.emit('announce', { text: `❄️${a.displayName} がフロストクイーンを排出した！`, from: 'system' });
       }
       return { unitId, rarity: def.rarity, isNew, shards, featured, shiny:!!shiny };
     });
@@ -1362,7 +1382,7 @@ io.on('connection', (socket) => {
       const def=cands[Math.floor(Math.random()*cands.length)];
       const uid=grantEquip(a,def.id);
       results.push({uid,defId:def.id,name:def.name,slot:def.slot,rarity:def.rarity,icon:def.icon});
-      if(rarity==='mythic')io.emit('announce',{text:`👑 ${a.displayName} が装備「${def.name}」を排出した！`,from:'system'});
+      if(rarity==='mythic')io.emit('announce',{text:`${a.displayName} が装備「${def.name}」を排出した！`,from:'system'});
     }
     persist(a);done(ack,a,{results});});
   socket.on('equipItem',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
@@ -1532,11 +1552,11 @@ io.on('connection', (socket) => {
     const a = myData();
     const targetSid = payload && payload.targetSid;
     const target = io.sockets.sockets.get(targetSid);
-    if (!a || a.isGuest) return socket.emit('notice', { msg: '❌ ゲストはトレードできない' });
+    if (!a || a.isGuest) return socket.emit('notice', { msg: 'ゲストはトレードできない' });
     if (!target || !target.data.dataObj || target.data.dataObj.isGuest)
-      return socket.emit('notice', { msg: '❌ 相手が見つからない（ゲストとはトレード不可）' });
+      return socket.emit('notice', { msg: '相手が見つからない（ゲストとはトレード不可）' });
     if (trades.has(socket.id) || trades.has(targetSid))
-      return socket.emit('notice', { msg: '❌ すでにトレード中だ' });
+      return socket.emit('notice', { msg: 'すでにトレード中だ' });
     tradePending.set(targetSid, socket.id);
     target.emit('tradeIncoming', { fromSid: socket.id, fromName: a.displayName });
   });
@@ -1557,7 +1577,7 @@ io.on('connection', (socket) => {
     const a = myData(); if (!a) return;
     const offer = (payload && payload.offer) || [];
     if (!validOffer(a, offer)) {
-      socket.emit('notice', { msg: '❌ その提示はできない（所持数を超えている）' });
+      socket.emit('notice', { msg: 'その提示はできない（所持数を超えている）' });
       socket.emit('tradeState', tradeStateFor(trade, socket.id));
       return;
     }
@@ -1582,34 +1602,53 @@ io.on('connection', (socket) => {
       if (p) { stashPlayer(room, p); room.players.delete(socket.id); }
       socket.leave(room.code);
       if (room.players.size === 0) room.emptySince = Date.now();
-      else if (p) io.to(room.code).emit('notice', { msg: `↩️ ${p.displayName} が離脱` });
+      else if (p) io.to(room.code).emit('notice', { msg: `${p.displayName} が離脱` });
     }
     socket.data.roomCode = null;
   }
   socket.on('enterBattle', (payload, ack) => {
     const a = requireAuth(ack); if (!a) return;
-    const stage = (payload && payload.stage) || 'meadow';
     const difficulty = (payload && payload.difficulty) || 'easy';
     const mode = MODE_MAP[payload&&payload.mode]?payload.mode:'normal';
     const spectate=!!(payload&&payload.spectate);
+    /* Phase 3: ワールドマップ。島指定時はステージを島から決め、解放をサーバーで判定する */
+    const island = (flagOn('worldMap') && payload && payload.islandId) ? ISLAND_MAP[payload.islandId] : null;
+    if (flagOn('worldMap') && payload && payload.islandId && !island)
+      return cb(ack, { ok: false, error: 'その島は存在しない' });
+    const stage = island ? island.stage : ((payload && payload.stage) || 'meadow');
     if (!STAGE_MAP[stage]) return cb(ack, { ok: false, error: 'そのステージは存在しない' });
     if (!DIFF_MAP[difficulty]) return cb(ack, { ok: false, error: 'その難易度は存在しない' });
     if (stage === 'xmas' && !XMAS_ACTIVE) return cb(ack, { ok: false, error: 'クリスマスイベントは開催されていない' });
-    const unlock = STAGE_MAP[stage].unlock;
-    if (unlock && !a.clearedStages.includes(unlock))
-      return cb(ack, { ok: false, error: `「${STAGE_MAP[stage].name}」は未解放（「${STAGE_MAP[unlock].name}」でWave10クリアで解放）` });
+    ensureData(a, a.id);
+    const unlockCtx = { level: levelFromXp(a.xp), clearedIslands: a.islandProgress.cleared, isAdmin: isAdminData(a) };
+    if (island && !islandUnlocked(island, unlockCtx))
+      return cb(ack, { ok: false, error: `「${island.name}」は未解放（${islandUnlockText(island)}）` });
+    if (!island) {
+      const unlock = STAGE_MAP[stage].unlock;
+      if (unlock && !a.clearedStages.includes(unlock))
+        return cb(ack, { ok: false, error: `「${STAGE_MAP[stage].name}」は未解放（「${STAGE_MAP[unlock].name}」でWave10クリアで解放）` });
+    }
     let code = String((payload && payload.roomCode) || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
     if (!code) code = crypto.randomBytes(3).toString('hex').toUpperCase();
     if (socket.data.roomCode && socket.data.roomCode !== code) leaveBattleInternal();
     let room = rooms.get(code);
-    if (!room) room = newRoom(code, stage, difficulty, mode);
-    else if (room.players.size === 0 && room.phase === 'over') resetRoom(room, stage, difficulty, mode);
-    else if (room.players.size === 0 && room.wave === 0 && room.towers.size === 0) { room.stage = stage; room.difficulty = difficulty; room.mode=mode; }
+    /* 既存ルームへの合流でも、未解放の島にはプレイヤーとして入れない（復帰者を除く） */
+    if (room && room.islandId && !spectate && flagOn('worldMap')) {
+      const roomIsland = ISLAND_MAP[room.islandId];
+      const stashKey0 = socket.data.accountKey ? 'acc:' + socket.data.accountKey : 'guest:' + a.displayName;
+      const returning = room.disconnected.has(stashKey0) ||
+        (socket.data.accountKey && [...room.players.values()].some(p => p.accountKey === socket.data.accountKey));
+      if (roomIsland && !returning && !islandUnlocked(roomIsland, unlockCtx))
+        return cb(ack, { ok: false, error: `「${roomIsland.name}」は未解放（${islandUnlockText(roomIsland)}）` });
+    }
+    if (!room) room = newRoom(code, stage, difficulty, mode, island ? island.id : null);
+    else if (room.players.size === 0 && room.phase === 'over') resetRoom(room, stage, difficulty, mode, island ? island.id : null);
+    else if (room.players.size === 0 && room.wave === 0 && room.towers.size === 0) { room.stage = stage; room.difficulty = difficulty; room.mode=mode; room.islandId = island ? island.id : null; }
     room.emptySince = null;
     if(spectate){
       room.spectators.set(socket.id,{displayName:a.displayName});
       socket.join(code);socket.data.roomCode=code;leaveLobby(socket);
-      cb(ack,{ok:true,roomCode:code,stage:room.stage,difficulty:room.difficulty,mode:room.mode,spectate:true});
+      cb(ack,{ok:true,roomCode:code,stage:room.stage,islandId:room.islandId||null,difficulty:room.difficulty,mode:room.mode,spectate:true});
       socket.emit('battleState',battleSnapshot(room,socket.id));return;
     }
     // 再接続復帰
@@ -1640,8 +1679,8 @@ io.on('connection', (socket) => {
     room.players.set(socket.id, player);
     socket.join(code); socket.data.roomCode = code;
     leaveLobby(socket);
-    io.to(code).emit('notice', { msg: restored ? `🔄 ${a.displayName} が戦線に復帰（${room.players.size}人）` : `⚔️ ${a.displayName} が参戦（${room.players.size}人）` });
-    cb(ack, { ok: true, roomCode: code, stage: room.stage, difficulty: room.difficulty, mode: room.mode });
+    io.to(code).emit('notice', { msg: restored ? `${a.displayName} が戦線に復帰（${room.players.size}人）` : `${a.displayName} が参戦（${room.players.size}人）` });
+    cb(ack, { ok: true, roomCode: code, stage: room.stage, islandId: room.islandId || null, difficulty: room.difficulty, mode: room.mode });
     socket.emit('battleState', battleSnapshot(room, socket.id));
   });
   socket.on('leaveBattle', (payload, ack) => {

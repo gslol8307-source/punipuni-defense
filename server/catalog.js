@@ -88,6 +88,45 @@ const STAGES = [
   { id: 'xmas', name: 'クリスマス要塞', desc: 'イベント限定。WaveクリアでジンジャーブレッドToken', color: '#e53935', unlock: null, xmasOnly: true },
 ];
 const STAGE_MAP = Object.fromEntries(STAGES.map(s => [s.id, s]));
+
+/* ===== Phase 3: ワールドマップ（島12+イベント島） =====
+ * 既存ステージ(meadow/desert/snow/xmas)を土台に、島ごとに敵構成・倍率・テーマを割り当てる。
+ * 解放はサーバー判定: 前島Wave10クリア or 推奨Lv+2到達（管理者は全解放）。 */
+const ISLANDS = [
+  { id:'neon_meadow', no:1, name:'ネオン草原島', theme:'草原・初心者エリア', stage:'meadow', color:'#22d3ee', recLv:1, hpMul:0.9, rewardMul:1.0, speedMul:1, bias:{kind:'drone',label:'ドローン中心'}, desc:'要塞の玄関口。まずはここを守り切れ', x:6, y:78 },
+  { id:'crystal_bay', no:2, name:'結晶湾島', theme:'結晶の入り江', stage:'meadow', color:'#38bdf8', recLv:2, hpMul:1.05, rewardMul:1.15, speedMul:1, bias:{kind:'raptor',label:'ラプター多め'}, desc:'青い結晶が光る湾。速い敵が増える', x:16, y:58 },
+  { id:'ember_dune', no:3, name:'紅蓮砂丘島', theme:'灼熱の砂丘', stage:'desert', color:'#fb923c', recLv:3, hpMul:1.2, rewardMul:1.3, speedMul:1, bias:{kind:'brute',label:'ブルート多め'}, desc:'熱風の戦場。硬い敵が押し寄せる', x:27, y:72 },
+  { id:'mirage_oasis', no:4, name:'蜃気楼オアシス島', theme:'幻影のオアシス', stage:'desert', color:'#facc15', recLv:4, hpMul:1.35, rewardMul:1.45, speedMul:1.08, bias:{kind:'speeder',label:'スピーダー多め'}, desc:'蜃気楼の向こうから高速部隊が来る', x:37, y:50 },
+  { id:'frost_sector', no:5, name:'氷結セクター島', theme:'凍土セクター', stage:'snow', color:'#7dd3fc', recLv:5, hpMul:1.55, rewardMul:1.65, speedMul:1, bias:{kind:'armored',label:'アーマード多め'}, desc:'装甲部隊の進軍路。減速が効く', x:47, y:66 },
+  { id:'aurora_peak', no:6, name:'オーロラ峰島', theme:'極光の山頂', stage:'snow', color:'#34d399', recLv:6, hpMul:1.75, rewardMul:1.85, speedMul:1.05, bias:{kind:'swarm',label:'スウォーム多め'}, desc:'オーロラの下、小型群が雪崩れる', x:56, y:42 },
+  { id:'storm_reef', no:7, name:'嵐礁島', theme:'嵐の岩礁', stage:'meadow', color:'#818cf8', recLv:7, hpMul:1.95, rewardMul:2.05, speedMul:1.12, bias:{kind:'speeder',label:'スピーダー多め'}, desc:'嵐と共に高速の群れが上陸する', x:65, y:60 },
+  { id:'magma_core', no:8, name:'マグマ核島', theme:'溶岩コア', stage:'desert', color:'#f87171', recLv:8, hpMul:2.25, rewardMul:2.35, speedMul:1, bias:{kind:'brute',label:'ブルート多め'}, desc:'溶岩の核を巡る重装戦', x:73, y:38 },
+  { id:'void_shard', no:9, name:'ヴォイド破片島', theme:'虚空の破片', stage:'snow', color:'#c084fc', recLv:9, hpMul:2.6, rewardMul:2.7, speedMul:1.05, bias:{kind:'healer',label:'リペアラー多め'}, desc:'回復部隊を伴う虚空の軍勢', x:81, y:56 },
+  { id:'titan_grave', no:10, name:'タイタン墓標島', theme:'巨人の墓標', stage:'desert', color:'#f472b6', recLv:10, hpMul:3.0, rewardMul:3.1, speedMul:1, bias:{kind:'armored',label:'アーマード多め'}, desc:'タイタンの残骸が眠る決戦地', x:88, y:34 },
+  { id:'chronos_ring', no:11, name:'クロノス環島', theme:'時の環', stage:'meadow', color:'#a78bfa', recLv:12, hpMul:3.5, rewardMul:3.6, speedMul:1.15, bias:{kind:'raptor',label:'ラプター多め'}, desc:'時間が歪む環状島。全てが速い', x:93, y:52 },
+  { id:'neon_abyss', no:12, name:'ネオン深淵島', theme:'深淵・エンドコンテンツ', stage:'snow', color:'#e879f9', recLv:14, hpMul:4.2, rewardMul:4.5, speedMul:1.1, bias:{kind:'healer',label:'リペアラー多め'}, desc:'最果ての深淵。最強の編成で挑め', x:97, y:26 },
+  { id:'xmas_island', no:0, name:'クリスマス島', theme:'イベント限定', stage:'xmas', color:'#ef4444', recLv:1, hpMul:1.1, rewardMul:1.2, speedMul:1, bias:{kind:'swarm',label:'スウォーム多め'}, desc:'イベント限定。WaveクリアでTokenが貰える', x:12, y:24, event:true },
+];
+const ISLAND_MAP = Object.fromEntries(ISLANDS.map(i => [i.id, i]));
+function prevIsland(island) {
+  if (!island || island.event || island.no <= 1) return null;
+  return ISLANDS.find(i => i.no === island.no - 1) || null;
+}
+function islandUnlocked(island, ctx) {
+  if (!island) return false;
+  if (ctx && ctx.isAdmin) return true;
+  const prev = prevIsland(island);
+  if (!prev) return true;
+  const cleared = (ctx && ctx.clearedIslands) || [];
+  if (cleared.includes(prev.id)) return true;
+  return ((ctx && ctx.level) || 1) >= island.recLv + 2;
+}
+function islandUnlockText(island) {
+  const prev = prevIsland(island);
+  if (!prev) return island.event ? 'イベント開催中はいつでも出撃可' : '最初から解放';
+  return '「' + prev.name + '」Wave10クリア または Lv' + (island.recLv + 2) + '到達';
+}
+
 const DIFFICULTIES = [
   { id: 'easy', name: 'Easy', hpMul: 0.6, rewardMul: 1, waves: 15 },
   { id: 'medium', name: 'Medium', hpMul: 1.4, rewardMul: 1.8, waves: 25 },
@@ -234,11 +273,11 @@ function catalogPayload() {
     name: 'NEON DEFENSE ―ネオン要塞―', release: RELEASE, protocolVersion: PROTOCOL_VERSION, flags: { ...FLAGS },
     units: UNITS, rarities: RARITIES,
     gacha: { cost: GACHA.cost, tenCost: GACHA.tenCost, rates: GACHA_RATES, pityAt: GACHA.pityAt, pickup: pickupNow() },
-    boxes: BOXES, stages: STAGES, difficulties: DIFFICULTIES,
+    boxes: BOXES, stages: STAGES, islands: ISLANDS.map(i=>({...i, unlockText: islandUnlockText(i)})), difficulties: DIFFICULTIES,
     loginBonusTable: LOGIN_BONUS_TABLE, xmasActive: XMAS_ACTIVE, skins: SKINS, modes: MODES, traits: TRAITS, collectionRewards: COLLECTION_REWARDS, beginner: BEGINNER, challenge: challengeMod(),
     dupShards: DUP_SHARDS, equipment:{defs:EQUIP_DEFS,slots:EQUIP_SLOTS,slotLabels:EQUIP_SLOT_LABEL,gacha:EQUIP_GACHA,dismantle:EQUIP_DISMANTLE,maxLv:EQUIP_MAX_LV}, evolution: { maxEvo: 2, requiredLv: 10, costs: [50, 120] },
     unitStatsFormula: 'atk=round(base*(1+0.12*(lv-1))*(1+0.35*evo)), hp=round(baseHp*(1+0.12*(lv-1))*(1+0.35*evo))',
   };
 }
 
-module.exports = { XMAS_ACTIVE, RARITIES, RARITY_HP, DUP_SHARDS, UNIT_ROWS, PLACE_LIMITS, UNITS, STARTERS, GACHA_RATES, GACHA, BOXES, STAGES, STAGE_MAP, DIFFICULTIES, DIFF_MAP, LOGIN_BONUS_TABLE, SKINS, QUESTS, ACHS, BP_TIERS, MODES, MODE_MAP, TRAITS, TRAIT_MAP, EQUIP_SLOTS, EQUIP_SLOT_LABEL, EQUIP_DEFS, EQUIP_MAP, EQUIP_GACHA, EQUIP_DISMANTLE, EQUIP_MAX_LV, equipScaledStats, equipBonus, grantEquip, CODES, COLLECTION_REWARDS, BEGINNER, challengeMod, OLD_UNIT_MAP, unitStats, pickupNow, catalogPayload };
+module.exports = { XMAS_ACTIVE, RARITIES, RARITY_HP, DUP_SHARDS, UNIT_ROWS, PLACE_LIMITS, UNITS, STARTERS, GACHA_RATES, GACHA, BOXES, STAGES, STAGE_MAP, ISLANDS, ISLAND_MAP, prevIsland, islandUnlocked, islandUnlockText, DIFFICULTIES, DIFF_MAP, LOGIN_BONUS_TABLE, SKINS, QUESTS, ACHS, BP_TIERS, MODES, MODE_MAP, TRAITS, TRAIT_MAP, EQUIP_SLOTS, EQUIP_SLOT_LABEL, EQUIP_DEFS, EQUIP_MAP, EQUIP_GACHA, EQUIP_DISMANTLE, EQUIP_MAX_LV, equipScaledStats, equipBonus, grantEquip, CODES, COLLECTION_REWARDS, BEGINNER, challengeMod, OLD_UNIT_MAP, unitStats, pickupNow, catalogPayload };

@@ -9,13 +9,13 @@ function clearBattleEntities(){
 }
 function syncBattle(state){
   S.battle=state;
-  const pathKey=JSON.stringify(state.path||[])+'|'+state.stage;
-  if(pathKey!==battlePathKey)buildBattleArena(state.path,state.stage);
+  const pathKey=JSON.stringify(state.path||[])+'|'+state.stage+'|'+(state.islandId||'');
+  if(pathKey!==battlePathKey)buildBattleArena(state.path,state.stage,state.islandId);
   /* HUD */
   $('bWave').textContent=(state.wave||0)+(state.finalWave?'/'+state.finalWave:'')+(state.mode&&state.mode!=='normal'?' '+state.mode:'');
   $('bLives').textContent=state.lives==null?'-':state.lives;
   $('bMoneyWrap').innerHTML=curHtml('coin',state.myMoney);
-  $('bRoom').textContent=state.roomCode?('ROOM '+state.roomCode):'';
+  $('bRoom').textContent=(state.islandName?state.islandName+' ':'')+(state.roomCode?('ROOM '+state.roomCode):'');
   if(state.boss&&state.boss.maxHp>0){
     $('bossBar').classList.remove('hidden');
     $('bossName').textContent='⚠ '+(state.boss.name||'BOSS')+' ⚠';
@@ -403,7 +403,9 @@ function renderPlaceBar(){
     html+='<button class="placeCard'+(S.placing===id?' sel':'')+'" data-place="'+esc(id)+'"'+
       ' style="'+rarityBorderStyle(u.rarity)+'"'+
       ((money<cost||placed>=cap)?' disabled':'')+'>'+
-      '<div class="dot" style="background:'+colorCss(unitColor(u))+'"></div>'+
+      (typeof unitThumbUrl==='function'&&unitThumbUrl(u)
+        ?'<img class="thumb" alt="" src="'+unitThumbUrl(u)+'">'
+        :'<div class="dot" style="background:'+colorCss(unitColor(u))+'"></div>')+
       '<div class="nm">'+(i+1)+'. '+esc(u.name)+(eqIcons?' '+eqIcons:'')+'</div>'+
       '<div class="cost">'+curHtml('coin',cost)+' '+placed+'/'+cap+'</div></button>';
   });

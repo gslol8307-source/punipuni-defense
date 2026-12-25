@@ -136,7 +136,7 @@ function makeSnow(){
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.BufferAttribute(pos,3));
   snowPoints=new THREE.Points(g,new THREE.PointsMaterial({
-    color:0xffffff,size:0.16,transparent:true,opacity:0.9,depthWrite:false}));
+    color:0xffffff,size:0.085,transparent:true,opacity:0.65,depthWrite:false}));
   snowPoints.frustumCulled=false;world.add(snowPoints);
 }
 function updateSnow(dt,t){
@@ -188,12 +188,12 @@ function buildLobby(){
   const ring=new THREE.Mesh(geo('portalRing',()=>new THREE.TorusGeometry(3.7,0.17,10,44)),glowMat(0xf472b6));
   ring.position.set(0,4.3,0);portal.add(ring);
   worldAnims.push(t=>{ring.rotation.z=t*0.7;disc.material.opacity=0.3+Math.sin(t*3)*0.14;});
-  addSign(portal,'PLAY','#f472b6',6.4,0,10.9,0.4,0,'バトルへ出撃');
+  addSign(portal,'WORLD MAP','#f472b6',7.2,0,10.9,0.4,0,'ワールドゲート');
   const plat=new THREE.Mesh(new THREE.CircleGeometry(6.4,36),
     new THREE.MeshBasicMaterial({color:0xf472b6,transparent:true,opacity:0.16,depthWrite:false}));
   plat.rotation.x=-Math.PI/2;plat.position.set(0,0.05,-26.5);world.add(plat);
   colliders.push({x:-4.2,z:-30,r:0.9},{x:4.2,z:-30,r:0.9});
-  facilities.push({x:0,z:-26.5,r:6.2,label:'バトル出撃',action:'play',auto:true});
+  facilities.push({x:0,z:-26.5,r:6.2,label:'ワールドゲート（マップ）',action:'play',auto:true});
 
   /* summon gate / gacha (west) */
   const gate=new THREE.Group();gate.position.set(-29,0,-6);gate.rotation.y=Math.PI/2.4;world.add(gate);
@@ -367,15 +367,15 @@ function buildTown(xmas){
   /* --- entrance arch over the south street (first screen) --- */
   const arch=new THREE.Group();arch.position.set(0,0,10.5);world.add(arch);
   [-4.6,4.6].forEach(px=>{
-    addBox(arch,0.9,5.6,0.9,px,2.8,0,mat(0x1c2f4d));
-    addBox(arch,1.1,0.5,1.1,px,5.75,0,glowMat(0x22d3ee));
-    addSph(arch,0.3,px,6.3,0,glowMat(0xf472b6));
+    addBox(arch,0.9,7.4,0.9,px,3.7,0,mat(0x1c2f4d));
+    addBox(arch,1.1,0.5,1.1,px,7.55,0,glowMat(0x22d3ee));
+    addSph(arch,0.3,px,8.1,0,glowMat(0xf472b6));
     colliders.push({x:px,z:10.5,r:0.8});
   });
-  addBox(arch,10.4,1.15,1.0,0,5.45,0,mat(0x16283f));
-  addBox(arch,10.5,0.16,1.1,0,6.1,0,glowMat(0xf472b6));
-  addSign(arch,'NEON TOWN','#22d3ee',8.6,0,5.45,0.56,0,'ネオンタウンへようこそ');
-  addSign(arch,'NEON TOWN','#22d3ee',8.6,0,5.45,-0.56,Math.PI,'ネオンタウンへようこそ');
+  addBox(arch,10.4,1.15,1.0,0,7.25,0,mat(0x16283f));
+  addBox(arch,10.5,0.16,1.1,0,7.9,0,glowMat(0xf472b6));
+  addSign(arch,'NEON TOWN','#22d3ee',6.4,0,7.25,0.56,0,'ネオンタウンへようこそ');
+  addSign(arch,'NEON TOWN','#22d3ee',6.4,0,7.25,-0.56,Math.PI,'ネオンタウンへようこそ');
 
   /* --- fountain around the plaza core --- */
   const basin=new THREE.Mesh(new THREE.CylinderGeometry(4.4,4.7,0.55,28,1,true),
@@ -530,7 +530,8 @@ function pathBounds(path){
   if(minX>maxX){minX=-16;maxX=16;minZ=-11;maxZ=11;}
   return {minX:minX-6,maxX:maxX+6,minZ:minZ-6,maxZ:maxZ+6};
 }
-function buildBattleArena(path,stageId){
+function buildBattleArena(path,stageId,islandId){
+  const island=(S.catalog&&S.catalog.islands||[]).find(i=>i.id===(islandId||(S.battle&&S.battle.islandId)));
   clearWorld();
   const stage=(S.catalog&&S.catalog.stages||[]).find(s=>s.id===stageId);
   const label=String(stageId||'')+' '+((stage&&stage.name)||'');
@@ -546,11 +547,11 @@ function buildBattleArena(path,stageId){
   /* placement grid */
   const grid=new THREE.GridHelper(Math.max(w,d),Math.round(Math.max(w,d)),0x155e75,0x14304d);
   grid.position.set(cx,0.025,cz);
-  grid.material.transparent=true;grid.material.opacity=0.55;
+  grid.material.transparent=true;grid.material.opacity=0.32;
   world.add(grid);
   /* path ribbon */
-  const pathMat=new THREE.MeshLambertMaterial({color:xmas?0x93c5fd:voidStage?0x3b2160:0x2b3f66});
-  const edgeMat=new THREE.MeshBasicMaterial({color:voidStage?0xa855f7:0x22d3ee,transparent:true,opacity:0.75});
+  const pathMat=new THREE.MeshLambertMaterial({color:xmas?0x5b7fb8:voidStage?0x2a1845:0x1d2f52});
+  const edgeMat=new THREE.MeshBasicMaterial({color:island?new THREE.Color(island.color).getHex():(voidStage?0xa855f7:0x22d3ee),transparent:true,opacity:0.75});
   const pts=(path&&path.length>1)?path:[[-16,0],[16,0]];
   for(let i=0;i<pts.length-1;i++){
     const [x1,z1]=pts[i],[x2,z2]=pts[i+1];
@@ -589,7 +590,7 @@ function buildBattleArena(path,stageId){
   colliders.push({x:ep[0],z:ep[1],r:1.5});
   /* decorations away from path */
   let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
-  for(let i=0;i<26;i++){
+  for(let i=0;i<44;i++){
     const x=b.minX+rnd()*w,z=b.minZ+rnd()*d;
     if(distToPath(x,z,pts)<2.6)continue;
     if(xmas&&i%2===0)neonTree(x,z,0.55+rnd()*0.4,true);
@@ -604,7 +605,7 @@ function buildBattleArena(path,stageId){
   const pl=new THREE.PointLight(voidStage?0xa855f7:0x38bdf8,0.8,60);
   pl.position.set(cx,14,cz);world.add(pl);
   if(xmas)makeSnow();
-  battlePathKey=JSON.stringify(pts)+'|'+stageId;
+  battlePathKey=JSON.stringify(pts)+'|'+stageId+'|'+(island?island.id:'');
 }
 function distToPath(x,z,path){
   let best=1e9;
