@@ -171,6 +171,14 @@ function syncRemotes(list){
   });
 }
 function updateRemotes(dt,t){
+  /* Phase 2: 同時表示上限（近い順。低画質はさらに絞る） */
+  const cap=S.settings.quality==='low'?12:24;
+  if(remotes.size>cap){
+    const sorted=[...remotes.values()].sort((a,b)=>
+      Math.hypot(a.mesh.position.x-player.pos.x,a.mesh.position.z-player.pos.z)-
+      Math.hypot(b.mesh.position.x-player.pos.x,b.mesh.position.z-player.pos.z));
+    sorted.forEach((r,i)=>{r.mesh.visible=i<cap;});
+  }else remotes.forEach(r=>{r.mesh.visible=true;});
   remotes.forEach(r=>{
     const m=r.mesh;
     const k=1-Math.exp(-10*dt);

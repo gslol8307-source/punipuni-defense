@@ -9,7 +9,7 @@ const fmt=n=>Math.floor(Number(n)||0).toLocaleString('ja-JP');
 /* ===== Phase 0 基盤: リリース/プロトコル/機能フラグ/性能計測/遅延読み込み ===== */
 const RELEASE='__RELEASE__';
 const PROTOCOL_VERSION=__PROTOCOL_VERSION__;
-const FLAGS={perfOverlay:false,lazyModels:true};
+const FLAGS={perfOverlay:false,lazyModels:true,townLobby:true};
 function flagOn(name){return !!FLAGS[name];}
 const PERF={t0:performance.now(),marks:{},fps:0,frames:0,lastFpsAt:performance.now()};
 function perfMark(name){PERF.marks[name]=Math.round(performance.now()-PERF.t0);}
