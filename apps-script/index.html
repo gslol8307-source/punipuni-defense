@@ -3812,17 +3812,42 @@ function emitCb(event,payload){
   return new Promise(resolve=>{
     if(!S.socket||!S.socket.connected){resolve({ok:false,error:'未接続'});return;}
     let done=false;
-    const timer=setTimeout(()=>{if(!done){done=true;resolve({ok:false,error:'応答なし'});}},12000);
+    const timer=setTimeout(()=>{if(!done){done=true;resolve({ok:false,error:'応答なし'});pingCheck();}},12000);
     const cb=res=>{if(!done){done=true;clearTimeout(timer);resolve(res||{ok:true});}};
     if(payload===undefined)S.socket.emit(event,cb);
     else S.socket.emit(event,payload,cb);
   });
 }
 let connectGen=0;
+/* このタブ固有のID。再接続時に「自分の前の接続」と「別の画面」をサーバーが区別できるようにする */
+function tabId(){
+  try{
+    let id=sessionStorage.getItem('neonTabId');
+    if(!id){id=Math.random().toString(36).slice(2)+Date.now().toString(36);sessionStorage.setItem('neonTabId',id);}
+    return id;
+  }catch(e){return 'tab';}
+}
+/* 見た目は接続中でも実際は死んでいる接続（スマホ画面切替・回線切替）を検知して静かに繋ぎ直す */
+let pingChecking=false;
+function pingCheck(){
+  const sk=S.socket;
+  if(!sk||!sk.connected||pingChecking)return;
+  pingChecking=true;
+  let done=false;
+  const timer=setTimeout(()=>{
+    if(done)return;done=true;pingChecking=false;
+    if(S.socket===sk&&sk.connected){try{sk.disconnect();}catch(e){}try{sk.connect();}catch(e){}}
+  },4000);
+  try{
+    sk.emit('clientPing',()=>{
+      if(done)return;done=true;pingChecking=false;clearTimeout(timer);
+    });
+  }catch(e){done=true;pingChecking=false;clearTimeout(timer);}
+}
 function connect(forcePolling){
   const gen=++connectGen;
   const qTransport=new URLSearchParams(location.search).get('transport');
-  const pollingOnly=!!forcePolling||qTransport==='polling';
+  const pollingOnly=!!forcePolling||qTransport==='polling'||!!window.GAME_FORCE_POLLING;
   S.pollingOnly=pollingOnly;
   const prev=S.socket;
   if(prev){
@@ -3830,14 +3855,15 @@ function connect(forcePolling){
     try{prev.disconnect();}catch(e){}
   }
   S.socket=io(serverUrl(),{
-    transports:pollingOnly?['polling']:['websocket'],
+    transports:pollingOnly?['polling']:['polling','websocket'],
+    rememberUpgrade:false,
     reconnection:true,reconnectionAttempts:Infinity,
-    reconnectionDelay:500,reconnectionDelayMax:5000,
-    timeout:8000,forceNew:true,
+    reconnectionDelay:500,reconnectionDelayMax:3000,randomizationFactor:0.5,
+    timeout:10000,forceNew:true,
   });
   const sk=S.socket;
   const isCurrent=()=>gen===connectGen&&S.socket===sk;
-  let fellBack=false,errCount=0,watchTimer=null,sessionReplaced=false,everConnected=false;
+  let fellBack=false,errCount=0,watchTimer=null,sessionReplaced=false,everConnected=false,sessionRetry=0;
   const clearWatch=()=>{if(watchTimer){clearTimeout(watchTimer);watchTimer=null;}};
   const fallback=()=>{
     if(!isCurrent()||sessionReplaced||pollingOnly||fellBack||sk.connected)return;
@@ -3858,7 +3884,7 @@ function connect(forcePolling){
       if(!isCurrent()||sessionReplaced||sk.connected)return;
       if(!pollingOnly)fallback();
       else recreate();
-    },pollingOnly?30000:(everConnected?20000:10000));
+    },pollingOnly?30000:(everConnected?15000:10000));
   };
   armWatchdog();
   const restoreSession=()=>{
@@ -3878,9 +3904,13 @@ function connect(forcePolling){
     const token=localStorage.getItem('neonToken');
     if(token){
       if(!S.profile)$('connState').textContent='自動ログイン中…';
-      emitCb('tokenLogin',{token:token}).then(res=>{
+      emitCb('tokenLogin',{token:token,tabId:tabId()}).then(res=>{
         if(!isCurrent())return;
-        if(res&&res.ok){onAuth(res,!!S.profile);after();}
+        if(res&&res.ok){sessionRetry=0;onAuth(res,!!S.profile);after();}
+        else if(res&&res.code==='SESSION_ACTIVE'&&sessionRetry<6){
+          sessionRetry++;
+          setTimeout(()=>{if(isCurrent()&&sk.connected)restoreSession();},1500);
+        }
         else if(res&&res.code==='SESSION_ACTIVE'){
           sessionReplaced=true;clearWatch();
           try{sk.io.opts.reconnection=false;}catch(e){}
@@ -3898,7 +3928,7 @@ function connect(forcePolling){
       });
     }else if(S.profile&&S.profile.isGuest){
       /* ゲストはトークンが無いので、再接続時に必ず入り直す（未認証のまま固まる防止） */
-      emitCb('guest',{displayName:S.profile.displayName||undefined}).then(res=>{
+      emitCb('guest',{displayName:S.profile.displayName||undefined,tabId:tabId()}).then(res=>{
         if(!isCurrent())return;
         if(res&&res.ok){onAuth(res,true);after();}
       });
@@ -3931,7 +3961,7 @@ function connect(forcePolling){
     if(S.profile)setTimeout(()=>{
       if(isCurrent()&&!sessionReplaced&&!sk.connected)
         toast('サーバーから切断されました。再接続中…');
-    },3000);
+    },8000);
     /* サーバー側切断ではSocket.IOは自動再接続しないので、手動で繋ぎ直す */
     if(reason==='io server disconnect'||reason==='io client disconnect'){
       setTimeout(()=>{if(isCurrent()&&!sk.connected)sk.connect();},600);
@@ -5494,8 +5524,8 @@ $('loginGo').onclick=()=>{
   localStorage.setItem('neonLoginId',id);
   $('loginGo').disabled=true;
   const payload=loginTab==='register'
-    ?{id:id,password:password,displayName:$('loginName').value.trim()||id}
-    :{id:id,password:password};
+    ?{id:id,password:password,displayName:$('loginName').value.trim()||id,tabId:tabId()}
+    :{id:id,password:password,tabId:tabId()};
   emitCb(loginTab==='register'?'register':'login',payload).then(res=>{
     $('loginGo').disabled=false;
     if(res&&res.ok)onAuth(res);
@@ -5506,7 +5536,7 @@ $('guestGo').onclick=()=>{
   audioInit();
   const name=$('loginName').value.trim();
   $('guestGo').disabled=true;
-  emitCb('guest',{displayName:name||undefined}).then(res=>{
+  emitCb('guest',{displayName:name||undefined,tabId:tabId()}).then(res=>{
     $('guestGo').disabled=false;
     if(res&&res.ok)onAuth(res);
     else authError(res&&res.error);
@@ -5528,10 +5558,15 @@ setPlayerMesh(null,'YOU',false);
 if(player.mesh)player.mesh.visible=false;
 camera.position.set(24,13,26);
 camera.lookAt(0,3.5,-4);
-window.addEventListener('online',()=>{if(S.socket&&!S.socket.connected)S.socket.connect();});
-document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden&&S.socket&&!S.socket.connected)S.socket.connect();
+window.addEventListener('online',()=>{
+  if(!S.socket)return;
+  if(!S.socket.connected)S.socket.connect();else pingCheck();
 });
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden||!S.socket)return;
+  if(!S.socket.connected)S.socket.connect();else pingCheck();
+});
+setInterval(()=>{if(!document.hidden)pingCheck();},20000);
 connect();
 loop();
 </script>

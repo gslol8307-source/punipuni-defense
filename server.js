@@ -678,10 +678,10 @@ const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: '*', methods: ['GET', 'POST'] },
   /* 一時的な回線遅延で切断扱いにならないよう余裕を持たせる */
-  pingInterval: 20000,
-  pingTimeout: 60000,
+  pingInterval: 15000,
+  pingTimeout: 45000,
   /* 短時間の切断ならセッション/ルームを復元する */
-  connectionStateRecovery: { maxDisconnectionDuration: 2 * 60 * 1000, skipMiddlewares: true },
+  connectionStateRecovery: { maxDisconnectionDuration: 5 * 60 * 1000, skipMiddlewares: true },
 });
 /* 想定外の例外で全員切断にならないよう、落とさず記録する */
 process.on('uncaughtException', (e) => console.error('uncaughtException', e));
@@ -1200,7 +1200,7 @@ function detachSocketFromGame(oldSocket) {
   oldSocket.data.dataObj = null;
   oldSocket.data.accountKey = null;
 }
-function kickDuplicateAccountSessions(accountKey, keepSocket, force) {
+function kickDuplicateAccountSessions(accountKey, keepSocket, force, tabId) {
   if (!accountKey) return true;
   const oldSockets = [...io.sockets.sockets.values()]
     .filter(s => s.id !== keepSocket.id && s.data.accountKey === accountKey);
@@ -1208,7 +1208,8 @@ function kickDuplicateAccountSessions(accountKey, keepSocket, force) {
   // 古いタブが裏で再接続して現在の画面を切断し合うループ防止。
   // 止まっているアバター（数秒操作なし）は従来どおり即座に消す。
   // パスワードでの手動ログイン（force）は常に新しい画面を正とする。
-  if (!force && oldSockets.some(s => s.connected && Date.now() - (s.data.lastActiveAt || 0) < 4000))
+  if (!force && oldSockets.some(s => s.connected && Date.now() - (s.data.lastActiveAt || 0) < 4000
+      && !(tabId && s.data.tabId === tabId)))
     return false;
   for (const oldSocket of oldSockets) {
     oldSocket.emit('sessionReplaced', { msg: '別の画面でログインしたため、この画面は切断しました' });
@@ -1244,6 +1245,7 @@ function kickDuplicateAccountSessions(accountKey, keepSocket, force) {
 // ===== 接続 =====
 io.on('connection', (socket) => {
   socket.on('error', (e) => console.error('socket error', e && e.message));
+  socket.on('clientPing', (ack) => { if (typeof ack === 'function') ack({ ok: true, t: Date.now() }); });
   socket.data.lastActiveAt = Date.now();
   socket.use((packet, next) => { socket.data.lastActiveAt = Date.now(); next(); });
   socket.emit('catalog', catalogPayload());
@@ -1265,7 +1267,7 @@ io.on('connection', (socket) => {
     ensureData(a, a.id);
     return a;
   };
-  function afterAuth(a, accountKey, force) {
+  function afterAuth(a, accountKey, force, tabId) {
     // 別アカウントで入り直したら旧セッションの状態を掃除
     if (socket.data.dataObj && socket.data.dataObj !== a) {
       cancelTradeFor(socket.id, true);
@@ -1273,9 +1275,10 @@ io.on('connection', (socket) => {
     }
     socket.data.dataObj = a;
     socket.data.accountKey = accountKey || null;
+    if (tabId) socket.data.tabId = String(tabId).slice(0, 64);
     // 同じアカウントの古いセッション（止まったアバター含む）を即座に消す。
     // ただしトークン自動再接続で操作中の画面を蹴り返す場合はこちらを弾く。
-    if (!kickDuplicateAccountSessions(socket.data.accountKey, socket, force !== false)) {
+    if (!kickDuplicateAccountSessions(socket.data.accountKey, socket, force !== false, socket.data.tabId)) {
       socket.data.dataObj = null;
       socket.data.accountKey = null;
       return false;
@@ -1303,7 +1306,7 @@ io.on('connection', (socket) => {
     a.name = uid; a.salt = salt; a.hash = hashPw(password, salt); a.tokenHash = null;
     accounts[key] = a;
     const token = issueToken(a);
-    afterAuth(a, key);
+    afterAuth(a, key, true, payload && payload.tabId);
     const loginBonus = applyLoginBonus(a); saveAccounts();
     authReply(ack, a, token, loginBonus);
   });
@@ -1318,7 +1321,7 @@ io.on('connection', (socket) => {
     try { match = crypto.timingSafeEqual(Buffer.from(h, 'hex'), Buffer.from(acc.hash || '', 'hex')); } catch (e) { match = false; }
     if (!match) return cb(ack, { ok: false, error: 'パスワードが違う' });
     const token = issueToken(acc);
-    afterAuth(acc, key);
+    afterAuth(acc, key, true, payload && payload.tabId);
     const loginBonus = applyLoginBonus(acc); saveAccounts();
     authReply(ack, acc, token, loginBonus);
   });
@@ -1326,7 +1329,7 @@ io.on('connection', (socket) => {
     const found = findByToken(payload && payload.token);
     if (!found) return cb(ack, { ok: false, error: '再ログインが必要だ' });
     ensureData(found.acc, found.key);
-    if (!afterAuth(found.acc, found.key, false))
+    if (!afterAuth(found.acc, found.key, false, payload && payload.tabId))
       return cb(ack, { ok: false, code: 'SESSION_ACTIVE', error: '別の画面でログイン中だ' });
     const loginBonus = applyLoginBonus(found.acc); saveAccounts();
     authReply(ack, found.acc, null, loginBonus);
@@ -1335,7 +1338,7 @@ io.on('connection', (socket) => {
     const dn = String((payload && payload.displayName) || 'ゲスト').trim().slice(0, 16) || 'ゲスト';
     const a = (socket.data.dataObj && socket.data.dataObj.isGuest) ? socket.data.dataObj : freshData('guest', dn, true);
     a.displayName = dn; a.name = dn;
-    afterAuth(a, null);
+    afterAuth(a, null, true, payload && payload.tabId);
     authReply(ack, a, null, null);
   });
   socket.on('setDisplayName', (payload, ack) => {
