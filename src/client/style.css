@@ -1162,3 +1162,31 @@ body.lowFx #panelWrap{background:rgba(2,5,14,.78)}
 /* quality1: nav badge clipping fix */
 #panelNav{padding-top:14px}
 #panelNav .badge{top:-7px}
+
+/* ===== Panel clipping fix 2026-12-27 =====
+   #panel is a flex column; #panelNav has overflow-x:auto, which makes its
+   automatic minimum size 0, so when panelBody content is tall the nav row
+   was shrunk (28px vs 40px buttons) and tabs/badges/category labels were
+   clipped at the top. Pin head/nav, let only the body shrink/scroll. */
+#panelHead{flex:none}
+#panelNav{flex:none;overflow-y:hidden;padding:14px 14px 10px;align-items:center;
+  scrollbar-width:thin}
+#panelNav button{flex:none}
+#panelNav .navGrp{flex:none;align-self:center;line-height:1.2}
+#panelNav .badge{top:-7px;right:-4px;z-index:2}
+#panelBody{flex:1 1 auto;min-height:0;overscroll-behavior:contain;
+  padding-bottom:30px;scrollbar-width:auto;
+  scrollbar-color:rgba(56,189,248,.65) rgba(10,17,34,.6)}
+#panelBody::-webkit-scrollbar{width:10px}
+#panelBody::-webkit-scrollbar-thumb{background:rgba(56,189,248,.55);
+  border-radius:999px;border:2px solid rgba(10,17,34,.6)}
+#panelBody::-webkit-scrollbar-track{background:rgba(10,17,34,.6)}
+/* keep the panel clear of the top currency bar / safe area */
+#panelWrap{padding-top:max(58px,calc(env(safe-area-inset-top,0px) + 54px))}
+#panel{max-height:calc(100vh - 72px);max-height:calc(100dvh - 72px)}
+@media (max-width:1100px) and (max-height:640px){
+  #panelWrap{padding-top:max(54px,calc(env(safe-area-inset-top,0px) + 50px))}
+  #panel{max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px)}
+  #panelNav{padding:12px 12px 8px}
+  #panelBody{padding-bottom:26px}
+}

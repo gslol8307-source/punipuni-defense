@@ -1169,6 +1169,34 @@ body.lowFx #panelWrap{background:rgba(2,5,14,.78)}
 /* quality1: nav badge clipping fix */
 #panelNav{padding-top:14px}
 #panelNav .badge{top:-7px}
+
+/* ===== Panel clipping fix 2026-12-27 =====
+   #panel is a flex column; #panelNav has overflow-x:auto, which makes its
+   automatic minimum size 0, so when panelBody content is tall the nav row
+   was shrunk (28px vs 40px buttons) and tabs/badges/category labels were
+   clipped at the top. Pin head/nav, let only the body shrink/scroll. */
+#panelHead{flex:none}
+#panelNav{flex:none;overflow-y:hidden;padding:14px 14px 10px;align-items:center;
+  scrollbar-width:thin}
+#panelNav button{flex:none}
+#panelNav .navGrp{flex:none;align-self:center;line-height:1.2}
+#panelNav .badge{top:-7px;right:-4px;z-index:2}
+#panelBody{flex:1 1 auto;min-height:0;overscroll-behavior:contain;
+  padding-bottom:30px;scrollbar-width:auto;
+  scrollbar-color:rgba(56,189,248,.65) rgba(10,17,34,.6)}
+#panelBody::-webkit-scrollbar{width:10px}
+#panelBody::-webkit-scrollbar-thumb{background:rgba(56,189,248,.55);
+  border-radius:999px;border:2px solid rgba(10,17,34,.6)}
+#panelBody::-webkit-scrollbar-track{background:rgba(10,17,34,.6)}
+/* keep the panel clear of the top currency bar / safe area */
+#panelWrap{padding-top:max(58px,calc(env(safe-area-inset-top,0px) + 54px))}
+#panel{max-height:calc(100vh - 72px);max-height:calc(100dvh - 72px)}
+@media (max-width:1100px) and (max-height:640px){
+  #panelWrap{padding-top:max(54px,calc(env(safe-area-inset-top,0px) + 50px))}
+  #panel{max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px)}
+  #panelNav{padding:12px 12px 8px}
+  #panelBody{padding-bottom:26px}
+}
 </style>
 </head>
 <body class="loginMode">
@@ -1248,7 +1276,7 @@ body.lowFx #panelWrap{background:rgba(2,5,14,.78)}
     <button id="loginGo" class="btn primary big">ログイン</button>
     <button id="guestGo" class="btn big">ゲストでプレイ</button>
     <div id="connState">サーバーに接続中…</div>
-    <div id="releaseTag">v2026.12.27-quality1</div>
+    <div id="releaseTag">v2026.12.27-panelfix</div>
   </div>
 </div>
 
@@ -1267,7 +1295,7 @@ function angLerp(a,b,t){let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.floor(Number(n)||0).toLocaleString('ja-JP');
 /* ===== Phase 0 基盤: リリース/プロトコル/機能フラグ/性能計測/遅延読み込み ===== */
-const RELEASE='2026.12.27-quality1';
+const RELEASE='2026.12.27-panelfix';
 const PROTOCOL_VERSION=1;
 const FLAGS={perfOverlay:false,lazyModels:true,townLobby:true,worldMap:true,story:true,dungeon:true,islandBoss:true,growth:true,season:true,eventCalendar:true,titles:true,habits:true,auction:true,clanWar:true,arena:true,gachaExchange:true,limitedBox:true,home:true,pet:true,minigame:true,shortsLink:true};
 function flagOn(name){return !!FLAGS[name];}
