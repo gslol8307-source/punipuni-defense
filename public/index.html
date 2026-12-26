@@ -842,12 +842,97 @@ body:not(.battleMode) #chatBox{top:58px;width:min(318px,37vw)}
 .ytPlay{flex:0 0 auto;width:64px;height:46px;border-radius:12px;background:#e11d48;position:relative}
 .ytPlay:after{content:'';position:absolute;left:26px;top:13px;border-left:18px solid #fff;
   border-top:10px solid transparent;border-bottom:10px solid transparent}
+
+/* ===== Release UI refresh: design tokens / dark glass / neon =====
+   Direction: deep navy-black bg, translucent dark-glass panels, thin cyan
+   edge, blue->purple accent gradient, only primary buttons glow cyan.
+   Buttons: primary(cyan) / secondary(dark blue) / danger(red). */
+:root{--bg0:#05070f;--bg1:#0a1024;--glass:rgba(10,16,36,.82);--glass2:rgba(16,24,52,.88);
+ --edge:rgba(34,211,238,.45);--edge-soft:rgba(56,189,248,.22);--ink:#f4f8ff;--sub:#9db4d4;
+ --cyan:#22d3ee;--blue:#38bdf8;--purple:#a855f7;--pink:#f472b6;--danger:#f43f5e;
+ --grad:linear-gradient(120deg,#0ea5e9,#6366f1 55%,#a855f7);
+ --shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 1px rgba(34,211,238,.08),0 0 32px rgba(56,189,248,.10);
+ --r-lg:20px;--r-md:14px;--r-sm:10px}
+body{background:var(--bg0);color:var(--ink)}
+#panel,.sheet,#towerPanel,#chatBox,#battleHud,#bossBar,#modeLabel{
+ background:var(--glass);backdrop-filter:blur(14px) saturate(1.25);-webkit-backdrop-filter:blur(14px) saturate(1.25);
+ border:1px solid var(--edge-soft);box-shadow:var(--shadow)}
+#panel{border-radius:var(--r-lg);border-top:2px solid var(--edge)}
+#panelHead{border-bottom:1px solid var(--edge-soft)}
+.ptitle{letter-spacing:.06em;background:linear-gradient(90deg,#fff,#a5f3fc 55%,#c4b5fd);
+ -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+#panelWrap:not(.hidden) #panel{animation:panelIn .28s cubic-bezier(.2,1.2,.3,1)}
+@keyframes panelIn{from{opacity:0;transform:translateY(26px) scale(.97)}to{opacity:1;transform:none}}
+.sheet{border-radius:var(--r-lg);animation:panelIn .3s cubic-bezier(.2,1.2,.3,1)}
+.btn{min-height:44px;border-radius:12px;border:1px solid var(--edge-soft);
+ background:linear-gradient(180deg,rgba(30,48,92,.92),rgba(15,26,56,.92));color:var(--ink);
+ font-weight:800;transition:transform .08s,box-shadow .15s,filter .15s}
+.btn:hover{filter:brightness(1.18)}
+.btn:active{transform:scale(.96)}
+.btn.primary{background:linear-gradient(120deg,#06b6d4,#2563eb);border-color:rgba(165,243,252,.7);
+ box-shadow:0 0 18px rgba(34,211,238,.45),inset 0 1px 0 rgba(255,255,255,.35);color:#fff}
+.btn.danger{background:linear-gradient(180deg,#881337,#4c0519);border-color:rgba(251,113,133,.55);color:#ffe4e6}
+.btn.gold{background:linear-gradient(120deg,#b45309,#f59e0b);border-color:rgba(253,230,138,.7);color:#fff7ed}
+.btn:disabled{opacity:.45;filter:grayscale(.5)}
+.btn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.card,.boxCard,.ucard,.exchangeRow,.furnCard,.petCard,.miniCard,.arenaFighterCard{
+ background:linear-gradient(165deg,rgba(24,38,76,.9),rgba(10,17,38,.92));
+ border:1px solid var(--edge-soft);border-radius:var(--r-md);
+ box-shadow:0 6px 18px rgba(0,0,0,.4);transition:transform .12s,border-color .12s,box-shadow .12s}
+.card:hover,.ucard:hover,.boxCard:hover{transform:translateY(-2px);border-color:var(--edge);
+ box-shadow:0 10px 24px rgba(0,0,0,.5),0 0 16px rgba(56,189,248,.18)}
+#panelNav button,.tabBtn{border-radius:999px;border:1px solid var(--edge-soft);
+ background:rgba(13,22,48,.85);color:var(--sub);min-height:40px;font-weight:800}
+#panelNav button.sel,.tabBtn.sel{background:var(--grad);color:#fff;border-color:transparent;
+ box-shadow:0 0 14px rgba(99,102,241,.5)}
+.cur{background:var(--glass);border:1px solid var(--edge-soft);border-radius:999px;
+ backdrop-filter:blur(10px);box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.cur b{font-size:19px;font-weight:900;color:#fff}
+.cur small{color:var(--sub)}
+#profileBtn{background:var(--glass);border:1px solid var(--edge-soft);border-radius:999px;color:var(--ink)}
+#rail .railBtn{border-radius:16px;border:1px solid var(--edge-soft);
+ background:linear-gradient(165deg,rgba(24,38,76,.92),rgba(10,17,38,.94));
+ box-shadow:0 8px 20px rgba(0,0,0,.5);transition:transform .1s,box-shadow .15s}
+#rail .railBtn:active{transform:scale(.94)}
+.touchBtn{background:rgba(10,17,38,.55);border:1.5px solid rgba(165,243,252,.55);
+ backdrop-filter:blur(6px);box-shadow:0 0 16px rgba(34,211,238,.25)}
+.touchBtn:active{background:rgba(34,211,238,.35);transform:scale(.93)}
+#battleHud{border-radius:999px}
+.bstat b,#bWave,#bLives{font-weight:900}
+#bossBar{border-radius:16px;border-color:rgba(244,63,94,.5)}
+#bossTrack{border-radius:999px;overflow:hidden}
+#battleBanner .bbMain{text-shadow:0 0 26px rgba(34,211,238,.8),0 3px 0 rgba(0,0,0,.6)}
+#battleBanner.boss .bbMain{color:#fda4af;text-shadow:0 0 30px rgba(244,63,94,.9),0 3px 0 rgba(0,0,0,.6)}
+body.bossWarnEdge{box-shadow:inset 0 0 90px rgba(244,63,94,.55)}
+#leakVignette{position:fixed;inset:0;pointer-events:none;z-index:60;opacity:0;
+ box-shadow:inset 0 0 110px rgba(244,63,94,.85);transition:opacity .12s}
+#leakVignette.on{opacity:1}
+#settingsBtn{position:fixed;right:10px;top:64px;z-index:55;width:46px;height:46px;border-radius:50%;
+ background:var(--glass);border:1px solid var(--edge-soft);color:#a5f3fc;cursor:pointer;
+ display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(0,0,0,.5)}
+#settingsBtn:active{transform:scale(.93)}
+#placeConfirm{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:56;
+ display:flex;gap:10px}
+#placeConfirm .btn{min-width:118px;font-size:16px}
+.toast{background:var(--glass2);border:1px solid var(--edge-soft);border-radius:12px;
+ box-shadow:var(--shadow);animation:panelIn .22s ease-out}
+.inp,select.inp{background:rgba(6,11,26,.9);border:1px solid var(--edge-soft);
+ border-radius:10px;color:var(--ink);min-height:44px;font-size:16px}
+.section{color:#a5f3fc;letter-spacing:.08em}
+.muted,.small.muted{color:var(--sub)}
+@media (prefers-reduced-motion:reduce){
+ #panelWrap:not(.hidden) #panel,.sheet,.toast{animation:none}
+ .btn,.card,.ucard{transition:none}}
+body.lowFx #panel,body.lowFx .sheet,body.lowFx #chatBox{backdrop-filter:none;-webkit-backdrop-filter:none}
 </style>
 </head>
 <body class="loginMode">
 <div id="gl"></div>
 
 <button id="fsBtn" title="全画面切替">全画面</button>
+<button id="settingsBtn" class="hudEl hidden" title="設定" aria-label="設定"><svg viewBox="0 0 48 48" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><circle cx="24" cy="24" r="6.5"/><path d="M24 5v7M24 36v7M5 24h7M36 24h7M10.5 10.5l5 5M32.5 32.5l5 5M37.5 10.5l-5 5M15.5 32.5l-5 5"/></svg></button>
+<div id="leakVignette"></div>
+<div id="placeConfirm" class="hidden"><button class="btn primary" id="placeOk">決定</button><button class="btn danger" id="placeCancel">キャンセル</button></div>
 <div id="modeLabel" class="hudEl hidden">NEON DEFENSE<span class="sub" id="modeSub">ロビー</span></div>
 
 <div id="topBar" class="hudEl hidden">
@@ -918,7 +1003,7 @@ body:not(.battleMode) #chatBox{top:58px;width:min(318px,37vw)}
     <button id="loginGo" class="btn primary big">ログイン</button>
     <button id="guestGo" class="btn big">ゲストでプレイ</button>
     <div id="connState">サーバーに接続中…</div>
-    <div id="releaseTag">v2026.12.27-balance1</div>
+    <div id="releaseTag">v2026.12.27-ui1</div>
   </div>
 </div>
 
@@ -937,7 +1022,7 @@ function angLerp(a,b,t){let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.floor(Number(n)||0).toLocaleString('ja-JP');
 /* ===== Phase 0 基盤: リリース/プロトコル/機能フラグ/性能計測/遅延読み込み ===== */
-const RELEASE='2026.12.27-balance1';
+const RELEASE='2026.12.27-ui1';
 const PROTOCOL_VERSION=1;
 const FLAGS={perfOverlay:false,lazyModels:true,townLobby:true,worldMap:true,story:true,dungeon:true,islandBoss:true,growth:true,season:true,eventCalendar:true,titles:true,habits:true,auction:true,clanWar:true,arena:true,gachaExchange:true,limitedBox:true,home:true,pet:true,minigame:true,shortsLink:true};
 function flagOn(name){return !!FLAGS[name];}
@@ -995,8 +1080,15 @@ const S={
   selectedUnit:null, placing:null, selectedTower:null,
   playSel:{stage:null,islandId:null,storyChapter:null,difficulty:null,roomCode:'',mode:'normal'},
   trade:null, panel:null, camMode:'follow',
-  settings:Object.assign({quality:'high',volume:0.7,bgm:true,se:true,sens:1,effects:1,dmgNumbers:true,stickSize:1,shiftLock:false},
-    JSON.parse(localStorage.getItem('neonSettings')||'{}')),
+  settings:(()=>{const d={quality:'high',volume:0.7,bgm:true,se:true,sens:1,effects:1,dmgNumbers:true,stickSize:1,shiftLock:false};
+    let saved={};try{saved=JSON.parse(localStorage.getItem('neonSettings')||'{}')||{};}catch(e){saved={};}
+    if(!saved.quality){const mob=/Android|iPhone|iPad/i.test(navigator.userAgent);
+      d.quality=(mob&&(navigator.hardwareConcurrency||8)<=4)?'low':mob?'mid':'high';}
+    const s=Object.assign(d,saved);
+    if(!['low','mid','high'].includes(s.quality))s.quality='mid';
+    s.volume=clamp(Number(s.volume)||0,0,1);s.effects=clamp(Number(s.effects==null?1:s.effects),0,1);
+    s.sens=clamp(Number(s.sens)||1,0.3,2.5);s.stickSize=clamp(Number(s.stickSize)||1,0.6,1.6);
+    return s;})(),
 };
 function saveSettings(){localStorage.setItem('neonSettings',JSON.stringify(S.settings));}
 /* Stage 7: サーバー時刻との差を保持し、残り時間表示をサーバー判定に合わせる */
@@ -1213,6 +1305,7 @@ function iconHtml(key,color,size){
 }
 /* ===== Stage 4: shared reward FX (count-up + currency fly-to-bar) ===== */
 function fxOn(){return !S.settings||S.settings.effects==null||S.settings.effects>0;}
+function fxScale(){return clamp(S.settings&&S.settings.effects!=null?S.settings.effects:1,0,1);}
 function countUp(el,to,dur,prefix){
   if(!el)return;
   to=Math.round(Number(to)||0);
@@ -1325,7 +1418,8 @@ function startBgm(mode){
   AudioSys.mode=mode;AudioSys.step=0;AudioSys.nextT=AudioSys.ctx.currentTime+0.06;
   if(AudioSys.timer)clearInterval(AudioSys.timer);
   AudioSys.timer=setInterval(()=>{
-    if(!S.settings.bgm)return;
+    if(!S.settings.bgm){AudioSys.nextT=AudioSys.ctx.currentTime+0.06;return;} /* OFF中は基準を進め再開時の一斉発音を防ぐ */
+    if(AudioSys.nextT<AudioSys.ctx.currentTime-0.25)AudioSys.nextT=AudioSys.ctx.currentTime+0.06;
     const pat=BGM_PATTERNS[AudioSys.mode]||BGM_PATTERNS.lobby;
     const spb=60/pat.bpm/2;
     while(AudioSys.nextT<AudioSys.ctx.currentTime+0.22){
@@ -3194,7 +3288,7 @@ points.frustumCulled=false;fxLayer.add(points);
 let pCursor=0,pAlive=0;
 function spawnParticles(x,y,z,color,count,speed,life,up,grav){
   const c=new THREE.Color(color);
-  count=Math.round(count*(particleCap/700));
+  count=Math.round(count*(particleCap/700)*(typeof fxScale==='function'?fxScale():1));
   for(let n=0;n<count;n++){
     if(pAlive>=particleCap)break;
     const i=pCursor;pCursor=(pCursor+1)%PMAX;
@@ -3318,7 +3412,7 @@ function updateDmg(dt){
   });
 }
 let shakeT=0,shakeAmp=0;
-function screenShake(amp){shakeAmp=Math.max(shakeAmp,amp);shakeT=0.28;}
+function screenShake(amp){amp*=typeof fxScale==='function'?fxScale():1;if(amp<=0)return;shakeAmp=Math.max(shakeAmp,amp);shakeT=0.28;}
 
 
 /* ===== Stage 4: projectile tracers + impact bursts =====
@@ -3375,6 +3469,12 @@ let worldAnims=[];         // fn(t,dt)
 let snowPoints=null,snowVel=null;
 let bounds={minX:-40,maxX:40,minZ:-40,maxZ:40};
 function clearWorld(){
+  world.traverse(o=>{ /* GPUリソース破棄（共有geo/matはキャッシュ側を残す） */
+    if(o.geometry&&!Object.values(geoCache).includes(o.geometry))o.geometry.dispose();
+    const ms=Array.isArray(o.material)?o.material:(o.material?[o.material]:[]);
+    ms.forEach(m=>{if(Object.values(matCache).includes(m))return;
+      if(m.map&&m.map.isCanvasTexture)m.map.dispose(); m.dispose&&m.dispose();});
+  });
   while(world.children.length)world.remove(world.children[0]);
   colliders=[];facilities=[];worldAnims=[];snowPoints=null;
 }
@@ -4660,6 +4760,11 @@ function syncBattle(state){
   if(pathKey!==battlePathKey)buildBattleArena(state.path,state.stage,state.islandId);
   /* HUD */
   $('bWave').textContent=(state.wave||0)+(state.finalWave?'/'+state.finalWave:'')+(state.mode&&state.mode!=='normal'?' '+(MODE_LABEL[state.mode]||state.mode):'');
+  if(S._lastLives!=null&&state.lives!=null&&state.lives<S._lastLives&&state.phase==='wave'){
+    const v=$('leakVignette');if(v){v.classList.add('on');setTimeout(()=>v.classList.remove('on'),420);}
+    SE.error();screenShake(0.16);toast('コアに突破された！ ライフ '+state.lives);
+  }
+  S._lastLives=state.lives;
   $('bLives').textContent=state.lives==null?'-':state.lives;
   $('bMoneyWrap').innerHTML=curHtml('coin',state.myMoney);
   $('bRoom').textContent=(state.islandName?state.islandName+' ':'')+(state.roomCode?('ROOM '+state.roomCode):'');
@@ -4682,6 +4787,7 @@ function syncBattle(state){
     const bossKey=(state.wave||0)+':'+(state.boss.name||'');
     if(bossKey!==lastBossKey&&String(state.phase||'')==='wave'){
       lastBossKey=bossKey;
+      document.body.classList.add('bossWarnEdge');setTimeout(()=>document.body.classList.remove('bossWarnEdge'),2600);
       showBattleBanner('WARNING',(state.boss.name||'BOSS')+(state.boss.epithet?'（'+state.boss.epithet+'）':'')+' 接近 ― Wave '+(state.wave||'')+(state.boss.weakLabel?' 弱点:'+state.boss.weakLabel:''),'boss',2600);
       SE.bossWarn();screenShake(0.22);
     }
@@ -4750,7 +4856,7 @@ function syncBattle(state){
   enemyMeshes.forEach((rec,id)=>{
     if(!seenE.has(id)){
       enemyMeshes.delete(id);
-      if(rec.hp<=0||S.prevPhase){
+      if(rec.hp<=0){
         dying.push({mesh:rec.mesh,t:0});
         const isTitan=String(rec.kind||'').includes('titan');
         impactBurst(rec.mesh.position.x,0.9,rec.mesh.position.z,isTitan?0xf43f5e:0xa855f7,isTitan);
@@ -5009,10 +5115,12 @@ function startPlacing(unitId){
   entityLayer.add(ghost);
   ghostPos={x:Math.round(player.pos.x),z:Math.round(player.pos.z)};
   SE.click();renderPlaceBar();
-  toast(u.name+' を配置: クリックで決定 / 右クリック・Escでキャンセル');
+  toast(u.name+' を配置: 位置を決めて「決定」/ キャンセル可');
+  const pc=$('placeConfirm');if(pc)pc.classList.remove('hidden');
 }
 function cancelPlacing(){
   S.placing=null;ghostPos=null;
+  const pc=$('placeConfirm');if(pc)pc.classList.add('hidden');
   if(ghost){entityLayer.remove(ghost);ghost=null;}
   if(S.mode==='battle')renderPlaceBar();
 }
@@ -5167,17 +5275,36 @@ function showGameOver(win,state){
   const wrap=$('modalWrap');
   const div=document.createElement('div');
   div.className='overlay';div.id='gameOver';
-  div.innerHTML='<div class="sheet"><h2>'+(win?'★ VICTORY!':'✕ GAME OVER')+'</h2>'+
-    '<p class="muted">到達 WAVE: <b style="color:var(--text)">'+esc(state.wave||0)+(state.finalWave?' / '+esc(state.finalWave):'')+'</b><br>モード: '+esc(state.mode||'normal')+'　報酬は自動で付与されました</p>'+
+  const rewards=S._battleRewards||{};
+  const rewardHtml=Object.keys(rewards).filter(k=>rewards[k]>0)
+    .map(k=>curHtml(k==='coins'?'coin':k==='gems'?'gem':k==='shards'?'shard':'token',rewards[k])).join('　');
+  div.innerHTML='<div class="sheet" style="text-align:center"><h2 style="font-size:34px;letter-spacing:.1em;color:'+(win?'#6ee7b7':'#fda4af')+'">'+(win?'VICTORY!':'GAME OVER')+'</h2>'+
+    '<p class="muted">到達 WAVE: <b style="color:var(--text)">'+esc(state.wave||0)+(state.finalWave?' / '+esc(state.finalWave):'')+'</b>'+
+    '　モード: '+esc(MODE_LABEL[state.mode]||state.mode||'通常')+
+    (state.islandName?'<br>'+esc(state.islandName):'')+
+    '<br>撃破数: <b style="color:var(--text)">'+fmt(state.myKills||0)+'</b>　残りライフ: <b style="color:var(--text)">'+esc(state.lives==null?'-':state.lives)+'</b></p>'+
+    (rewardHtml?'<div class="section">獲得報酬</div><div style="font-size:17px">'+rewardHtml+'</div>':'<p class="muted small">報酬は自動で付与されました</p>')+
     '<div class="row" style="justify-content:center;margin-top:16px">'+
     '<button class="btn primary" id="goLobby">ロビーへ戻る</button>'+
     '<button class="btn" id="goStay">このまま見る</button></div></div>';
   wrap.appendChild(div);
-  if(win)SE.gacha();else SE.boom();
+  if(win){SE.gachaHigh();flyCurrency('coin',12,{x:innerWidth/2,y:innerHeight*0.4});}else SE.boom();
   $('goLobby').onclick=()=>{leaveBattle();};
   $('goStay').onclick=()=>{div.remove();};
 }
 
+
+const placeOkEl=$('placeOk'),placeCancelEl=$('placeCancel');
+if(placeOkEl)placeOkEl.onclick=()=>{
+  if(!S.placing||!ghostPos)return;
+  if(!placementValid(ghostPos.x,ghostPos.z)){toast('そこには配置できない');SE.error();return;}
+  const unitId=S.placing,x=ghostPos.x,z=ghostPos.z;
+  emitCb('placeUnit',{unitId:unitId,x:x,z:z}).then(res=>{
+    if(res&&res.ok!==false){SE.place();spawnRing(x,z,0x22d3ee,2.2,0.5);cancelPlacing();}
+    else{toast((res&&res.error)||'配置に失敗');SE.error();}
+  });
+};
+if(placeCancelEl)placeCancelEl.onclick=()=>{SE.click();cancelPlacing();};
 /* ================= networking ================= */
 function serverUrl(){
   const q=new URLSearchParams(location.search).get('server');
@@ -5415,6 +5542,7 @@ function connect(forcePolling){
   });
   sk.on('reward',data=>{
     if(!data)return;
+    if(S.mode==='battle'){S._battleRewards=S._battleRewards||{};['coins','gems','shards','ginger'].forEach(k=>{S._battleRewards[k]=(S._battleRewards[k]||0)+(data[k]||0);});}
     /* Stage 4: shared reward FX (SVG icons + count-up + fly to bar).
        Reason text is escaped inside rewardToast. */
     rewardToast(data.reason||'報酬',
@@ -5476,7 +5604,7 @@ function onAuth(res,silent){
   S.mode='lobby';
   document.body.classList.remove('loginMode');
   $('loginScr').classList.add('hidden');
-  ['modeLabel','topBar','rail','chatBox'].forEach(id=>$(id).classList.remove('hidden'));
+  ['modeLabel','topBar','rail','chatBox','settingsBtn'].forEach(id=>{const e=$(id);if(e)e.classList.remove('hidden');});
   $('modeSub').textContent='ロビー';
   if(first){
     buildLobby();
@@ -5534,7 +5662,7 @@ function updateProfileUI(){
 function enterBattleMode(state){
   S.mode='battle';
   document.body.classList.add('battleMode');
-  S.battleOverShown=false;S.prevPhase=null;lastPlaceBarKey='';
+  S.battleOverShown=false;S.prevPhase=null;lastPlaceBarKey='';S._battleRewards={};S._lastLives=null;
   closePanel();closeModal();
   clearRemotes();clearBattleEntities();
   if(state&&state.path)buildBattleArena(state.path,state.stage,state.islandId);
@@ -5638,7 +5766,7 @@ function renderPanelNav(name){
   });
 }
 function openPanel(name){
-  if(S.mode==='battle'){toast('バトル中は開けません（ロビーで開いてね）');return;}
+  if(S.mode==='battle'&&name!=='settings'){toast('バトル中は開けません（ロビーで開いてね）');return;}
   S.panel=name;
   $('panelTitle').innerHTML=PANEL_TITLES[name]||name;
   $('panelWrap').classList.remove('hidden');
@@ -5661,6 +5789,7 @@ document.querySelectorAll('#rail .railBtn').forEach(b=>{
   b.addEventListener('click',()=>{SE.click();openPanel(b.dataset.open);});
 });
 $('profileBtn').addEventListener('click',()=>{SE.click();openPanel('profile');});
+const settingsBtnEl=$('settingsBtn');if(settingsBtnEl)settingsBtnEl.addEventListener('click',()=>{SE.click();openPanel('settings');});
 function renderPanel(name){
   const body=$('panelBody');
   const fn=PANEL_RENDER[name];

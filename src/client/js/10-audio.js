@@ -33,7 +33,8 @@ function startBgm(mode){
   AudioSys.mode=mode;AudioSys.step=0;AudioSys.nextT=AudioSys.ctx.currentTime+0.06;
   if(AudioSys.timer)clearInterval(AudioSys.timer);
   AudioSys.timer=setInterval(()=>{
-    if(!S.settings.bgm)return;
+    if(!S.settings.bgm){AudioSys.nextT=AudioSys.ctx.currentTime+0.06;return;} /* OFF中は基準を進め再開時の一斉発音を防ぐ */
+    if(AudioSys.nextT<AudioSys.ctx.currentTime-0.25)AudioSys.nextT=AudioSys.ctx.currentTime+0.06;
     const pat=BGM_PATTERNS[AudioSys.mode]||BGM_PATTERNS.lobby;
     const spb=60/pat.bpm/2;
     while(AudioSys.nextT<AudioSys.ctx.currentTime+0.22){

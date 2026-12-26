@@ -1124,7 +1124,7 @@ function battleSnapshot(room, forSid) {
     dungeon: room.mode==='dungeon' ? { waves: DUNGEON.waves, trapWave: DUNGEON.trapWave, hiddenWave: DUNGEON.hiddenWave,
       event: room.phase==='wave' ? dungeonEventForWave(room.wave) : null } : null,
     nextWave: room.phase==='build'?waveComp(room.wave+1,room.mode,room.islandId).reduce((m,k)=>(m[k]=(m[k]||0)+1,m),{}):null,
-    myMoney: me ? me.money : 0,
+    myMoney: me ? me.money : 0, myKills: me ? (me.kills||0) : 0,
     enemies: [...room.enemies.values()].map(e => ({
       id: e.id, kind: e.kind, x: Math.round(e.x*100)/100, z: Math.round(e.z*100)/100, ang: Math.round(e.ang*100)/100,
       hp: Math.max(0, Math.round(e.hp)), maxHp: e.maxHp,

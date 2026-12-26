@@ -5,6 +5,12 @@ let worldAnims=[];         // fn(t,dt)
 let snowPoints=null,snowVel=null;
 let bounds={minX:-40,maxX:40,minZ:-40,maxZ:40};
 function clearWorld(){
+  world.traverse(o=>{ /* GPUリソース破棄（共有geo/matはキャッシュ側を残す） */
+    if(o.geometry&&!Object.values(geoCache).includes(o.geometry))o.geometry.dispose();
+    const ms=Array.isArray(o.material)?o.material:(o.material?[o.material]:[]);
+    ms.forEach(m=>{if(Object.values(matCache).includes(m))return;
+      if(m.map&&m.map.isCanvasTexture)m.map.dispose(); m.dispose&&m.dispose();});
+  });
   while(world.children.length)world.remove(world.children[0]);
   colliders=[];facilities=[];worldAnims=[];snowPoints=null;
 }

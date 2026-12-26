@@ -44,7 +44,7 @@ function renderPanelNav(name){
   });
 }
 function openPanel(name){
-  if(S.mode==='battle'){toast('バトル中は開けません（ロビーで開いてね）');return;}
+  if(S.mode==='battle'&&name!=='settings'){toast('バトル中は開けません（ロビーで開いてね）');return;}
   S.panel=name;
   $('panelTitle').innerHTML=PANEL_TITLES[name]||name;
   $('panelWrap').classList.remove('hidden');
@@ -67,6 +67,7 @@ document.querySelectorAll('#rail .railBtn').forEach(b=>{
   b.addEventListener('click',()=>{SE.click();openPanel(b.dataset.open);});
 });
 $('profileBtn').addEventListener('click',()=>{SE.click();openPanel('profile');});
+const settingsBtnEl=$('settingsBtn');if(settingsBtnEl)settingsBtnEl.addEventListener('click',()=>{SE.click();openPanel('settings');});
 function renderPanel(name){
   const body=$('panelBody');
   const fn=PANEL_RENDER[name];

@@ -21,7 +21,7 @@
   "apps-script/index.html"
  ],
  "protocolVersion": 1,
- "release": "2026.12.27-balance1",
+ "release": "2026.12.27-ui1",
  "schemaVersion": 10,
  "serverFiles": [
   "server.js",

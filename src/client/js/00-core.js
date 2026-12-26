@@ -65,8 +65,15 @@ const S={
   selectedUnit:null, placing:null, selectedTower:null,
   playSel:{stage:null,islandId:null,storyChapter:null,difficulty:null,roomCode:'',mode:'normal'},
   trade:null, panel:null, camMode:'follow',
-  settings:Object.assign({quality:'high',volume:0.7,bgm:true,se:true,sens:1,effects:1,dmgNumbers:true,stickSize:1,shiftLock:false},
-    JSON.parse(localStorage.getItem('neonSettings')||'{}')),
+  settings:(()=>{const d={quality:'high',volume:0.7,bgm:true,se:true,sens:1,effects:1,dmgNumbers:true,stickSize:1,shiftLock:false};
+    let saved={};try{saved=JSON.parse(localStorage.getItem('neonSettings')||'{}')||{};}catch(e){saved={};}
+    if(!saved.quality){const mob=/Android|iPhone|iPad/i.test(navigator.userAgent);
+      d.quality=(mob&&(navigator.hardwareConcurrency||8)<=4)?'low':mob?'mid':'high';}
+    const s=Object.assign(d,saved);
+    if(!['low','mid','high'].includes(s.quality))s.quality='mid';
+    s.volume=clamp(Number(s.volume)||0,0,1);s.effects=clamp(Number(s.effects==null?1:s.effects),0,1);
+    s.sens=clamp(Number(s.sens)||1,0.3,2.5);s.stickSize=clamp(Number(s.stickSize)||1,0.6,1.6);
+    return s;})(),
 };
 function saveSettings(){localStorage.setItem('neonSettings',JSON.stringify(S.settings));}
 /* Stage 7: サーバー時刻との差を保持し、残り時間表示をサーバー判定に合わせる */
@@ -283,6 +290,7 @@ function iconHtml(key,color,size){
 }
 /* ===== Stage 4: shared reward FX (count-up + currency fly-to-bar) ===== */
 function fxOn(){return !S.settings||S.settings.effects==null||S.settings.effects>0;}
+function fxScale(){return clamp(S.settings&&S.settings.effects!=null?S.settings.effects:1,0,1);}
 function countUp(el,to,dur,prefix){
   if(!el)return;
   to=Math.round(Number(to)||0);

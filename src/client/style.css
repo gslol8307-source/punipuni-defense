@@ -835,3 +835,85 @@ body:not(.battleMode) #chatBox{top:58px;width:min(318px,37vw)}
 .ytPlay{flex:0 0 auto;width:64px;height:46px;border-radius:12px;background:#e11d48;position:relative}
 .ytPlay:after{content:'';position:absolute;left:26px;top:13px;border-left:18px solid #fff;
   border-top:10px solid transparent;border-bottom:10px solid transparent}
+
+/* ===== Release UI refresh: design tokens / dark glass / neon =====
+   Direction: deep navy-black bg, translucent dark-glass panels, thin cyan
+   edge, blue->purple accent gradient, only primary buttons glow cyan.
+   Buttons: primary(cyan) / secondary(dark blue) / danger(red). */
+:root{--bg0:#05070f;--bg1:#0a1024;--glass:rgba(10,16,36,.82);--glass2:rgba(16,24,52,.88);
+ --edge:rgba(34,211,238,.45);--edge-soft:rgba(56,189,248,.22);--ink:#f4f8ff;--sub:#9db4d4;
+ --cyan:#22d3ee;--blue:#38bdf8;--purple:#a855f7;--pink:#f472b6;--danger:#f43f5e;
+ --grad:linear-gradient(120deg,#0ea5e9,#6366f1 55%,#a855f7);
+ --shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 1px rgba(34,211,238,.08),0 0 32px rgba(56,189,248,.10);
+ --r-lg:20px;--r-md:14px;--r-sm:10px}
+body{background:var(--bg0);color:var(--ink)}
+#panel,.sheet,#towerPanel,#chatBox,#battleHud,#bossBar,#modeLabel{
+ background:var(--glass);backdrop-filter:blur(14px) saturate(1.25);-webkit-backdrop-filter:blur(14px) saturate(1.25);
+ border:1px solid var(--edge-soft);box-shadow:var(--shadow)}
+#panel{border-radius:var(--r-lg);border-top:2px solid var(--edge)}
+#panelHead{border-bottom:1px solid var(--edge-soft)}
+.ptitle{letter-spacing:.06em;background:linear-gradient(90deg,#fff,#a5f3fc 55%,#c4b5fd);
+ -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+#panelWrap:not(.hidden) #panel{animation:panelIn .28s cubic-bezier(.2,1.2,.3,1)}
+@keyframes panelIn{from{opacity:0;transform:translateY(26px) scale(.97)}to{opacity:1;transform:none}}
+.sheet{border-radius:var(--r-lg);animation:panelIn .3s cubic-bezier(.2,1.2,.3,1)}
+.btn{min-height:44px;border-radius:12px;border:1px solid var(--edge-soft);
+ background:linear-gradient(180deg,rgba(30,48,92,.92),rgba(15,26,56,.92));color:var(--ink);
+ font-weight:800;transition:transform .08s,box-shadow .15s,filter .15s}
+.btn:hover{filter:brightness(1.18)}
+.btn:active{transform:scale(.96)}
+.btn.primary{background:linear-gradient(120deg,#06b6d4,#2563eb);border-color:rgba(165,243,252,.7);
+ box-shadow:0 0 18px rgba(34,211,238,.45),inset 0 1px 0 rgba(255,255,255,.35);color:#fff}
+.btn.danger{background:linear-gradient(180deg,#881337,#4c0519);border-color:rgba(251,113,133,.55);color:#ffe4e6}
+.btn.gold{background:linear-gradient(120deg,#b45309,#f59e0b);border-color:rgba(253,230,138,.7);color:#fff7ed}
+.btn:disabled{opacity:.45;filter:grayscale(.5)}
+.btn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.card,.boxCard,.ucard,.exchangeRow,.furnCard,.petCard,.miniCard,.arenaFighterCard{
+ background:linear-gradient(165deg,rgba(24,38,76,.9),rgba(10,17,38,.92));
+ border:1px solid var(--edge-soft);border-radius:var(--r-md);
+ box-shadow:0 6px 18px rgba(0,0,0,.4);transition:transform .12s,border-color .12s,box-shadow .12s}
+.card:hover,.ucard:hover,.boxCard:hover{transform:translateY(-2px);border-color:var(--edge);
+ box-shadow:0 10px 24px rgba(0,0,0,.5),0 0 16px rgba(56,189,248,.18)}
+#panelNav button,.tabBtn{border-radius:999px;border:1px solid var(--edge-soft);
+ background:rgba(13,22,48,.85);color:var(--sub);min-height:40px;font-weight:800}
+#panelNav button.sel,.tabBtn.sel{background:var(--grad);color:#fff;border-color:transparent;
+ box-shadow:0 0 14px rgba(99,102,241,.5)}
+.cur{background:var(--glass);border:1px solid var(--edge-soft);border-radius:999px;
+ backdrop-filter:blur(10px);box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.cur b{font-size:19px;font-weight:900;color:#fff}
+.cur small{color:var(--sub)}
+#profileBtn{background:var(--glass);border:1px solid var(--edge-soft);border-radius:999px;color:var(--ink)}
+#rail .railBtn{border-radius:16px;border:1px solid var(--edge-soft);
+ background:linear-gradient(165deg,rgba(24,38,76,.92),rgba(10,17,38,.94));
+ box-shadow:0 8px 20px rgba(0,0,0,.5);transition:transform .1s,box-shadow .15s}
+#rail .railBtn:active{transform:scale(.94)}
+.touchBtn{background:rgba(10,17,38,.55);border:1.5px solid rgba(165,243,252,.55);
+ backdrop-filter:blur(6px);box-shadow:0 0 16px rgba(34,211,238,.25)}
+.touchBtn:active{background:rgba(34,211,238,.35);transform:scale(.93)}
+#battleHud{border-radius:999px}
+.bstat b,#bWave,#bLives{font-weight:900}
+#bossBar{border-radius:16px;border-color:rgba(244,63,94,.5)}
+#bossTrack{border-radius:999px;overflow:hidden}
+#battleBanner .bbMain{text-shadow:0 0 26px rgba(34,211,238,.8),0 3px 0 rgba(0,0,0,.6)}
+#battleBanner.boss .bbMain{color:#fda4af;text-shadow:0 0 30px rgba(244,63,94,.9),0 3px 0 rgba(0,0,0,.6)}
+body.bossWarnEdge{box-shadow:inset 0 0 90px rgba(244,63,94,.55)}
+#leakVignette{position:fixed;inset:0;pointer-events:none;z-index:60;opacity:0;
+ box-shadow:inset 0 0 110px rgba(244,63,94,.85);transition:opacity .12s}
+#leakVignette.on{opacity:1}
+#settingsBtn{position:fixed;right:10px;top:64px;z-index:55;width:46px;height:46px;border-radius:50%;
+ background:var(--glass);border:1px solid var(--edge-soft);color:#a5f3fc;cursor:pointer;
+ display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(0,0,0,.5)}
+#settingsBtn:active{transform:scale(.93)}
+#placeConfirm{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:56;
+ display:flex;gap:10px}
+#placeConfirm .btn{min-width:118px;font-size:16px}
+.toast{background:var(--glass2);border:1px solid var(--edge-soft);border-radius:12px;
+ box-shadow:var(--shadow);animation:panelIn .22s ease-out}
+.inp,select.inp{background:rgba(6,11,26,.9);border:1px solid var(--edge-soft);
+ border-radius:10px;color:var(--ink);min-height:44px;font-size:16px}
+.section{color:#a5f3fc;letter-spacing:.08em}
+.muted,.small.muted{color:var(--sub)}
+@media (prefers-reduced-motion:reduce){
+ #panelWrap:not(.hidden) #panel,.sheet,.toast{animation:none}
+ .btn,.card,.ucard{transition:none}}
+body.lowFx #panel,body.lowFx .sheet,body.lowFx #chatBox{backdrop-filter:none;-webkit-backdrop-filter:none}

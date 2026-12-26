@@ -13,7 +13,7 @@ points.frustumCulled=false;fxLayer.add(points);
 let pCursor=0,pAlive=0;
 function spawnParticles(x,y,z,color,count,speed,life,up,grav){
   const c=new THREE.Color(color);
-  count=Math.round(count*(particleCap/700));
+  count=Math.round(count*(particleCap/700)*(typeof fxScale==='function'?fxScale():1));
   for(let n=0;n<count;n++){
     if(pAlive>=particleCap)break;
     const i=pCursor;pCursor=(pCursor+1)%PMAX;
@@ -137,7 +137,7 @@ function updateDmg(dt){
   });
 }
 let shakeT=0,shakeAmp=0;
-function screenShake(amp){shakeAmp=Math.max(shakeAmp,amp);shakeT=0.28;}
+function screenShake(amp){amp*=typeof fxScale==='function'?fxScale():1;if(amp<=0)return;shakeAmp=Math.max(shakeAmp,amp);shakeT=0.28;}
 
 
 /* ===== Stage 4: projectile tracers + impact bursts =====

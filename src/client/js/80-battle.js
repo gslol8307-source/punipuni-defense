@@ -25,6 +25,11 @@ function syncBattle(state){
   if(pathKey!==battlePathKey)buildBattleArena(state.path,state.stage,state.islandId);
   /* HUD */
   $('bWave').textContent=(state.wave||0)+(state.finalWave?'/'+state.finalWave:'')+(state.mode&&state.mode!=='normal'?' '+(MODE_LABEL[state.mode]||state.mode):'');
+  if(S._lastLives!=null&&state.lives!=null&&state.lives<S._lastLives&&state.phase==='wave'){
+    const v=$('leakVignette');if(v){v.classList.add('on');setTimeout(()=>v.classList.remove('on'),420);}
+    SE.error();screenShake(0.16);toast('コアに突破された！ ライフ '+state.lives);
+  }
+  S._lastLives=state.lives;
   $('bLives').textContent=state.lives==null?'-':state.lives;
   $('bMoneyWrap').innerHTML=curHtml('coin',state.myMoney);
   $('bRoom').textContent=(state.islandName?state.islandName+' ':'')+(state.roomCode?('ROOM '+state.roomCode):'');
@@ -47,6 +52,7 @@ function syncBattle(state){
     const bossKey=(state.wave||0)+':'+(state.boss.name||'');
     if(bossKey!==lastBossKey&&String(state.phase||'')==='wave'){
       lastBossKey=bossKey;
+      document.body.classList.add('bossWarnEdge');setTimeout(()=>document.body.classList.remove('bossWarnEdge'),2600);
       showBattleBanner('WARNING',(state.boss.name||'BOSS')+(state.boss.epithet?'（'+state.boss.epithet+'）':'')+' 接近 ― Wave '+(state.wave||'')+(state.boss.weakLabel?' 弱点:'+state.boss.weakLabel:''),'boss',2600);
       SE.bossWarn();screenShake(0.22);
     }
@@ -115,7 +121,7 @@ function syncBattle(state){
   enemyMeshes.forEach((rec,id)=>{
     if(!seenE.has(id)){
       enemyMeshes.delete(id);
-      if(rec.hp<=0||S.prevPhase){
+      if(rec.hp<=0){
         dying.push({mesh:rec.mesh,t:0});
         const isTitan=String(rec.kind||'').includes('titan');
         impactBurst(rec.mesh.position.x,0.9,rec.mesh.position.z,isTitan?0xf43f5e:0xa855f7,isTitan);
@@ -374,10 +380,12 @@ function startPlacing(unitId){
   entityLayer.add(ghost);
   ghostPos={x:Math.round(player.pos.x),z:Math.round(player.pos.z)};
   SE.click();renderPlaceBar();
-  toast(u.name+' を配置: クリックで決定 / 右クリック・Escでキャンセル');
+  toast(u.name+' を配置: 位置を決めて「決定」/ キャンセル可');
+  const pc=$('placeConfirm');if(pc)pc.classList.remove('hidden');
 }
 function cancelPlacing(){
   S.placing=null;ghostPos=null;
+  const pc=$('placeConfirm');if(pc)pc.classList.add('hidden');
   if(ghost){entityLayer.remove(ghost);ghost=null;}
   if(S.mode==='battle')renderPlaceBar();
 }
@@ -532,14 +540,33 @@ function showGameOver(win,state){
   const wrap=$('modalWrap');
   const div=document.createElement('div');
   div.className='overlay';div.id='gameOver';
-  div.innerHTML='<div class="sheet"><h2>'+(win?'★ VICTORY!':'✕ GAME OVER')+'</h2>'+
-    '<p class="muted">到達 WAVE: <b style="color:var(--text)">'+esc(state.wave||0)+(state.finalWave?' / '+esc(state.finalWave):'')+'</b><br>モード: '+esc(state.mode||'normal')+'　報酬は自動で付与されました</p>'+
+  const rewards=S._battleRewards||{};
+  const rewardHtml=Object.keys(rewards).filter(k=>rewards[k]>0)
+    .map(k=>curHtml(k==='coins'?'coin':k==='gems'?'gem':k==='shards'?'shard':'token',rewards[k])).join('　');
+  div.innerHTML='<div class="sheet" style="text-align:center"><h2 style="font-size:34px;letter-spacing:.1em;color:'+(win?'#6ee7b7':'#fda4af')+'">'+(win?'VICTORY!':'GAME OVER')+'</h2>'+
+    '<p class="muted">到達 WAVE: <b style="color:var(--text)">'+esc(state.wave||0)+(state.finalWave?' / '+esc(state.finalWave):'')+'</b>'+
+    '　モード: '+esc(MODE_LABEL[state.mode]||state.mode||'通常')+
+    (state.islandName?'<br>'+esc(state.islandName):'')+
+    '<br>撃破数: <b style="color:var(--text)">'+fmt(state.myKills||0)+'</b>　残りライフ: <b style="color:var(--text)">'+esc(state.lives==null?'-':state.lives)+'</b></p>'+
+    (rewardHtml?'<div class="section">獲得報酬</div><div style="font-size:17px">'+rewardHtml+'</div>':'<p class="muted small">報酬は自動で付与されました</p>')+
     '<div class="row" style="justify-content:center;margin-top:16px">'+
     '<button class="btn primary" id="goLobby">ロビーへ戻る</button>'+
     '<button class="btn" id="goStay">このまま見る</button></div></div>';
   wrap.appendChild(div);
-  if(win)SE.gacha();else SE.boom();
+  if(win){SE.gachaHigh();flyCurrency('coin',12,{x:innerWidth/2,y:innerHeight*0.4});}else SE.boom();
   $('goLobby').onclick=()=>{leaveBattle();};
   $('goStay').onclick=()=>{div.remove();};
 }
 
+
+const placeOkEl=$('placeOk'),placeCancelEl=$('placeCancel');
+if(placeOkEl)placeOkEl.onclick=()=>{
+  if(!S.placing||!ghostPos)return;
+  if(!placementValid(ghostPos.x,ghostPos.z)){toast('そこには配置できない');SE.error();return;}
+  const unitId=S.placing,x=ghostPos.x,z=ghostPos.z;
+  emitCb('placeUnit',{unitId:unitId,x:x,z:z}).then(res=>{
+    if(res&&res.ok!==false){SE.place();spawnRing(x,z,0x22d3ee,2.2,0.5);cancelPlacing();}
+    else{toast((res&&res.error)||'配置に失敗');SE.error();}
+  });
+};
+if(placeCancelEl)placeCancelEl.onclick=()=>{SE.click();cancelPlacing();};

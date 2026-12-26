@@ -235,6 +235,7 @@ function connect(forcePolling){
   });
   sk.on('reward',data=>{
     if(!data)return;
+    if(S.mode==='battle'){S._battleRewards=S._battleRewards||{};['coins','gems','shards','ginger'].forEach(k=>{S._battleRewards[k]=(S._battleRewards[k]||0)+(data[k]||0);});}
     /* Stage 4: shared reward FX (SVG icons + count-up + fly to bar).
        Reason text is escaped inside rewardToast. */
     rewardToast(data.reason||'報酬',
@@ -296,7 +297,7 @@ function onAuth(res,silent){
   S.mode='lobby';
   document.body.classList.remove('loginMode');
   $('loginScr').classList.add('hidden');
-  ['modeLabel','topBar','rail','chatBox'].forEach(id=>$(id).classList.remove('hidden'));
+  ['modeLabel','topBar','rail','chatBox','settingsBtn'].forEach(id=>{const e=$(id);if(e)e.classList.remove('hidden');});
   $('modeSub').textContent='ロビー';
   if(first){
     buildLobby();
@@ -354,7 +355,7 @@ function updateProfileUI(){
 function enterBattleMode(state){
   S.mode='battle';
   document.body.classList.add('battleMode');
-  S.battleOverShown=false;S.prevPhase=null;lastPlaceBarKey='';
+  S.battleOverShown=false;S.prevPhase=null;lastPlaceBarKey='';S._battleRewards={};S._lastLives=null;
   closePanel();closeModal();
   clearRemotes();clearBattleEntities();
   if(state&&state.path)buildBattleArena(state.path,state.stage,state.islandId);
