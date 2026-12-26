@@ -14,15 +14,16 @@
   "src/client/js/90-net.js",
   "src/client/js/100-panels.js",
   "src/client/js/110-modals-trade-admin.js",
-  "src/client/js/120-login-init.js"
+  "src/client/js/120-login-init.js",
+  "src/client/js/130-platform.js"
  ],
  "generatedFiles": [
   "public/index.html",
   "apps-script/index.html"
  ],
  "protocolVersion": 1,
- "release": "2026.12.27-panelfix",
- "schemaVersion": 10,
+ "release": "2026.12.27-neon-v1",
+ "schemaVersion": 11,
  "serverFiles": [
   "server.js",
   "server/infra.js",
@@ -32,6 +33,7 @@
   "server/auction.js",
   "server/clanwar.js",
   "server/arena.js",
-  "server/life.js"
+  "server/life.js",
+  "server/platform.js"
  ]
 }

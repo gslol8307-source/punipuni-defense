@@ -65,7 +65,7 @@ const S={
   selectedUnit:null, placing:null, selectedTower:null,
   playSel:{stage:null,islandId:null,storyChapter:null,difficulty:null,roomCode:'',mode:'normal'},
   trade:null, panel:null, camMode:'follow',
-  settings:(()=>{const d={quality:'high',volume:0.7,bgmVolume:1,seVolume:1,bgm:true,se:true,sens:1,effects:1,dmgNumbers:true,stickSize:1,shiftLock:false};
+  settings:(()=>{const d={quality:'high',volume:0.7,bgmVolume:1,seVolume:1,bgm:true,se:true,sens:1,effects:1,dmgNumbers:true,stickSize:1,shiftLock:false,strikeMouseSens:1,strikeTouchSens:1,strikeAdsSens:0.6,arenaSens:1};
     let saved={};try{saved=JSON.parse(localStorage.getItem('neonSettings')||'{}')||{};}catch(e){saved={};}
     if(!saved.quality){const mob=/Android|iPhone|iPad/i.test(navigator.userAgent);
       d.quality=(mob&&(navigator.hardwareConcurrency||8)<=4)?'low':mob?'mid':'high';}
@@ -77,7 +77,12 @@ const S={
     s.seVolume=clamp(s.seVolume==null?1:Number(s.seVolume),0,1);
     if(isNaN(s.bgmVolume))s.bgmVolume=1;
     if(isNaN(s.seVolume))s.seVolume=1;
-    s.sens=clamp(Number(s.sens)||1,0.3,2.5);s.stickSize=clamp(Number(s.stickSize)||1,0.6,1.6);
+    s.sens=clamp(Number(s.sens)||1,0.3,2.5);
+    s.strikeMouseSens=clamp(Number(s.strikeMouseSens)||1,0.2,3);
+    s.strikeTouchSens=clamp(Number(s.strikeTouchSens)||1,0.2,3);
+    s.strikeAdsSens=clamp(s.strikeAdsSens==null?0.6:Number(s.strikeAdsSens),0.2,1.5);
+    if(isNaN(s.strikeAdsSens))s.strikeAdsSens=0.6;
+    s.arenaSens=clamp(Number(s.arenaSens)||1,0.2,3);s.stickSize=clamp(Number(s.stickSize)||1,0.6,1.6);
     return s;})(),
 };
 function saveSettings(){localStorage.setItem('neonSettings',JSON.stringify(S.settings));}

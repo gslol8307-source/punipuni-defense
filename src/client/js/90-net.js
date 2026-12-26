@@ -326,6 +326,10 @@ function onAuth(res,silent){
     toast('ようこそ、'+((S.profile&&S.profile.displayName)||'')+'！');
   }
   if(AudioSys.ctx)startBgm('lobby');
+  /* NEON Ver.1.0: ログイン直後はNEON HUBから始める */
+  if(typeof pfBindSocket==='function')pfBindSocket();
+  if(first&&typeof showHub==='function'&&flagOn('platform'))showHub();
+  else if(S.mode==='hub'&&typeof renderHub==='function')renderHub();
 }
 let _lastKnownLevel=null;
 function updateProfileUI(){

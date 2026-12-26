@@ -68,6 +68,18 @@ const BGM_PATTERNS={
   lobby:{bpm:92,wave:'triangle',bass:[110,0,130.81,0,98,0,146.83,0,110,0,130.81,0,164.81,0,146.83,0],
     arp:[440,523.25,659.25,523.25,392,493.88,587.33,493.88,440,523.25,659.25,783.99,659.25,587.33,523.25,493.88],
     pad:[220,261.63,329.63]},
+  hub:{bpm:100,wave:'triangle',bass:[87.31,0,110,0,98,0,130.81,0,87.31,0,110,0,146.83,0,130.81,0],
+    arp:[349.23,440,523.25,440,392,493.88,587.33,493.88,349.23,440,523.25,698.46,659.25,587.33,523.25,440],
+    pad:[174.61,220,261.63]},
+  run:{bpm:148,wave:'square',bass:[110,110,0,110,130.81,0,110,0,98,98,0,98,146.83,0,164.81,0],
+    arp:[440,659.25,523.25,659.25,587.33,783.99,659.25,587.33,440,659.25,523.25,880,783.99,659.25,587.33,523.25],
+    pad:[220,277.18,329.63]},
+  arena:{bpm:140,wave:'sawtooth',bass:[73.42,0,73.42,110,73.42,0,98,0,65.41,0,65.41,98,110,0,130.81,0],
+    arp:[293.66,440,349.23,440,392,587.33,493.88,392,261.63,392,329.63,392,440,523.25,659.25,523.25],
+    pad:[146.83,220,293.66]},
+  strike:{bpm:118,wave:'sawtooth',bass:[65.41,65.41,0,98,65.41,0,0,87.31,73.42,73.42,0,110,98,0,82.41,0],
+    arp:[261.63,0,392,0,311.13,0,466.16,392,293.66,0,440,0,349.23,329.63,293.66,261.63],
+    pad:[130.81,196,261.63]},
   battle:{bpm:132,wave:'sawtooth',bass:[82.41,82.41,0,82.41,98,0,82.41,0,73.42,73.42,0,73.42,110,0,98,0],
     arp:[329.63,392,493.88,392,329.63,392,587.33,493.88,293.66,349.23,440,349.23,493.88,440,392,329.63],
     pad:[164.81,196,246.94]},
@@ -188,6 +200,27 @@ const SE={
       tone(f,i===6?0.9:0.34,'triangle',0.12,t+i*0.15));
     [261.63,329.63,392].forEach(f=>tone(f,1.4,'sine',0.055,t+0.3));
     noiseBurst(0.5,0.02,5200,'highpass',t+0.9);},
+  gun(kind){if(!this.ok()||!seGate('gun',0.045))return;
+    if(kind==='sniper'){noiseBurst(0.16,0.13,900,'bandpass');tone(160,0.16,'sawtooth',0.09,null,null,50);}
+    else if(kind==='shotgun'){noiseBurst(0.14,0.12,650,'bandpass');tone(130,0.13,'square',0.08,null,null,55);}
+    else if(kind==='smg'){noiseBurst(0.05,0.055,2400,'bandpass');tone(300,0.04,'square',0.035,null,null,140);}
+    else{noiseBurst(0.09,0.09,1800,'bandpass');tone(220,0.07,'square',0.05,null,null,90);}},
+  hitmark(head){if(!this.ok()||!seGate('hitmark',0.05))return;
+    if(head){tone(2093,0.1,'square',0.07);tone(2637,0.14,'triangle',0.08,AudioSys.ctx.currentTime+0.05);}
+    else tone(1568,0.05,'square',0.045);},
+  killCombo(n){if(!this.ok())return;const t=AudioSys.ctx.currentTime;
+    const root=523.25*Math.pow(1.122,Math.min(6,(n||1)-1));
+    [1,1.25,1.5].forEach((m,i)=>tone(root*m,0.22,'triangle',0.1,t+i*0.07));},
+  coinCombo(n){if(!this.ok()||!seGate('coinCombo',0.06))return;
+    const base=1046.5*Math.pow(1.059,Math.min(16,n||0));
+    tone(base,0.07,'square',0.04);tone(base*1.335,0.11,'square',0.04,AudioSys.ctx.currentTime+0.05);},
+  whoosh(){if(this.ok()&&seGate('whoosh',0.15))noiseBurst(0.22,0.05,1400,'bandpass');},
+  dash(){if(this.ok()&&seGate('dash',0.2)){noiseBurst(0.28,0.07,900,'bandpass');
+    tone(392,0.2,'sine',0.05,null,null,784);}},
+  slide(){if(this.ok()&&seGate('slide',0.2))noiseBurst(0.35,0.045,500,'lowpass');},
+  reload(){if(!this.ok())return;const t=AudioSys.ctx.currentTime;tone(500,0.06,'square',0.05,t,null,300);tone(700,0.06,'square',0.05,t+0.18,null,900);},
+  hurt(){if(this.ok()&&seGate('hurt',0.2))tone(180,0.16,'sawtooth',0.09,null,null,90);},
+  victory(){if(!this.ok())return;duckBgm(2);const t=AudioSys.ctx.currentTime;[523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,0.4,'triangle',0.12,t+i*0.13));},
   defeat(){if(!this.ok())return;duckBgm(1.8);const t=AudioSys.ctx.currentTime;
     [392,329.63,261.63,196].forEach((f,i)=>tone(f,0.5,'triangle',0.11,t+i*0.24));
     tone(98,1.2,'sine',0.09,t+0.5,null,65);},

@@ -55,6 +55,12 @@ try:
         check("connected", True, f"{time.time()-t0:.1f}s")
         page.screenshot(path=SHOT + "/login.png")
         page.click("#guestGo")
+        page.wait_for_function("!document.getElementById('hubScr').classList.contains('hidden')", timeout=15000)
+        hub = page.inner_text("#hubScr")
+        check("guest login -> NEON HUB", "NEON" in hub and "NEON DEFENSE" in hub and "NEON STRIKE" in hub,
+              hub.replace(chr(10), " ")[:120])
+        page.screenshot(path=SHOT + "/hub.png")
+        page.click("[data-play='defense']")
         page.wait_for_function("!document.getElementById('topBar').classList.contains('hidden')", timeout=15000)
         page.wait_for_timeout(2500)
         perf = page.evaluate("window.__neonPerf")

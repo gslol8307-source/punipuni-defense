@@ -5,8 +5,9 @@ const { FLAGS } = require('./infra');
 const clanWarLib = require('./clanwar');
 const arenaLib = require('./arena');
 const life = require('./life');
+const platform = require('./platform');
 const ADMIN_ID = String(process.env.ADMIN_ID || 'nubi2079').toLowerCase();
-const CURRENT_SCHEMA_VERSION = 10;
+const CURRENT_SCHEMA_VERSION = 11;
 // ===== アカウントデータ補完・移行 =====
 function todayJST() { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); }
 function weekKeyJST() {
@@ -119,6 +120,12 @@ function migrateProfile(a) {
     if (!a.pets || typeof a.pets !== 'object') a.pets = life.defaultPets();
     if (!a.minigame || typeof a.minigame !== 'object') a.minigame = life.defaultMinigame();
     a.schemaVersion = 10;
+  }
+  if (a.schemaVersion < 11) {
+    /* v10 -> v11 (NEON platform Ver.1.0): 共通アカウント/ゲーム別成績の器を追加するだけ。
+     * 既存の所持・残高・進行は一切触らない。 */
+    a.platform = platform.sanitizePlatform(a.platform);
+    a.schemaVersion = 11;
   }
   return a;
 }
@@ -296,6 +303,7 @@ function ensureData(a, key) {
   a.home = life.sanitizeHome(a.home, a.units, a.id);
   a.pets = life.sanitizePets(a.pets);
   a.minigame = life.sanitizeMinigame(a.minigame);
+  a.platform = platform.sanitizePlatform(a.platform);
   if (typeof a.lastLogin !== 'string') a.lastLogin = '';
   return a;
 }
@@ -305,7 +313,7 @@ function freshData(id, displayName, isGuest) {
     bestWave: 0, gamesPlayed: 0, totalKills: 0, totalWavesCleared: 0,
     coins: 620, gems: 30, ginger: 0, shards: 0, xp: 0, pity: 0, totalGacha: 0,
     boxTickets: { lightning: 0, xmas: 0, aurora: 0, void: 0 },
-    gachaExchangeCount: 0, home: life.defaultHome(), pets: life.defaultPets(), minigame: life.defaultMinigame(),
+    gachaExchangeCount: 0, home: life.defaultHome(), pets: life.defaultPets(), minigame: life.defaultMinigame(), platform: platform.defaultPlatform(),
     battlePass: { xp: 0, claimed: [] }, battlePassXp: 0,
     units: {}, loadout: [...STARTERS], clearedStages: [], islandProgress: { cleared: [], bestWave: {} },
     skinsOwned: ['skin_default'], skin: 'skin_default', dungeonProgress: { cleared: [], bestWave: {}, runs: 0, clears: 0 },
@@ -583,6 +591,15 @@ function publicProfile(a, now) {
         dailyPointCap:cfg.dailyPointCap, dailyPlays:cfg.dailyPlays,
         cooldownMs:cfg.cooldownMs,
         cooldownLeftMs:Math.max(0,(mg.lastFinishAt||0)+cfg.cooldownMs-now) }; })(),
+    /* NEON platform Ver.1.0: 共通アカウント + ゲーム別成績 */
+    platform: (()=>{ const pf=a.platform;
+      return { icon:pf.icon, icons:platform.ICONS, games:platform.GAMES,
+        recent:pf.recent.map(r=>({...r})),
+        friends:[...pf.friends], friendReqIn:[...pf.friendReqIn], friendReqOut:[...pf.friendReqOut],
+        notifications:pf.notifications.map(n=>({...n})),
+        unread:pf.notifications.filter(n=>!n.read).length,
+        run:{...pf.run}, arena2:{...pf.arena}, strike:{...pf.strike},
+        achievements:platform.pfAchList(a) }; })(),
   };
 }
 module.exports = { CURRENT_SCHEMA_VERSION, migrateProfile, todayJST, weekKeyJST, levelFromXp, xpForLevel, titleFor, titleEarned, titleList, loginInfo, ensureData, freshData, statValue, questClaimed, questList, achList, isAdminData, publicProfile, nextGoals };

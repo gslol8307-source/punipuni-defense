@@ -13,6 +13,7 @@ const { RELEASE, PROTOCOL_VERSION, FLAGS, flagOn, audit, auditLog, serverInfo } 
 const catalog = require('./server/catalog');
 const ledger = require('./server/ledger');
 const life = require('./server/life');
+const platform = require('./server/platform');
 const { XMAS_ACTIVE, xmasActive, SEASON_REWARDS, seasonInfo, ensureSeasonData, addSeasonPoints, claimSeasonRewardData, eventCalendar, eventEffects, TITLES, TITLE_MAP, LOGIN_MILESTONES, claimFreeBoxData, randomWorldEvent, claimWorldEventData, RARITIES, RARITY_HP, DUP_SHARDS, UNIT_ROWS, PLACE_LIMITS, UNITS, STARTERS, GACHA_RATES, GACHA, BOXES, STAGES, STAGE_MAP, ISLANDS, ISLAND_MAP, STORY_CHAPTERS, STORY_MAP, islandUnlocked, islandUnlockText, islandBoss, DUNGEON, rollDungeonChest, dungeonEventForWave, DIFFICULTIES, DIFF_MAP, LOGIN_BONUS_TABLE, SKINS, QUESTS, ACHS, BP_TIERS, MODES, MODE_MAP, TRAITS, TRAIT_MAP, TRAIT_RANK, TRAIT_REROLL, EQUIP_SLOTS, EQUIP_SLOT_LABEL, EQUIP_DEFS, EQUIP_MAP, EQUIP_GACHA, EQUIP_DISMANTLE, EQUIP_MAX_LV, equipScaledStats, equipBonus, grantEquip, CODES, COLLECTION_REWARDS, BEGINNER, challengeMod, OLD_UNIT_MAP, unitStats, EVOLUTION, pickupNow, catalogPayload, SYNERGY_MAP, computeSynergy, towerQualitative } = catalog;
 const { CURRENT_SCHEMA_VERSION, todayJST, weekKeyJST, levelFromXp, xpForLevel, titleFor, titleEarned, ensureData, freshData, statValue, questClaimed, questList, achList, isAdminData, publicProfile } = require('./server/profile');
 
@@ -348,7 +349,10 @@ app.get('/models/:name.glb', (req, res) => {
 app.get('/healthz', (req, res) => {
   res.json({ ok: true, release: RELEASE, protocolVersion: PROTOCOL_VERSION, flags: FLAGS,
     uptimeSec: Math.round(process.uptime()), connections: io ? io.sockets.sockets.size : 0,
-    ledgerPending: pendingLedgerEntries.length, schemaVersion: CURRENT_SCHEMA_VERSION });
+    ledgerPending: pendingLedgerEntries.length, schemaVersion: CURRENT_SCHEMA_VERSION,
+    pfRooms: typeof pfRooms !== 'undefined' ? pfRooms.size : 0,
+    pfPlayers: typeof pfRooms !== 'undefined' ? [...pfRooms.values()].reduce((n, r) => n + r.players.size, 0) : 0,
+    pfTickMs: typeof pfTickMs !== 'undefined' ? Math.round(pfTickMs * 10) / 10 : 0 });
 });
 app.use(express.static(__dirname + '/public'));
 const server = http.createServer(app);
@@ -1481,6 +1485,123 @@ function kickDuplicateAccountSessions(accountKey, keepSocket, force, tabId) {
 }
 
 // ===== 接続 =====
+
+/* ===== NEON platform Ver.1.0: HUB / RUN / ARENA / STRIKE =====
+ * 既存Railway WebSocketを共用。対戦はサーバー権威シミュレーション20Hz、
+ * クライアントは補間描画。報酬はサーバー計算＋二重受取防止。 */
+const pfRooms = new Map(); // code -> room
+let pfTickMs = 0;
+function pfOnlineIds() {
+  const m = new Map();
+  for (const s of io.sockets.sockets.values())
+    if (s.data.accountKey) m.set(s.data.accountKey, s.data.dataObj);
+  return m;
+}
+function pfFriendList(a) {
+  const online = pfOnlineIds();
+  const pf = a.platform;
+  const entry = (key, state) => {
+    const acc = accounts[key];
+    return { id: key, displayName: acc ? acc.displayName : key,
+      level: acc ? levelFromXp(acc.xp || 0) : 1,
+      icon: acc && acc.platform ? acc.platform.icon : 'bolt',
+      online: online.has(key), state };
+  };
+  return {
+    friends: pf.friends.map(k => entry(k, 'friend')),
+    reqIn: pf.friendReqIn.map(k => entry(k, 'in')),
+    reqOut: pf.friendReqOut.map(k => entry(k, 'out')),
+  };
+}
+function pfRanking(game) {
+  const rows = Object.values(accounts).filter(a => a && !a.isGuest).map(a => {
+    ensureData(a, a.id);
+    const pf = a.platform;
+    const base = { id: a.id, displayName: a.displayName, level: levelFromXp(a.xp || 0), icon: pf.icon };
+    if (game === 'run') return { ...base, score: pf.run.bestScore, sub: '最高スコア' };
+    if (game === 'arena') return { ...base, score: pf.arena.rating, sub: pf.arena.wins + '勝 / ' + pf.arena.kills + '撃破' };
+    if (game === 'strike') return { ...base, score: pf.strike.rating, sub: pf.strike.wins + '勝 / ' + pf.strike.kills + 'キル' };
+    return { ...base, score: a.bestWave || 0, sub: '最高Wave' };
+  });
+  return rows.sort((x, y) => y.score - x.score).slice(0, 20);
+}
+function pfLeaveRoom(socket, removePlayer) {
+  const code = socket.data.pfRoom;
+  if (!code) return;
+  const room = pfRooms.get(code);
+  socket.leave('pf:' + code);
+  socket.data.pfRoom = null;
+  if (room && removePlayer) {
+    room.players.delete(socket.id);
+    if (![...room.players.values()].some(p => !p.bot)) pfRooms.delete(code);
+  }
+}
+function pfJoinRoom(socket, a, room) {
+  pfLeaveRoom(socket, true);
+  /* 同じアカウントの旧接続が残っていたら置き換える（再接続復帰） */
+  for (const [sid, p] of room.players)
+    if (!p.bot && p.id && p.id === a.id && sid !== socket.id) room.players.delete(sid);
+  const player = platform.joinRoom(room, socket.id, a.isGuest ? '' : a.id, a.displayName, false);
+  if (!player) return null;
+  socket.data.pfRoom = room.code;
+  socket.join('pf:' + room.code);
+  platform.noteRecent(a.platform, room.game);
+  persist(a);
+  return player;
+}
+function pfFinishRoom(room) {
+  if (room.rewarded) return;
+  room.rewarded = true;
+  const results = room.results || platform.roomResults(room);
+  const matchKey = room.game + ':' + room.code + ':' + room.createdAt;
+  for (const p of room.players.values()) {
+    if (p.bot) continue;
+    const sock = [...io.sockets.sockets.values()].find(s => s.id === p.sid);
+    const a = sock && sock.data.dataObj;
+    const reward = platform.matchReward(room, p, results);
+    if (a) {
+      ensureData(a, a.id);
+      const st = a.platform[room.game];
+      if (!a.platform.rewarded.includes(matchKey)) {
+        a.platform.rewarded.push(matchKey);
+        st.plays++; st.kills += p.kills; st.deaths += p.deaths;
+        if (!room.practice) {
+          if (reward.win) { st.wins++; st.rating = Math.min(4000, st.rating + 25); }
+          else if (reward.draw) { st.draws++; st.rating = Math.min(4000, st.rating + 5); }
+          else { st.losses++; st.rating = Math.max(0, st.rating - 18); }
+        }
+        ledgerCtx = { reason: 'platform-' + room.game, opId: matchKey };
+        grantReward(sock ? sock.id : null, a,
+          { coins: reward.coins, gems: reward.gems, xp: reward.xp, reason: room.game });
+        ledgerCtx = null;
+        platform.notify(a.platform,
+          (room.game === 'arena' ? 'NEON ARENA' : 'NEON STRIKE') +
+          (room.practice ? ' 練習終了' : reward.win ? ' 勝利！' : reward.draw ? ' 引き分け' : ' 敗北') +
+          ' 報酬 ' + reward.coins + 'コイン');
+        persist(a);
+      }
+    }
+    if (sock) sock.emit('pfEnded', { game: room.game, code: room.code, results, reward,
+      profile: a ? publicProfile(a) : null });
+  }
+  audit('platform-match-end', { game: room.game, code: room.code, practice: room.practice,
+    players: results.players.length });
+}
+setInterval(() => {
+  if (!pfRooms.size) return;
+  const t0 = Date.now();
+  for (const [code, room] of [...pfRooms]) {
+    const events = platform.tickRoom(room, 0.05, t0);
+    io.to('pf:' + code).emit('pfState', platform.snapshot(room, t0));
+    if (events.some(e => e.type === 'ended')) pfFinishRoom(room);
+    const humans = [...room.players.values()].filter(p => !p.bot);
+    const stale = room.phase === 'ended' && t0 - room.endsAt > 60000;
+    const empty = !humans.length && t0 - room.createdAt > 30000;
+    if (stale || empty) pfRooms.delete(code);
+  }
+  pfTickMs = pfTickMs * 0.8 + (Date.now() - t0) * 0.2;
+}, 50);
+
 io.on('connection', (socket) => {
   socket.on('error', (e) => console.error('socket error', e && e.message));
   socket.on('clientPing', (ack) => { if (typeof ack === 'function') ack({ ok: true, t: Date.now() }); });
@@ -1496,7 +1617,7 @@ io.on('connection', (socket) => {
     'claimSeasonReward','claimLoginMilestone','claimFreeBox','claimWorldEvent',
     'auctionCreate','auctionBid','auctionBuyNow','auctionCancel',
     'claimClanWarReward','arenaMatch',
-    'exchangeUnit','buyFurniture','adoptPet','feedPet','evolvePet','minigameFinish']);
+    'exchangeUnit','buyFurniture','adoptPet','feedPet','evolvePet','minigameFinish','pfClaimAch','runFinish']);
   socket.use((packet, next) => {
     const event = packet[0];
     if (!flagOn('opIdempotency') || !CURRENCY_EVENTS.has(event)) return next();
@@ -2857,7 +2978,196 @@ io.on('connection', (socket) => {
   });
 
   socket.on('setAutoSkip',(payload)=>{const room=rooms.get(socket.data.roomCode);if(room){room.autoSkip=!!(payload&&payload.on);if(room.phase==='build')room.prepEndsAt=Date.now()+(room.autoSkip?1000:WAVE_PREP_MS);}});
+
+  /* ===== NEON platform Ver.1.0 handlers ===== */
+  socket.on('pfHub', (payload, ack) => {
+    const a = requireAuth(ack); if (!a) return;
+    cb(ack, { ok: true, profile: publicProfile(a), ...pfFriendList(a),
+      rankings: { defense: pfRanking('defense'), run: pfRanking('run'),
+        arena: pfRanking('arena'), strike: pfRanking('strike') },
+      serverNow: Date.now() });
+  });
+  socket.on('pfPlay', (payload, ack) => {
+    const a = requireAuth(ack); if (!a) return;
+    const game = payload && payload.game;
+    if (!platform.GAME_IDS.includes(game)) return cb(ack, { ok: false, error: 'ゲームが見つからない' });
+    platform.noteRecent(a.platform, game);
+    if (game === 'defense') a.platform.defense.plays++;
+    persist(a);
+    cb(ack, { ok: true, profile: publicProfile(a) });
+  });
+  socket.on('pfSetIcon', (payload, ack) => {
+    const a = requireAuth(ack); if (!a) return;
+    if (!platform.ICONS.includes(payload && payload.icon))
+      return cb(ack, { ok: false, error: 'アイコンが不正だ' });
+    a.platform.icon = payload.icon; persist(a);
+    cb(ack, { ok: true, profile: publicProfile(a) });
+  });
+  socket.on('pfFriendRequest', (payload, ack) => {
+    const a = requireAuth(ack); if (!a) return;
+    if (a.isGuest) return cb(ack, { ok: false, error: 'ゲストはフレンド申請できない（登録してね）' });
+    const targetId = String((payload && payload.id) || '').trim().toLowerCase();
+    const target = accounts[targetId];
+    if (!target || targetId === a.id) return cb(ack, { ok: false, error: 'そのIDのプレイヤーが見つからない' });
+    ensureData(target, targetId);
+    if (a.platform.friends.includes(targetId)) return cb(ack, { ok: false, error: 'もうフレンドだ' });
+    if (a.platform.friendReqOut.includes(targetId)) return cb(ack, { ok: false, error: '申請済みだ' });
+    if (a.platform.friendReqIn.includes(targetId)) return cb(ack, { ok: false, error: '相手から申請が来ている。承認してね' });
+    a.platform.friendReqOut.push(targetId);
+    target.platform.friendReqIn.push(a.id);
+    platform.notify(target.platform, a.displayName + ' からフレンド申請が届いた');
+    persist(a); persist(target); saveAccounts();
+    emitProfileToAccount(targetId);
+    cb(ack, { ok: true, profile: publicProfile(a), ...pfFriendList(a) });
+  });
+  socket.on('pfFriendRespond', (payload, ack) => {
+    const a = requireAuth(ack); if (!a) return;
+    const otherId = String((payload && payload.id) || '').trim().toLowerCase();
+    const other = accounts[otherId];
+    if (!other || !a.platform.friendReqIn.includes(otherId))
+      return cb(ack, { ok: false, error: '申請が見つからない' });
+    ensureData(other, otherId);
+    a.platform.friendReqIn = a.platform.friendReqIn.filter(x => x !== otherId);
+    other.platform.friendReqOut = other.platform.friendReqOut.filter(x => x !== a.id);
+    if (payload && payload.accept) {
+      if (!a.platform.friends.includes(otherId)) a.platform.friends.push(otherId);
+      if (!other.platform.friends.includes(a.id)) other.platform.friends.push(a.id);
+      platform.notify(other.platform, a.displayName + ' とフレンドになった');
+      platform.notify(a.platform, other.displayName + ' とフレンドになった');
+    }
+    persist(a); persist(other); saveAccounts();
+    emitProfileToAccount(otherId);
+    cb(ack, { ok: true, profile: publicProfile(a), ...pfFriendList(a) });
+  });
+  socket.on('pfFriendRemove', (payload, ack) => {
+    const a = requireAuth(ack); if (!a) return;
+    const otherId = String((payload && payload.id) || '').trim().toLowerCase();
+    const other = accounts[otherId];
+    a.platform.friends = a.platform.friends.filter(x => x !== otherId);
+    a.platform.friendReqOut = a.platform.friendReqOut.filter(x => x !== otherId);
+    if (other) { ensureData(other, otherId);
+      other.platform.friends = other.platform.friends.filter(x => x !== a.id);
+      other.platform.friendReqIn = other.platform.friendReqIn.filter(x => x !== a.id);
+      persist(other); emitProfileToAccount(otherId); }
+    persist(a); saveAccounts();
+    cb(ack, { ok: true, profile: publicProfile(a), ...pfFriendList(a) });
+  });
+  socket.on('pfNotifyRead', (payload, ack) => {
+    const a = requireAuth(ack); if (!a) return;
+    for (const n of a.platform.notifications) n.read = true;
+    persist(a);
+    cb(ack, { ok: true, profile: publicProfile(a) });
+  });
+  socket.on('pfRanking', (payload, ack) => {
+    const a = requireAuth(ack); if (!a) return;
+    const game = platform.GAME_IDS.includes(payload && payload.game) ? payload.game : 'defense';
+    cb(ack, { ok: true, game, list: pfRanking(game) });
+  });
+  socket.on('pfClaimAch', (payload, ack) => {
+    const a = requireAuth(ack); if (!a) return;
+    const q = platform.PF_ACHIEVEMENTS.find(x => x.id === (payload && payload.id));
+    if (!q) return cb(ack, { ok: false, error: '実績が見つからない' });
+    if (a.claimedAch[q.id]) return cb(ack, { ok: false, error: '受取済みだ', profile: publicProfile(a) });
+    if (platform.pfStat(a, q.stat) < q.target)
+      return cb(ack, { ok: false, error: 'まだ達成していない', profile: publicProfile(a) });
+    a.claimedAch[q.id] = true;
+    grantReward(socket.id, a, { coins: q.coins, gems: q.gems, xp: 20, reason: 'platform-achievement' });
+    persist(a);
+    cb(ack, { ok: true, profile: publicProfile(a), reward: { coins: q.coins, gems: q.gems } });
+  });
+  socket.on('runStart', (payload, ack) => {
+    const a = requireAuth(ack); if (!a) return;
+    const seed = Math.floor(Math.random() * 1e9);
+    socket.data.runSession = { seed, startedAt: Date.now(), id: 'run_' + seed.toString(36) + Date.now().toString(36) };
+    platform.noteRecent(a.platform, 'run'); persist(a);
+    cb(ack, { ok: true, seed, sessionId: socket.data.runSession.id, serverNow: Date.now(),
+      best: { score: a.platform.run.bestScore, time: a.platform.run.bestTime } });
+  });
+  socket.on('runFinish', (payload, ack) => {
+    const a = requireAuth(ack); if (!a) return;
+    const sess = socket.data.runSession;
+    if (!sess || (payload && payload.sessionId !== sess.id))
+      return cb(ack, { ok: false, error: 'ランセッションが無効だ。もう一度スタートしてね' });
+    socket.data.runSession = null;
+    const elapsed = (Date.now() - sess.startedAt) / 1000;
+    if (elapsed < 3) return cb(ack, { ok: false, error: '短すぎる記録は登録できない' });
+    const v = platform.validateRun(elapsed, payload || {});
+    const st = a.platform.run;
+    const isRecord = v.score > st.bestScore;
+    st.plays++; st.lastScore = v.score;
+    st.bestScore = Math.max(st.bestScore, v.score);
+    st.bestTime = Math.max(st.bestTime, v.time);
+    st.totalCoins += v.coinsCollected;
+    const matchKey = 'run:' + sess.id;
+    let reward = { coins: 0, gems: 0, xp: 0 };
+    if (!a.platform.rewarded.includes(matchKey)) {
+      a.platform.rewarded.push(matchKey);
+      reward = { coins: v.rewardCoins + (isRecord && v.score > 0 ? 50 : 0), gems: v.gems, xp: v.rewardXp };
+      ledgerCtx = { reason: 'platform-run', opId: matchKey };
+      grantReward(socket.id, a, { ...reward, reason: 'run' });
+      ledgerCtx = null;
+    }
+    platform.notify(a.platform, 'NEON RUN スコア ' + v.score + (isRecord ? '（自己ベスト更新！）' : '') +
+      ' 報酬 ' + reward.coins + 'コイン');
+    persist(a);
+    cb(ack, { ok: true, result: { ...v, isRecord, bestScore: st.bestScore, bestTime: st.bestTime },
+      reward, profile: publicProfile(a) });
+  });
+  function pfRoomReply(ack, room) {
+    cb(ack, { ok: true, game: room.game, code: room.code, practice: room.practice,
+      mode: room.mode, mapIdx: room.mapIdx,
+      weapons: room.game === 'arena' ? platform.ARENA_WEAPONS : platform.STRIKE_WEAPONS,
+      maps: (room.game === 'arena' ? platform.ARENA_MAPS : platform.STRIKE_MAPS)
+        .map(m => ({ id: m.id, name: m.name })),
+      state: platform.snapshot(room, Date.now()) });
+  }
+  socket.on('pfRoomCreate', (payload, ack) => {
+    const a = requireAuth(ack); if (!a) return;
+    const game = payload && payload.game;
+    if (game !== 'arena' && game !== 'strike') return cb(ack, { ok: false, error: 'ゲームが不正だ' });
+    const room = platform.createRoom(game, { practice: !!(payload && payload.practice),
+      mode: payload && payload.mode, mapIdx: payload && payload.mapIdx });
+    pfRooms.set(room.code, room);
+    if (room.practice && game === 'arena')
+      for (let i = 0; i < 3; i++)
+        platform.joinRoom(room, 'bot_' + room.code + '_' + i, '', ['CPU・ミオ', 'CPU・レン', 'CPU・ソラ'][i], true);
+    if (!pfJoinRoom(socket, a, room)) return cb(ack, { ok: false, error: 'ルームが満員だ' });
+    pfRoomReply(ack, room);
+  });
+  socket.on('pfRoomJoin', (payload, ack) => {
+    const a = requireAuth(ack); if (!a) return;
+    const code = String((payload && payload.code) || '').trim().toUpperCase();
+    const room = pfRooms.get(code);
+    if (!room || room.phase !== 'playing') return cb(ack, { ok: false, error: 'ルームが見つからない（終了した可能性）' });
+    if (!pfJoinRoom(socket, a, room)) return cb(ack, { ok: false, error: 'ルームが満員だ（最大4人）' });
+    pfRoomReply(ack, room);
+  });
+  socket.on('pfQuickMatch', (payload, ack) => {
+    const a = requireAuth(ack); if (!a) return;
+    const game = payload && payload.game;
+    if (game !== 'arena' && game !== 'strike') return cb(ack, { ok: false, error: 'ゲームが不正だ' });
+    let room = [...pfRooms.values()].find(r => r.game === game && !r.practice &&
+      r.phase === 'playing' && [...r.players.values()].filter(p => !p.bot).length < 4 &&
+      Date.now() - r.createdAt < 120000);
+    if (!room) {
+      room = platform.createRoom(game, { mode: payload && payload.mode,
+        mapIdx: Math.floor(Math.random() * 2) });
+      pfRooms.set(room.code, room);
+    }
+    if (!pfJoinRoom(socket, a, room)) return cb(ack, { ok: false, error: 'マッチングに失敗した' });
+    pfRoomReply(ack, room);
+  });
+  socket.on('pfRoomLeave', (payload, ack) => {
+    pfLeaveRoom(socket, true);
+    cb(ack, { ok: true });
+  });
+  socket.on('pfInput', (payload) => {
+    const room = pfRooms.get(socket.data.pfRoom);
+    if (!room) return;
+    platform.setInput(room, socket.id, payload || {}, Date.now());
+  });
   socket.on('disconnect', () => {
+    pfLeaveRoom(socket, false);
     cancelTradeFor(socket.id, true);
     leaveLobby(socket);
     leaveBattleInternal();

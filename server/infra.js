@@ -30,6 +30,7 @@ const FLAGS = {
   pet: true,           // Stage 12: ペット（FLAG_PET=0で迎え入れ/進化/支援を即停止）
   minigame: true,      // Stage 13: ミニゲーム広場（FLAG_MINIGAME=0で開始/報酬を即停止）
   shortsLink: true,    // Stage 14: 動画チャンネル入口（FLAG_SHORTS_LINK=0で非表示）
+  platform: true,      // NEON Ver.1.0: HUB/RUN/ARENA/STRIKE（FLAG_PLATFORM=0で停止）
 };
 for (const name of Object.keys(FLAGS)) {
   const env = process.env['FLAG_' + name.replace(/([A-Z])/g, '_$1').toUpperCase()];

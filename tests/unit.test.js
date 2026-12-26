@@ -22,7 +22,7 @@ ok('migration v1->v2 preserves owned data', () => {
   };
   const before = JSON.stringify({ coins: a.coins, gems: a.gems, shards: a.shards, units: a.units, loadout: a.loadout });
   profile.ensureData(a, 'tester1');
-  assert.strictEqual(a.schemaVersion, 10);
+  assert.strictEqual(a.schemaVersion, 11);
   assert.deepStrictEqual(a.flagsSeen, {});
   const after = JSON.stringify({ coins: a.coins, gems: a.gems, shards: a.shards, units: a.units, loadout: a.loadout });
   // units gain trait/shiny defaults only; core fields must match
@@ -109,7 +109,7 @@ ok('migration v2->v3 adds ledger fields, preserves balances', () => {
   const a = { id: 'old1', schemaVersion: 2, flagsSeen: {}, migratedV2: true, coins: 777, gems: 5, shards: 1, ginger: 2,
     units: { vector: { lv: 2, count: 1, evo: 0 } }, loadout: ['vector'] };
   profile.ensureData(a, 'old1');
-  assert.strictEqual(a.schemaVersion, 10);
+  assert.strictEqual(a.schemaVersion, 11);
   assert.deepStrictEqual(a.ledgerRecent, []); assert.deepStrictEqual(a.processedOps, {});
   assert.strictEqual(a.coins, 777); assert.strictEqual(a.gems, 5);
 });
@@ -133,7 +133,7 @@ ok('migration v3->v4 island progress from clearedStages, balances intact', () =>
     migratedV2: true, coins: 999, gems: 7, clearedStages: ['meadow', 'snow'],
     units: { vector: { lv: 3, count: 2, evo: 0 } }, loadout: ['vector'] };
   profile.ensureData(a, 'old3');
-  assert.strictEqual(a.schemaVersion, 10);
+  assert.strictEqual(a.schemaVersion, 11);
   assert.deepStrictEqual(a.islandProgress.cleared.sort(), ['frost_sector', 'neon_meadow']);
   assert.strictEqual(a.coins, 999); assert.strictEqual(a.gems, 7);
   const snap = JSON.stringify(a);
@@ -243,7 +243,7 @@ ok('migration v5->v6 dungeon progress, evo3/traitLock preserved', () => {
     islandProgress: { cleared: ['neon_meadow'], bestWave: {} }, storyProgress: { cleared: [], claimed: [] },
     units: { vector: { lv: 10, count: 2, evo: 3, trait: 'berserk', traitLock: true } }, loadout: ['vector'] };
   profile.ensureData(a, 'old5');
-  assert.strictEqual(a.schemaVersion, 10);
+  assert.strictEqual(a.schemaVersion, 11);
   assert.deepStrictEqual(a.dungeonProgress, { cleared: [], bestWave: {}, runs: 0, clears: 0 });
   assert.strictEqual(a.coins, 4321); assert.strictEqual(a.shards, 77);
   assert.strictEqual(a.units.vector.evo, 3);
@@ -370,7 +370,7 @@ ok('migration v6->v7 season/title/habits, balances intact', () => {
     dungeonProgress: { cleared: [], bestWave: {}, runs: 0, clears: 0 },
     units: { vector: { lv: 5, count: 2, evo: 1 } }, loadout: ['vector'] };
   profile.ensureData(a, 'old6');
-  assert.strictEqual(a.schemaVersion, 10);
+  assert.strictEqual(a.schemaVersion, 11);
   assert.strictEqual(a.coins, 31337); assert.strictEqual(a.gems, 42); assert.strictEqual(a.shards, 7);
   assert.ok(a.season && a.season.points === 0 && Array.isArray(a.season.history));
   assert.strictEqual(a.selectedTitle, '');
@@ -424,7 +424,7 @@ ok('stage8 auction: migration v7->v8 adds containers, balances/units intact', ()
     units: { vector: { lv: 5, count: 2, evo: 1 }, blast: { lv: 1, count: 1, evo: 0 } }, loadout: ['vector'],
     marketListing: { unitId: 'vector', price: 10, at: 1 } };
   profile.ensureData(a, 'old7');
-  assert.strictEqual(a.schemaVersion, 10);
+  assert.strictEqual(a.schemaVersion, 11);
   assert.strictEqual(a.coins, 999); assert.strictEqual(a.gems, 123);
   assert.strictEqual(a.units.vector.count, 2);
   assert.strictEqual(a.auctionListing, null);
@@ -575,7 +575,7 @@ ok('stage9/10 migration v8->v9->v10 adds containers, balances/units/clan intact'
     units: { vector: { lv: 5, count: 2, evo: 1 } }, loadout: ['vector'],
     auctionListing: null, auctionFavorites: [], auctionHistory: [] };
   profile.ensureData(a, 'old8');
-  assert.strictEqual(a.schemaVersion, 10);
+  assert.strictEqual(a.schemaVersion, 11);
   assert.strictEqual(a.coins, 777); assert.strictEqual(a.gems, 55);
   assert.strictEqual(a.clanName, 'Alpha'); assert.strictEqual(a.clanContrib, 42);
   assert.deepStrictEqual(a.clanWar, { weekId: '', lockedClan: '', score: 0, countedRuns: [] });
@@ -692,7 +692,7 @@ ok('stage11-14 migration v9->v10 + op events + flags + youtube link', () => {
     arena: { rating: 1000, wins: 0, losses: 0, draws: 0, streak: 0, bestStreak: 0,
       bestRating: 1000, lastMatchAt: 0, dailyDate: '', dailyCount: 0, claimedRanks: [], history: [] } };
   profile.ensureData(a, 'old9');
-  assert.strictEqual(a.schemaVersion, 10);
+  assert.strictEqual(a.schemaVersion, 11);
   assert.strictEqual(a.coins, 4321); assert.strictEqual(a.shards, 900);
   assert.deepStrictEqual(a.home.furniture, {});
   assert.deepStrictEqual(a.pets, { owned: {}, active: '' });
@@ -809,7 +809,110 @@ ok('quality: nextGoals surfaces near/claimable goals, save untouched', () => {
   assert.strictEqual(goals2[0].claimable, true);
   const pub = profile.publicProfile(a);
   assert.ok(Array.isArray(pub.nextGoals) && pub.loadoutSynergy.active.length >= 1);
-  assert.strictEqual(pub.schemaVersion, 10);
+  assert.strictEqual(pub.schemaVersion, 11);
 });
 
+
+/* ===== NEON platform Ver.1.0 ===== */
+const platform = require('../server/platform');
+ok('platform: migration v10->v11 preserves save, adds platform', () => {
+  const a = profile.freshData('pf_tester', 'PF', false);
+  a.schemaVersion = 10; delete a.platform;
+  const coins = a.coins, units = JSON.stringify(a.units);
+  profile.ensureData(a, 'pf_tester');
+  assert.strictEqual(a.schemaVersion, 11);
+  assert.strictEqual(a.coins, coins);
+  assert.strictEqual(JSON.stringify(a.units), units);
+  assert.strictEqual(a.platform.run.bestScore, 0);
+  const pub = profile.publicProfile(a);
+  assert.strictEqual(pub.platform.games.length, 4);
+  assert.ok(pub.platform.achievements.length >= 10);
+});
+ok('platform: run validation caps forged scores', () => {
+  const v = platform.validateRun(10, { score: 999999, time: 999, coins: 9999 });
+  assert.ok(v.score <= 2700 && v.coinsCollected <= 90 && v.rewardCoins <= 400);
+  const v2 = platform.validateRun(60, { score: 6000, time: 60, coins: 80 });
+  assert.strictEqual(v2.score, 6000);
+  assert.ok(v2.rewardCoins > 0 && v2.rewardXp > 0);
+});
+ok('platform: arena room authoritative combat + bots + end', () => {
+  const room = platform.createRoom('arena', { practice: true, duration: 30 });
+  const me = platform.joinRoom(room, 's1', 'pf_tester', 'Me', false);
+  const foe = platform.joinRoom(room, 's2', 'foe1', 'Foe', false);
+  for (let i = 0; i < 2; i++) platform.joinRoom(room, 'bot' + i, '', 'CPU' + i, true);
+  assert.strictEqual(room.players.size, 4);
+  me.x = -5; me.z = -6; foe.x = -5; foe.z = -1;
+  let now = Date.now();
+  platform.setInput(room, 's1', { mx: 0, mz: 0, aim: 0, fire: true, weapon: 2 }, now);
+  for (let i = 0; i < 90 && foe.alive; i++) { now += 50; platform.tickRoom(room, 0.05, now); }
+  assert.ok(foe.hp < 100, 'railgun hit foe hp=' + foe.hp);
+  const snap = platform.snapshot(room, now);
+  assert.strictEqual(snap.players.length, 4);
+  assert.ok(snap.map.walls.length >= 4);
+  // movement speed is server capped
+  const x0 = me.x;
+  platform.setInput(room, 's1', { mx: 1, mz: 0, aim: 0, fire: false }, now + 100);
+  platform.tickRoom(room, 0.05, now + 150);
+  assert.ok(Math.abs(me.x - x0) <= 7.2 * 0.05 + 0.01);
+  // end + reward
+  room.endsAt = now;
+  const ev = platform.tickRoom(room, 0.05, now + 1);
+  assert.ok(ev.some(e => e.type === 'ended'));
+  assert.ok(room.results.players.length === 4);
+});
+ok('platform: strike hitscan, reload, team friendly-fire off, practice targets', () => {
+  const room = platform.createRoom('strike', { mode: 'team', duration: 30 });
+  const a = platform.joinRoom(room, 's1', 'a1', 'A', false);
+  const b = platform.joinRoom(room, 's2', 'b1', 'B', false);
+  assert.notStrictEqual(a.team, b.team);
+  a.x = 8; a.z = -10; b.x = 8; b.z = 0; b.invulnUntil = 0; /* スポーン無敵を解除して判定 */
+  let now = Date.now();
+  platform.setInput(room, 's1', { mx: 0, mz: 0, aim: 0, pitch: 0, fire: true, weapon: 2 }, now);
+  platform.tickRoom(room, 0.05, now + 50);
+  assert.ok(b.hp < 100, 'sniper hit hp=' + b.hp);
+  assert.strictEqual(a.ammo, 4);
+  const pr = platform.createRoom('strike', { practice: true, duration: 30 });
+  const me = platform.joinRoom(pr, 's9', 'me1', 'Me', false);
+  assert.strictEqual(pr.targets.length, 6);
+  me.x = 8; me.z = 10;
+  const tg = pr.targets[0]; tg.x = 8; tg.z = 0; tg.y = 1.62; tg.hp = 10;
+  platform.setInput(pr, 's9', { mx: 0, mz: 0, aim: Math.PI, pitch: 0, fire: true, weapon: 0 }, now);
+  platform.tickRoom(pr, 0.05, now + 50);
+  assert.strictEqual(me.kills, 1, 'practice target down');
+});
+ok('platform: strike dash/slide/headshot', () => {
+  const room = platform.createRoom('strike', { mode: 'dm', duration: 30 });
+  const a = platform.joinRoom(room, 's1', 'a1', 'A', false);
+  const b = platform.joinRoom(room, 's2', 'b1', 'B', false);
+  a.x = 0; a.z = 10; b.invulnUntil = 0;
+  let now = Date.now();
+  // dash: faster than walk, cooldown enforced
+  platform.setInput(room, 's1', { mx: 0, mz: -1, aim: Math.PI, dash: true }, now);
+  const z0 = a.z;
+  for (let i = 0; i < 7; i++) { now += 50; platform.tickRoom(room, 0.05, now); }
+  assert.ok(z0 - a.z > 6.4 * 0.35 + 0.5, 'dash covers more ground: ' + (z0 - a.z));
+  const snap = platform.snapshot(room, now);
+  assert.ok('dashing' in snap.players[0] && 'sliding' in snap.players[0]);
+  // slide: forward burst
+  now += 3000;
+  platform.setInput(room, 's1', { mx: 0, mz: -1, aim: Math.PI, slide: true }, now);
+  const z1 = a.z;
+  for (let i = 0; i < 6; i++) { now += 50; platform.tickRoom(room, 0.05, now); }
+  assert.ok(z1 - a.z > 1.2, 'slide moves forward: ' + (z1 - a.z));
+  // headshot: pitch up at head height from 10m -> dmg x1.7
+  a.x = 8; a.z = 10; b.x = 8; b.z = 0; b.hp = 100; b.invulnUntil = 0;
+  now += 100;
+  platform.setInput(room, 's1', { mx: 0, mz: 0, aim: Math.PI, pitch: 0.01, fire: true, weapon: 2 }, now);
+  const ev = platform.tickRoom(room, 0.05, now + 50);
+  assert.ok(ev.some(e => e.type === 'hitmark' && e.head), 'headshot hitmark event');
+  assert.ok(b.hp <= 100 - 85, 'headshot dmg amplified hp=' + b.hp);
+});
+ok('platform: sanitize drops forged platform data', () => {
+  const p = platform.sanitizePlatform({ icon: 'hacked', friends: ['ok_id', 'BAD ID!', 42],
+    run: { bestScore: -5 }, arena: { rating: 99999 } });
+  assert.strictEqual(p.icon, 'bolt');
+  assert.deepStrictEqual(p.friends, ['ok_id']);
+  assert.strictEqual(p.run.bestScore, 0);
+  assert.strictEqual(p.arena.rating, 4000);
+});
 console.log(`\n${pass} tests PASS`);

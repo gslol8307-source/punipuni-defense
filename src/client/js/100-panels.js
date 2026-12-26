@@ -1028,6 +1028,15 @@ PANEL_RENDER.settings=function(body){
     '</div>'+
     '<div class="section">カメラ感度</div>'+
     '<input id="setSens" type="range" min="30" max="220" value="'+Math.round(s.sens*100)+'" style="width:100%">'+
+    '<div class="section">NEON STRIKE 感度（1人称FPS）</div>'+
+    [['setStrikeMouse','マウス感度（PC）','strikeMouseSens',20,300],
+     ['setStrikeTouch','タッチ感度（スマホ）','strikeTouchSens',20,300],
+     ['setStrikeAds','照準時（ADS）感度倍率','strikeAdsSens',20,150],
+     ['setArenaSens','NEON ARENA 照準感度','arenaSens',20,300]].map(([id,label,key,min,max])=>
+      '<div class="setRow"><label for="'+id+'">'+label+'</label>'+
+      '<input id="'+id+'" type="range" min="'+min+'" max="'+max+'" value="'+Math.round((s[key]==null?1:s[key])*100)+'">'+
+      '<output id="'+id+'Val">'+Math.round((s[key]==null?1:s[key])*100)+'%</output></div>').join('')+
+    '<p class="small muted">STRIKE: 右クリック長押し／照準ボタンでADS（ズーム＋感度倍率が適用、移動は少し遅く、弾のばらつき減少）。感度はこの端末に保存されます。</p>'+
     '<div class="section">スティックの大きさ</div>'+
     '<input id="setStick" type="range" min="60" max="160" value="'+Math.round((s.stickSize||1)*100)+'" style="width:100%">'+
     '<div class="row" style="margin-top:10px"><button class="btn'+(s.shiftLock?' primary':'')+'" id="setShift">視点固定（シフトロック） '+(s.shiftLock?'ON':'OFF')+'</button></div>'+
@@ -1064,6 +1073,12 @@ PANEL_RENDER.settings=function(body){
   $('setSens').oninput=e=>{
     S.settings.sens=Number(e.target.value)/100;saveSettings();
   };
+  [['setStrikeMouse','strikeMouseSens'],['setStrikeTouch','strikeTouchSens'],
+   ['setStrikeAds','strikeAdsSens'],['setArenaSens','arenaSens']].forEach(([id,key])=>{
+    const el=$(id),out=$(id+'Val');if(!el)return;
+    el.oninput=e=>{S.settings[key]=Number(e.target.value)/100;saveSettings();
+      if(out)out.textContent=e.target.value+'%';};
+  });
   $('setStick').oninput=e=>{S.settings.stickSize=Number(e.target.value)/100;saveSettings();};
   $('setShift').onclick=()=>{S.settings.shiftLock=!S.settings.shiftLock;saveSettings();SE.click();renderPanel('settings');};
   $('setBgm').onclick=()=>{
