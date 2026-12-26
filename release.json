@@ -21,13 +21,17 @@
   "apps-script/index.html"
  ],
  "protocolVersion": 1,
- "release": "2026.12.26-townfix",
- "schemaVersion": 5,
+ "release": "2026.12.26-stage14",
+ "schemaVersion": 10,
  "serverFiles": [
   "server.js",
   "server/infra.js",
   "server/catalog.js",
   "server/profile.js",
-  "server/ledger.js"
+  "server/ledger.js",
+  "server/auction.js",
+  "server/clanwar.js",
+  "server/arena.js",
+  "server/life.js"
  ]
 }

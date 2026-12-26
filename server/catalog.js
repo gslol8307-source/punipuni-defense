@@ -1,8 +1,13 @@
 'use strict';
 /* NEON DEFENSE catalog (Phase 0 split from server.js) - data definitions, server authoritative */
 const crypto = require('crypto');
-const XMAS_ACTIVE = process.env.XMAS_EVENT !== '0';
+/* Stage 7: XMAS_EVENT は手動トグルからイベント定義へ移行。
+ * 未設定=カレンダー判定（12/1〜1/5）、'1'=強制開催、'0'=強制停止（互換維持）。
+ * 実際の開催判定は下部の xmasActive(now)（サーバー時刻）が正。 */
+const XMAS_ENV = process.env.XMAS_EVENT;
+const XMAS_ACTIVE = XMAS_ENV === '1'; // 互換用の初期値。判定には xmasActive() を使う
 const { RELEASE, PROTOCOL_VERSION, FLAGS } = require('./infra');
+const life = require('./life');
 // ===== データ定義（サーバーが正）=====
 const RARITIES = {
   common:    { id: 'common',    label: 'Common',    name: 'コモン',       color: '#9e9e9e' },
@@ -72,6 +77,24 @@ for (const [id, name, rarity, role, atk, cost, range, rate, color, scale, desc, 
   };
   UNITS[id].baseHp = UNITS[id].hp;
 }
+/* Stage 6: ユニットセリフ（詳細画面表示。目玉キャラ/Santa系の見た目には触れない） */
+const UNIT_LINES={
+  vector:'防衛線は任せろ。ここを通すわけにはいかない。',
+  bolt:'電撃チャージ完了！ 一気に駆け抜けるよ。',
+  pico:'コイン、コイン！ Waveのたびに貯まっていくよ。',
+  guard:'盾はここにある。後ろは守り切る。',
+  blast:'まとめて吹き飛ばすのが一番気持ちいい！',
+  frosty:'冷やして足止めするね。慌てなくて大丈夫。',
+  ranger:'距離を取って、確実に当てる。それが仕事だ。',
+  phantom:'影から撃つ。気づいた時には終わってる。',
+  nova:'超新星の輝き、見せてあげる！',
+  cryo:'絶対零度まで、あと少し。',
+  railgun_ace:'照準固定。レールガン、発射！',
+  midas:'黄金の手で、戦場を豊かにしよう。',
+  seraph:'聖なる光が、要塞を包みますように。',
+  quake:'大地よ、揺れろ！ 群れごと薙ぎ払う。',
+};
+for (const [id,line] of Object.entries(UNIT_LINES)) if (UNITS[id]) UNITS[id].line=line;
 const STARTERS = ['vector', 'blast', 'frosty'];
 const GACHA_RATES = { godly: 0.1, mythic: 1, legend: 10, epic: 18, rare: 25, uncommon: 25.9, common: 20 };
 const GACHA = { cost: 100, tenCost: 900, rates: GACHA_RATES, pityAt: 50 };
@@ -80,6 +103,11 @@ const BOXES = {
     contents: [{ unitId: 'voltina', rate: 1 }, { unitId: 'juggerbolt', rate: 5 }, { unitId: 'spark', rate: 47 }, { unitId: 'amp', rate: 47 }] },
   xmas: { id: 'xmas', name: 'Xmas Box', priceGinger: 10,
     contents: [{ unitId: 'frostqueen', rate: 0.5 }, { unitId: 'noelle', rate: 3 }, { unitId: 'santa_titan', rate: 5 }, { unitId: 'ginger', rate: 45.75 }, { unitId: 'snowball', rate: 45.75 }] },
+  /* Stage 11: 期間限定BOX（週替わりで交互開催。判定は life.limitedBoxState） */
+  aurora: { id: 'aurora', name: 'オーロラBOX', priceGems: 60, limited: true, pickupUnitId: 'nebula',
+    contents: [{ unitId: 'nebula', rate: 2 }, { unitId: 'galaxia', rate: 6 }, { unitId: 'nova', rate: 22 }, { unitId: 'phantom', rate: 30 }, { unitId: 'cryo', rate: 40 }] },
+  void: { id: 'void', name: 'ヴォイドBOX', priceGems: 60, limited: true, pickupUnitId: 'void_reaper',
+    contents: [{ unitId: 'void_reaper', rate: 2 }, { unitId: 'tempest', rate: 6 }, { unitId: 'blizzard', rate: 22 }, { unitId: 'quake', rate: 30 }, { unitId: 'frosty', rate: 40 }] },
 };
 const STAGES = [
   { id: 'meadow', name: 'ネオンシティ外郭', desc: '要塞の最前線。まずはここを守れ', color: '#00e5ff', unlock: null },
@@ -127,6 +155,72 @@ function islandUnlockText(island) {
   return '「' + prev.name + '」Wave10クリア または Lv' + (island.recLv + 2) + '到達';
 }
 
+/* ===== Stage 5: 島専用ボス（既存タイタン系を土台に島テーマで個性付け） =====
+ * 弱点ロール（single/aoe/slow）の攻撃は+25%。HP50%で装甲破壊→被ダメージ増（サーバー判定）。 */
+const ISLAND_BOSSES=[
+  {islandId:'neon_meadow',name:'ヴェルデ・タイタン',epithet:'草原の守護巨人',color:'#34d399',hpMul:0.9,speedMul:1.0,rewardMul:1.0,weakRole:'aoe',weakLabel:'AoE',desc:'草原を踏み荒らす巨人。範囲攻撃で装甲ごと削れ'},
+  {islandId:'crystal_bay',name:'クリスタル・ゴーレム',epithet:'結晶の巨像',color:'#38bdf8',hpMul:1.0,speedMul:0.95,rewardMul:1.15,weakRole:'single',weakLabel:'単体',desc:'結晶の体は硬いが、一点集中に弱い'},
+  {islandId:'ember_dune',name:'イグニス・タイタン',epithet:'紅蓮の灼熱巨人',color:'#fb923c',hpMul:1.15,speedMul:0.9,rewardMul:1.3,weakRole:'slow',weakLabel:'スロー',desc:'灼熱の体を冷やして止めろ'},
+  {islandId:'mirage_oasis',name:'ミラージュ・ファントム',epithet:'蜃気楼の幻影',color:'#facc15',hpMul:1.05,speedMul:1.25,rewardMul:1.45,weakRole:'slow',weakLabel:'スロー',desc:'速い幻影。減速で実体を捕まえろ'},
+  {islandId:'frost_sector',name:'フロスト・ジャガーノート',epithet:'凍土の重装巨人',color:'#7dd3fc',hpMul:1.3,speedMul:0.85,rewardMul:1.65,weakRole:'single',weakLabel:'単体',desc:'分厚い氷の装甲は集中砲火で砕け'},
+  {islandId:'aurora_peak',name:'オーロラ・タイタン',epithet:'極光を纏う巨人',color:'#6ee7b7',hpMul:1.2,speedMul:1.05,rewardMul:1.85,weakRole:'aoe',weakLabel:'AoE',desc:'極光の群れを引き連れる。まとめて薙げ'},
+  {islandId:'storm_reef',name:'テンペスト・リヴァイアサン',epithet:'嵐礁の海獣',color:'#818cf8',hpMul:1.25,speedMul:1.15,rewardMul:2.05,weakRole:'slow',weakLabel:'スロー',desc:'嵐と共に上陸する。足を止めれば怖くない'},
+  {islandId:'magma_core',name:'マグマ・コアタイタン',epithet:'溶岩核の番人',color:'#f87171',hpMul:1.5,speedMul:0.85,rewardMul:2.35,weakRole:'single',weakLabel:'単体',desc:'核を一点集中で撃ち抜け'},
+  {islandId:'void_shard',name:'ヴォイド・イーター',epithet:'虚空を喰らう者',color:'#c084fc',hpMul:1.4,speedMul:1.0,rewardMul:2.7,weakRole:'aoe',weakLabel:'AoE',desc:'虚空の群れごと爆ぜさせろ'},
+  {islandId:'titan_grave',name:'グレイヴ・タイタン',epithet:'墓標の巨人',color:'#f472b6',hpMul:1.6,speedMul:0.8,rewardMul:3.1,weakRole:'single',weakLabel:'単体',desc:'眠りを妨げられた巨人。火力を集中しろ'},
+  {islandId:'chronos_ring',name:'クロノ・ウォーデン',epithet:'時の環の番人',color:'#a78bfa',hpMul:1.45,speedMul:1.3,rewardMul:3.6,weakRole:'slow',weakLabel:'スロー',desc:'時間を歪めて速く動く。減速が鍵だ'},
+  {islandId:'neon_abyss',name:'アビス・オーバーロード',epithet:'深淵の支配者',color:'#e879f9',hpMul:1.9,speedMul:1.1,rewardMul:4.5,weakRole:'aoe',weakLabel:'AoE',desc:'最果ての支配者。全軍で迎え撃て'},
+  {islandId:'xmas_island',name:'ホリデー・タイタン',epithet:'聖夜の巨人',color:'#ef4444',hpMul:1.1,speedMul:0.95,rewardMul:1.2,weakRole:'aoe',weakLabel:'AoE',desc:'イベント島の巨人。プレゼントは報酬で返そう'},
+];
+const ISLAND_BOSS_MAP=Object.fromEntries(ISLAND_BOSSES.map(b=>[b.islandId,b]));
+function islandBoss(islandId){return ISLAND_BOSS_MAP[islandId]||null;}
+
+/* ===== Stage 5: 協力ダンジョン（全5Wave） =====
+ * Wave3=罠（敵速度+25%）、Wave4=隠し部屋（群れ追加＋宝箱レア以上確定）、
+ * Wave5=島専用ボス。Waveクリアごとに宝箱（可変報酬、台帳経由・1回だけ）。 */
+const DUNGEON={waves:5,trapWave:3,hiddenWave:4,bossWave:5,trapSpeedMul:1.25,
+  chestTiers:[
+    {id:'common',label:'宝箱',rate:55,coins:[60,140],gems:0,shards:[0,4],battleMoney:60},
+    {id:'rare',label:'銀の宝箱',rate:30,coins:[140,260],gems:0,shards:[5,12],battleMoney:100},
+    {id:'epic',label:'金の宝箱',rate:12,coins:[260,420],gems:[3,8],shards:[10,20],battleMoney:150},
+    {id:'legend',label:'虹の宝箱',rate:3,coins:[500,800],gems:[12,25],shards:[25,45],battleMoney:220},
+  ]};
+function rollDungeonChest(rng,wave,rewardMul){
+  const rand=typeof rng==='function'?rng:Math.random;
+  const hidden=wave===DUNGEON.hiddenWave;
+  let tiers=DUNGEON.chestTiers;
+  if (hidden) tiers=tiers.filter(t=>t.id!=='common'); // 隠し部屋はレア以上確定
+  const total=tiers.reduce((s,t)=>s+t.rate,0);
+  let r=rand()*total,tier=tiers[tiers.length-1];
+  for (const t of tiers){if(r<t.rate){tier=t;break;}r-=t.rate;}
+  const pick=range=>Array.isArray(range)?Math.round(range[0]+rand()*(range[1]-range[0])):(range||0);
+  const mul=(rewardMul||1)*(1+0.15*Math.max(0,(wave||1)-1));
+  return {tier:tier.id,label:(hidden?'隠し部屋の':'')+tier.label,hidden,
+    coins:Math.round(pick(tier.coins)*mul),gems:pick(tier.gems),
+    shards:Math.round(pick(tier.shards)*mul),xp:Math.round(30*mul),
+    battleMoney:tier.battleMoney};
+}
+function dungeonEventForWave(wave){
+  if (wave===DUNGEON.trapWave) return {id:'trap',label:'罠発動 ― 敵速度+25%'};
+  if (wave===DUNGEON.hiddenWave) return {id:'hidden',label:'隠し部屋発見 ― 群れ追加・宝箱レア以上確定'};
+  if (wave===DUNGEON.bossWave) return {id:'boss',label:'島ボス出現'};
+  return null;
+}
+
+
+/* ===== Phase 4: ストーリー（4章ずつ段階公開、まず1〜4章） ===== */
+const STORY_CHAPTERS = [
+  { id:'ch1', no:1, title:'第1章 ネオン草原の防衛線', islandId:'neon_meadow', reward:{coins:400,gems:5,xp:200},
+    lines:[['ヴェクター','要塞コアに敵影接近。まずは草原の防衛線を守るぞ。'],['ブラスト','任せて！ 群れはまとめて吹き飛ばす。'],['フロスティ','冷やして足止めするね。Wave10まで耐え切ろう。']] },
+  { id:'ch2', no:2, title:'第2章 結晶湾のラプター', islandId:'crystal_bay', reward:{coins:600,gems:8,xp:300},
+    lines:[['フロスティ','結晶の湾が光ってる…でもラプターの足音も速い。'],['ヴェクター','速度に押されるな。配置を分散させろ。'],['ブラスト','湾の結晶、守り切ったら綺麗だろうな！']] },
+  { id:'ch3', no:3, title:'第3章 紅蓮砂丘の重装兵', islandId:'ember_dune', reward:{coins:900,gems:12,xp:450},
+    lines:[['ブラスト','暑い…ブルートまで来てる。硬すぎるって。'],['ヴェクター','火力を集中しろ。砂丘を越えさせるな。'],['フロスティ','熱で溶けそう。でも、ここが踏ん張りどころ。']] },
+  { id:'ch4', no:4, title:'第4章 蜃気楼の高速部隊', islandId:'mirage_oasis', reward:{coins:1300,gems:18,xp:650},
+    lines:[['ヴェクター','蜃気楼の向こうにスピーダー部隊。幻に惑わされるな。'],['フロスティ','速い敵は減速で捕まえる。任せて。'],['ブラスト','オアシスを守って、次は氷の島だ！']] },
+];
+const STORY_MAP = Object.fromEntries(STORY_CHAPTERS.map(c => [c.id, c]));
+
 const DIFFICULTIES = [
   { id: 'easy', name: 'Easy', hpMul: 0.6, rewardMul: 1, waves: 15 },
   { id: 'medium', name: 'Medium', hpMul: 1.4, rewardMul: 1.8, waves: 25 },
@@ -140,13 +234,21 @@ const LOGIN_BONUS_TABLE = [
   { day: 7, coins: 0, gems: 25 },
 ];
 const SKINS = [
-  { id: 'skin_default', name: 'ミッドナイト', icon: '🌑', color: '#37474f', price: 0 },
-  { id: 'skin_sakura', name: 'クリムゾン', icon: '🩸', color: '#d32f2f', price: 300 },
-  { id: 'skin_sky', name: 'サイバーブルー', icon: '🔷', color: '#00b0ff', price: 300 },
-  { id: 'skin_mint', name: 'ヴェノム', icon: '☣️', color: '#00c853', price: 400 },
-  { id: 'skin_grape', name: 'ヴァイオレット', icon: '🔮', color: '#7c4dff', price: 500 },
-  { id: 'skin_gold', name: 'ゴールドアーマー', icon: '🏆', color: '#ffb300', price: 1000 },
-  { id: 'skin_rainbow', name: 'プリズム', icon: '💠', color: '#ff4081', price: 1500 },
+  { id: 'skin_default', name: 'ミッドナイト', icon: 'moon', color: '#37474f', price: 0 },
+  { id: 'skin_sakura', name: 'クリムゾン', icon: 'drop', color: '#d32f2f', price: 300 },
+  { id: 'skin_sky', name: 'サイバーブルー', icon: 'diamond', color: '#00b0ff', price: 300 },
+  { id: 'skin_mint', name: 'ヴェノム', icon: 'venom', color: '#00c853', price: 400 },
+  { id: 'skin_grape', name: 'ヴァイオレット', icon: 'orb', color: '#7c4dff', price: 500 },
+  { id: 'skin_gold', name: 'ゴールドアーマー', icon: 'trophy', color: '#ffb300', price: 1000 },
+  { id: 'skin_rainbow', name: 'プリズム', icon: 'prism', color: '#ff4081', price: 1500 },
+  /* Stage 6: 新スキン（色違い＋名前、コイン購入。stage6印はフラグOFF時に購入/表示を止める） */
+  { id: 'skin_emerald', name: 'エメラルド', icon: 'diamond', color: '#10b981', price: 600, stage6: true },
+  { id: 'skin_sunset', name: 'サンセット', icon: 'drop', color: '#f97316', price: 600, stage6: true },
+  { id: 'skin_rose', name: 'ネオンローズ', icon: 'orb', color: '#f472b6', price: 700, stage6: true },
+  { id: 'skin_glacier', name: 'グレイシャーブルー', icon: 'prism', color: '#7dd3fc', price: 800, stage6: true },
+  { id: 'skin_obsidian', name: 'オブシディアン', icon: 'moon', color: '#475569', price: 800, stage6: true },
+  /* Stage 10: アリーナ・マスター到達報酬の限定スキン（購入不可、arenaOnly） */
+  { id: 'skin_arena_master', name: 'アリーナ・マスター', icon: 'crown', color: '#f472b6', price: 0, arenaOnly: true },
 ];
 const QUESTS = [
   { id: 'd_wave3', kind: 'daily', name: 'デイリー: Waveを3回クリア', stat: 'd_waves', target: 3, coins: 80, gems: 0, xp: 40 },
@@ -164,11 +266,27 @@ const QUESTS = [
   { id: 'm_units6', kind: 'main', name: 'ユニットを6種類集める', stat: 'units', target: 6, coins: 400, gems: 20, xp: 200 },
 ];
 const ACHS = [
-  { id: 'a_first', name: '🎖️ 初陣（初プレイ）', stat: 'games', target: 1, coins: 50, gems: 0 },
-  { id: 'a_boss', name: '💀 タイタン討伐者（Wave10到達）', stat: 'bestWave', target: 10, coins: 200, gems: 5 },
-  { id: 'a_kill1k', name: '🌌 ヴォイド・ハンター（1000体撃破）', stat: 'kills', target: 1000, coins: 600, gems: 15 },
-  { id: 'a_collect', name: '🃏 コレクター（ユニット20種）', stat: 'units', target: 20, coins: 1000, gems: 30 },
-  { id: 'a_lv10', name: '⭐ コマンダー（Lv10到達）', stat: 'level', target: 10, coins: 500, gems: 10 },
+  { id: 'a_first', name: '初陣（初プレイ）', icon: 'medal', stat: 'games', target: 1, coins: 50, gems: 0 },
+  { id: 'a_boss', name: 'タイタン討伐者（Wave10到達）', icon: 'skull', stat: 'bestWave', target: 10, coins: 200, gems: 5 },
+  { id: 'a_kill1k', name: 'ヴォイド・ハンター（1000体撃破）', icon: 'orb', stat: 'kills', target: 1000, coins: 600, gems: 15 },
+  { id: 'a_collect', name: 'コレクター（ユニット20種）', icon: 'card', stat: 'units', target: 20, coins: 1000, gems: 30 },
+  { id: 'a_lv10', name: 'コマンダー（Lv10到達）', icon: 'star', stat: 'level', target: 10, coins: 500, gems: 10 },
+  /* Stage 7: 実績追加（既存IDは不変・追加のみ） */
+  { id: 'a_wave20', name: '深淵への挑戦者（Wave20到達）', icon: 'skull', stat: 'bestWave', target: 20, coins: 1200, gems: 25 },
+  { id: 'a_wave30', name: '要塞の伝説（Wave30到達）', icon: 'crown', stat: 'bestWave', target: 30, coins: 3000, gems: 60 },
+  { id: 'a_kill5k', name: 'ヴォイド・スレイヤー（5000体撃破）', icon: 'orb', stat: 'kills', target: 5000, coins: 2500, gems: 50 },
+  { id: 'a_coop10', name: '頼れる相棒（協力10回）', icon: 'medal', stat: 'coop', target: 10, coins: 800, gems: 20 },
+  { id: 'a_dungeon1', name: 'ダンジョン踏破（初クリア）', icon: 'gift', stat: 'dungeonClears', target: 1, coins: 600, gems: 15 },
+  { id: 'a_dungeon10', name: '宝箱ハンター（ダンジョン10回クリア）', icon: 'gift', stat: 'dungeonClears', target: 10, coins: 2000, gems: 40 },
+  { id: 'a_islands6', name: '島巡りの旅人（6島制圧）', icon: 'diamond', stat: 'islands', target: 6, coins: 1500, gems: 30 },
+  { id: 'a_islands12', name: 'ネオン海の覇者（12島制圧）', icon: 'crown', stat: 'islands', target: 12, coins: 5000, gems: 100 },
+  { id: 'a_story4', name: '物語の目撃者（ストーリー4章クリア）', icon: 'card', stat: 'story', target: 4, coins: 1200, gems: 25 },
+  { id: 'a_login7', name: '皆勤の守護者（連続ログイン7日）', icon: 'star', stat: 'loginBest', target: 7, coins: 700, gems: 20 },
+  { id: 'a_login30', name: '不動の要塞（連続ログイン30日）', icon: 'trophy', stat: 'loginBest', target: 30, coins: 3000, gems: 80 },
+  { id: 'a_collect38', name: '図鑑コンプリート（全38種）', icon: 'trophy', stat: 'units', target: 38, coins: 8000, gems: 150 },
+  { id: 'a_gacha100', name: '召喚の達人（ガチャ累計100回）', icon: 'prism', stat: 'gacha', target: 100, coins: 1500, gems: 30 },
+  { id: 'a_lv20', name: 'グランド・コマンダー（Lv20到達）', icon: 'crown', stat: 'level', target: 20, coins: 3000, gems: 60 },
+  { id: 'a_season1000', name: 'シーズンの星（シーズンポイント累計1000）', icon: 'star', stat: 'seasonLifetime', target: 1000, coins: 1500, gems: 35 },
 ];
 const BP_TIERS = Array.from({ length: 10 }, (_, i) => {
   const tier = i + 1;
@@ -185,6 +303,7 @@ const MODES=[
  {id:'raid',name:'レイド',desc:'巨大ボスを全員で討伐'},
  {id:'pvp',name:'ランク対戦',desc:'同じ部屋で撃破/Waveを競うスコア対戦'},
  {id:'legacy',name:'レガシー',desc:'旧仕様風・報酬控えめ/敵弱め'},
+ {id:'dungeon',name:'協力ダンジョン',desc:'島専用・全5Wave。宝箱/罠/隠し部屋と島ボス'},
 ];
 const MODE_MAP=Object.fromEntries(MODES.map(m=>[m.id,m]));
 const TRAITS=[
@@ -197,35 +316,52 @@ const TRAITS=[
  {id:'none',name:'なし',desc:'特性なし',atk:1,rate:1,range:1,weight:4},
 ];
 const TRAIT_MAP=Object.fromEntries(TRAITS.map(t=>[t.id,t]));
+/* Stage 6: 特性厳選。ロック再ロールは高コストの代わりに現在より下がらない */
+const TRAIT_RANK={none:0,power:1,rapid:1,sniper:1,greedy:1,berserk:2,unique:3};
+const TRAIT_REROLL={cost:10,lockCost:25};
+function traitProbabilities(){
+  const total=TRAITS.reduce((s,t)=>s+t.weight,0);
+  return TRAITS.map(t=>({id:t.id,name:t.name,desc:t.desc,weight:t.weight,pct:Math.round(t.weight/total*1000)/10}));
+}
 // ===== 装備（TTD系: 武器/防具/アクセサリー、キャラ毎に3スロット）=====
 const EQUIP_SLOTS=['weapon','armor','accessory'];
 const EQUIP_SLOT_LABEL={weapon:'武器',armor:'防具',accessory:'アクセサリー'};
 const EQUIP_DEFS=[
- {id:'neon_blade',name:'ネオンブレード',slot:'weapon',rarity:'common',icon:'🗡️',color:'#9e9e9e',stats:{atk:0.06}},
- {id:'plasma_rifle',name:'プラズマライフル',slot:'weapon',rarity:'uncommon',icon:'🔫',color:'#66bb6a',stats:{atk:0.10,range:0.05}},
- {id:'rail_lance',name:'レールランス',slot:'weapon',rarity:'rare',icon:'🔱',color:'#42a5f5',stats:{atk:0.16}},
- {id:'void_scythe',name:'ヴォイドサイズ',slot:'weapon',rarity:'epic',icon:'🌙',color:'#ab47bc',stats:{atk:0.24,rate:-0.05}},
- {id:'dragon_cannon',name:'ドラゴンキャノン',slot:'weapon',rarity:'legend',icon:'🐲',color:'#ffb300',stats:{atk:0.38}},
- {id:'starfall_guitar',name:'スターフォールギター',slot:'weapon',rarity:'mythic',icon:'🎸',color:'#ef5350',stats:{atk:0.55,range:0.10}},
- {id:'scrap_plate',name:'スクラッププレート',slot:'armor',rarity:'common',icon:'🛡️',color:'#9e9e9e',stats:{hp:0.10}},
- {id:'neon_armor',name:'ネオンアーマー',slot:'armor',rarity:'uncommon',icon:'🦺',color:'#66bb6a',stats:{hp:0.18}},
- {id:'aegis_shield',name:'イージスシールド',slot:'armor',rarity:'rare',icon:'🔰',color:'#42a5f5',stats:{hp:0.30}},
- {id:'titan_mail',name:'タイタンメイル',slot:'armor',rarity:'epic',icon:'🏰',color:'#ab47bc',stats:{hp:0.45}},
- {id:'prism_armor',name:'プリズムアーマー',slot:'armor',rarity:'legend',icon:'💠',color:'#ffb300',stats:{hp:0.70,atk:0.10}},
- {id:'lucky_charm',name:'ラッキーチャーム',slot:'accessory',rarity:'common',icon:'🍀',color:'#9e9e9e',stats:{reward:0.10,farm:0.10}},
- {id:'swift_boots',name:'スイフトブーツ',slot:'accessory',rarity:'uncommon',icon:'👢',color:'#66bb6a',stats:{rate:-0.08}},
- {id:'scope_lens',name:'スコープレンズ',slot:'accessory',rarity:'rare',icon:'🔭',color:'#42a5f5',stats:{range:0.15}},
- {id:'greed_ring',name:'グリードリング',slot:'accessory',rarity:'epic',icon:'💍',color:'#ab47bc',stats:{reward:0.25,farm:0.20}},
- {id:'chrono_core',name:'クロノコア',slot:'accessory',rarity:'legend',icon:'⏳',color:'#ffb300',stats:{rate:-0.15,atk:0.10}},
- {id:'void_crown',name:'ヴォイドクラウン',slot:'accessory',rarity:'mythic',icon:'👑',color:'#ef5350',stats:{atk:0.25,reward:0.20}},
+ {id:'neon_blade',name:'ネオンブレード',slot:'weapon',set:'neon',rarity:'common',icon:'blade',color:'#9e9e9e',stats:{atk:0.06}},
+ {id:'plasma_rifle',name:'プラズマライフル',slot:'weapon',set:'plasma',rarity:'uncommon',icon:'rifle',color:'#66bb6a',stats:{atk:0.10,range:0.05}},
+ {id:'rail_lance',name:'レールランス',slot:'weapon',set:'aegis',rarity:'rare',icon:'lance',color:'#42a5f5',stats:{atk:0.16}},
+ {id:'void_scythe',name:'ヴォイドサイズ',slot:'weapon',set:'void',rarity:'epic',icon:'scythe',color:'#ab47bc',stats:{atk:0.24,rate:-0.05}},
+ {id:'dragon_cannon',name:'ドラゴンキャノン',slot:'weapon',set:'prism',rarity:'legend',icon:'cannon',color:'#ffb300',stats:{atk:0.38}},
+ {id:'starfall_guitar',name:'スターフォールギター',slot:'weapon',set:'starfall',rarity:'mythic',icon:'guitar',color:'#ef5350',stats:{atk:0.55,range:0.10}},
+ {id:'scrap_plate',name:'スクラッププレート',slot:'armor',set:'plasma',rarity:'common',icon:'shield',color:'#9e9e9e',stats:{hp:0.10}},
+ {id:'neon_armor',name:'ネオンアーマー',slot:'armor',set:'neon',rarity:'uncommon',icon:'armor',color:'#66bb6a',stats:{hp:0.18}},
+ {id:'aegis_shield',name:'イージスシールド',slot:'armor',set:'aegis',rarity:'rare',icon:'aegis',color:'#42a5f5',stats:{hp:0.30}},
+ {id:'titan_mail',name:'タイタンメイル',slot:'armor',set:'void',rarity:'epic',icon:'mail',color:'#ab47bc',stats:{hp:0.45}},
+ {id:'prism_armor',name:'プリズムアーマー',slot:'armor',set:'prism',rarity:'legend',icon:'prism',color:'#ffb300',stats:{hp:0.70,atk:0.10}},
+ {id:'lucky_charm',name:'ラッキーチャーム',slot:'accessory',set:'plasma',rarity:'common',icon:'clover',color:'#9e9e9e',stats:{reward:0.10,farm:0.10}},
+ {id:'swift_boots',name:'スイフトブーツ',slot:'accessory',set:'neon',rarity:'uncommon',icon:'boots',color:'#66bb6a',stats:{rate:-0.08}},
+ {id:'scope_lens',name:'スコープレンズ',slot:'accessory',set:'aegis',rarity:'rare',icon:'scope',color:'#42a5f5',stats:{range:0.15}},
+ {id:'greed_ring',name:'グリードリング',slot:'accessory',set:'void',rarity:'epic',icon:'ring',color:'#ab47bc',stats:{reward:0.25,farm:0.20}},
+ {id:'chrono_core',name:'クロノコア',slot:'accessory',set:'prism',rarity:'legend',icon:'hourglass',color:'#ffb300',stats:{rate:-0.15,atk:0.10}},
+ {id:'void_crown',name:'ヴォイドクラウン',slot:'accessory',set:'starfall',rarity:'mythic',icon:'crown',color:'#ef5350',stats:{atk:0.25,reward:0.20}},
 ];
 const EQUIP_MAP=Object.fromEntries(EQUIP_DEFS.map(d=>[d.id,d]));
+/* Stage 6: 装備セット効果。同系統を2/3点揃えると追加ボーナス（3点は2点分に加算）。
+ * サーバー計算が正（equipBonus）。既存装備の基礎性能は下げない上方互換。 */
+const EQUIP_SETS={
+  neon:{id:'neon',name:'ネオンセット',pieces:3,bonus2:{atk:0.08,rate:-0.05},bonus3:{atk:0.12,reward:0.10}},
+  plasma:{id:'plasma',name:'プラズマセット',pieces:3,bonus2:{hp:0.15,farm:0.10},bonus3:{hp:0.20,atk:0.08}},
+  aegis:{id:'aegis',name:'イージスセット',pieces:3,bonus2:{hp:0.18,range:0.08},bonus3:{hp:0.25,atk:0.10}},
+  void:{id:'void',name:'ヴォイドセット',pieces:3,bonus2:{atk:0.12,reward:0.10},bonus3:{atk:0.18,rate:-0.08}},
+  prism:{id:'prism',name:'プリズムセット',pieces:3,bonus2:{atk:0.10,hp:0.15},bonus3:{atk:0.15,range:0.10,reward:0.10}},
+  starfall:{id:'starfall',name:'スターフォールセット',pieces:2,bonus2:{atk:0.20,reward:0.15},bonus3:null},
+};
 const EQUIP_GACHA={cost:300,tenCost:2700,pityAt:30,rates:{common:40,uncommon:30,rare:18,epic:8,legend:3,mythic:1}};
 const EQUIP_DISMANTLE={common:2,uncommon:5,rare:12,epic:25,legend:60,mythic:150};
 const EQUIP_MAX_LV=10;
 function equipScaledStats(def,lv){const m=1+0.25*((lv||1)-1);const o={};for(const[k,v]of Object.entries(def.stats||{}))o[k]=v*m;return o;}
 function equipBonus(a,unitId){
-  const out={atk:0,hp:0,range:0,rate:0,farm:0,reward:0,list:[]};
+  const out={atk:0,hp:0,range:0,rate:0,farm:0,reward:0,list:[],sets:[],setBonus:{}};
   const eq=a&&a.equipment;if(!eq)return out;
   const slots=(eq.equipped||{})[unitId]||{};
   for(const slot of EQUIP_SLOTS){
@@ -233,7 +369,24 @@ function equipBonus(a,unitId){
     const def=EQUIP_MAP[item.defId];if(!def||def.slot!==slot)continue;
     const st=equipScaledStats(def,item.lv);
     for(const k of Object.keys(out))if(k!=='list'&&st[k])out[k]+=st[k];
-    out.list.push({slot,uid,defId:def.id,name:def.name,rarity:def.rarity,icon:def.icon,color:def.color,lv:item.lv||1,stats:st});
+    out.list.push({slot,uid,defId:def.id,name:def.name,rarity:def.rarity,icon:def.icon,color:def.color,lv:item.lv||1,stats:st,set:def.set||null});
+  }
+  /* Stage 6: セット効果（フラグOFF時は無効化できる） */
+  if (FLAGS.growth) {
+    const counts={};
+    for (const e of out.list) if (e.set && EQUIP_SETS[e.set]) counts[e.set]=(counts[e.set]||0)+1;
+    for (const [setId,count] of Object.entries(counts)) {
+      const def=EQUIP_SETS[setId];
+      const tiers=[];
+      if (count>=2 && def.bonus2) tiers.push(2);
+      if (count>=3 && def.bonus3) tiers.push(3);
+      for (const tier of tiers) {
+        const bonus=tier===2?def.bonus2:def.bonus3;
+        for (const [k,v] of Object.entries(bonus)) { out[k]=(out[k]||0)+v; out.setBonus[k]=(out.setBonus[k]||0)+v; }
+      }
+      out.sets.push({id:setId,name:def.name,count,pieces:def.pieces,activeTiers:tiers,
+        bonus2:def.bonus2,bonus3:def.bonus3});
+    }
   }
   return out;
 }
@@ -251,7 +404,7 @@ const CODES={
  WEEKEND:{coins:1000,msg:'週末ボーナス'},
  XMAS2026:{ginger:20,gems:10,msg:'クリスマス記念'},
 };
-const COLLECTION_REWARDS=[{count:5,coins:300,gems:5},{count:10,coins:600,gems:10},{count:15,coins:1000,gems:20},{count:20,coins:1500,gems:30},{count:28,coins:3000,gems:50},{count:37,coins:5000,gems:100}];
+const COLLECTION_REWARDS=[{count:5,coins:300,gems:5},{count:10,coins:600,gems:10},{count:15,coins:1000,gems:20},{count:20,coins:1500,gems:30},{count:28,coins:3000,gems:50},{count:37,coins:5000,gems:100},{count:38,coins:10000,gems:200}];
 const BEGINNER=[{id:'b1',name:'初バトル',stat:'games',target:1,coins:200,gems:5},{id:'b2',name:'Wave5到達',stat:'bestWave',target:5,coins:300,gems:5},{id:'b3',name:'ガチャ5回',stat:'gacha',target:5,coins:300,gems:10},{id:'b4',name:'ユニット5種',stat:'units',target:5,coins:500,gems:10}];
 function challengeMod(){const d=Math.floor(Date.now()/86400000)%3;return [{id:'fast',name:'敵速度+30%・報酬+50%',speed:1.3,hp:1,reward:1.5},{id:'tough',name:'敵HP+50%・報酬+80%',speed:1,hp:1.5,reward:1.8},{id:'rich',name:'敵弱め・報酬2倍',speed:0.9,hp:0.8,reward:2}][d];}
 const OLD_UNIT_MAP = {
@@ -259,25 +412,298 @@ const OLD_UNIT_MAP = {
   spk: 'blast', spk_rock: 'quake', spk_party: 'nova', spk_legend: 'galaxia',
   tv: 'cryo', tv_4k: 'blizzard', tv_holo: 'arctica', tv_legend: 'glacier',
 };
+/* Stage 6: 進化は3段階目まで（既存evo0-2の性能は不変、IIIは上方互換） */
+const EVOLUTION={maxEvo:3,requiredLv:10,costs:[50,120,260],names:['通常','進化I','進化II','進化III']};
 function unitStats(def, lv, evo) {
   const mul = (1 + 0.12 * ((lv || 1) - 1)) * (1 + 0.35 * (evo || 0));
   return { atk: Math.round(def.atk * mul), hp: Math.round(def.hp * mul) };
 }
-function pickupNow() {
+function pickupNow(now) {
+  now = now || Date.now();
   const pool = Object.values(UNITS).filter(u => ['legend', 'mythic', 'godly'].includes(u.rarity));
-  const hour = Math.floor(Date.now() / 3600000);
-  return { unitId: pool[hour % pool.length].id, endsAt: (hour + 1) * 3600000 };
+  const hour = Math.floor(now / 3600000);
+  const unit = pool[hour % pool.length];
+  /* Stage 11: ピックアップ対象・ウェイト・実確率を明示する。
+   * 確率 = レアリティ排出率 x ウェイト/(ウェイト+同レアリティ他ユニット数) */
+  const weight = eventEffects(now).pickupWeight;
+  const sameRarity = Object.values(UNITS).filter(u => u.rarity === unit.rarity).length;
+  const chancePct = Math.round(GACHA_RATES[unit.rarity] * weight / (weight + sameRarity - 1) * 1000) / 1000;
+  return { unitId: unit.id, rarity: unit.rarity, endsAt: (hour + 1) * 3600000,
+    weight, chancePct, fever: weight > 3 };
 }
-function catalogPayload() {
+/* ===== Stage 7: シーズン / イベントカレンダー / 称号 / 習慣系 =====
+ * 全てサーバー時刻（JST）で自動判定。課金前提にしない（ゲーム内通貨のみ）。
+ * シーズン切替でリセットされるのはシーズンポイント・報酬受取・ランキングのみ。
+ * キャラ/装備/通貨は一切リセットしない。過去シーズンは履歴として保持する。 */
+const JST_MS = 9 * 3600000, DAY_MS = 86400000;
+function jstParts(now) {
+  const d = new Date((now || Date.now()) + JST_MS);
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(),
+    dow: d.getUTCDay(), h: d.getUTCHours(), min: d.getUTCMinutes() };
+}
+function jstTime(y, m, d, h) { return Date.UTC(y, m - 1, d, h || 0) - JST_MS; }
+function jstDateMs(now) { const p = jstParts(now); return jstTime(p.y, p.m, p.d); }
+
+const SEASON_LEN_MS = 56 * DAY_MS; // 8週間
+const SEASON_EPOCH = jstTime(2026, 10, 26); // 月曜0時JST起点
+const SEASON_NAMES = ['ネオンの夜明け', '結晶の嵐', '紅蓮の咆哮', '氷結の王冠', 'ヴォイドの深淵', 'クロノスの環'];
+const SEASON_REWARDS = [
+  { tier: 1, points: 30, coins: 300, gems: 0, shards: 0 },
+  { tier: 2, points: 150, coins: 600, gems: 5, shards: 10 },
+  { tier: 3, points: 400, coins: 1000, gems: 10, shards: 20 },
+  { tier: 4, points: 800, coins: 1600, gems: 15, shards: 35 },
+  { tier: 5, points: 1400, coins: 2400, gems: 25, shards: 55 },
+  { tier: 6, points: 2200, coins: 3400, gems: 35, shards: 80 },
+  { tier: 7, points: 3200, coins: 4800, gems: 50, shards: 110 },
+  { tier: 8, points: 4500, coins: 6500, gems: 70, shards: 150 },
+  { tier: 9, points: 6000, coins: 9000, gems: 100, shards: 200 },
+  { tier: 10, points: 8000, coins: 14000, gems: 160, shards: 300 },
+];
+function seasonInfo(now) {
+  now = now || Date.now();
+  let idx = Math.floor((now - SEASON_EPOCH) / SEASON_LEN_MS);
+  if (idx < 0) idx = 0;
+  const startsAt = SEASON_EPOCH + idx * SEASON_LEN_MS;
+  const endsAt = startsAt + SEASON_LEN_MS;
+  return { no: idx + 1, name: SEASON_NAMES[idx % SEASON_NAMES.length],
+    startsAt, endsAt, lenDays: 56,
+    daysLeft: Math.max(0, Math.ceil((endsAt - now) / DAY_MS)),
+    msLeft: Math.max(0, endsAt - now), serverNow: now };
+}
+function ensureSeasonData(a, now) {
+  const info = seasonInfo(now);
+  if (!a.season || typeof a.season !== 'object')
+    a.season = { no: info.no, points: 0, claimed: [], history: [], lifetimePoints: 0 };
+  const s = a.season;
+  if (typeof s.no !== 'number') s.no = info.no;
+  if (typeof s.points !== 'number') s.points = 0;
+  if (!Array.isArray(s.claimed)) s.claimed = [];
+  if (!Array.isArray(s.history)) s.history = [];
+  if (typeof s.lifetimePoints !== 'number') s.lifetimePoints = s.points;
+  if (s.no < info.no) {
+    /* シーズン切替: 履歴へ退避してポイント/受取だけリセット（所持・通貨は不変） */
+    s.history.push({ no: s.no, points: s.points, claimed: [...s.claimed], endedAt: info.startsAt });
+    s.history = s.history.slice(-12);
+    s.no = info.no; s.points = 0; s.claimed = [];
+  }
+  return s;
+}
+function addSeasonPoints(a, pts, now) {
+  if (!a || !FLAGS.season || !(pts > 0)) return 0;
+  const s = ensureSeasonData(a, now);
+  const mul = eventEffects(now).seasonPointMul || 1;
+  const gained = Math.max(1, Math.round(pts * mul));
+  s.points += gained; s.lifetimePoints += gained;
+  return gained;
+}
+/* シーズン報酬の受取判定＋受取済み記録（通貨付与は呼び出し側が台帳経由で行う）。
+ * 二重受取はここで弾く（同一tierは1回だけ）。 */
+function claimSeasonRewardData(a, tier, now) {
+  if (!FLAGS.season) return { ok: false, error: 'シーズンは停止中だ' };
+  const s = ensureSeasonData(a, now);
+  const def = SEASON_REWARDS.find(r => r.tier === tier);
+  if (!def) return { ok: false, error: 'そのシーズン報酬は存在しない' };
+  if (s.claimed.includes(tier)) return { ok: false, error: '受取済みだ' };
+  if (s.points < def.points)
+    return { ok: false, error: 'シーズンポイントが足りない（あと' + (def.points - s.points) + 'pt）' };
+  s.claimed.push(tier);
+  return { ok: true, reward: { ...def }, seasonNo: s.no };
+}
+
+/* ---- イベント定義（サーバー時刻で自動開催/終了） ---- */
+const EVENT_DEFS = [
+  { id: 'weekend_coin', name: '週末コイン2倍', desc: '土日はバトル/クエストのコイン報酬が2倍', color: '#facc15' },
+  { id: 'pickup_fever', name: 'ピックアップフィーバー', desc: '毎日19〜22時はピックアップ排出ウェイト強化', color: '#f472b6' },
+  { id: 'limited_boss', name: '限定ボス出現', desc: '金曜18時〜日曜はボス撃破報酬1.5倍', color: '#fb7185' },
+  { id: 'xmas', name: 'クリスマスイベント', desc: 'クリスマス島・Xmas Box・Tokenが登場', color: '#ef4444' },
+  { id: 'newyear', name: 'ニューイヤーフェス', desc: '年末年始はXP報酬1.5倍', color: '#38bdf8' },
+  { id: 'season_finale', name: 'シーズンフィナーレ', desc: 'シーズン最終週はシーズンポイント2倍', color: '#a78bfa' },
+];
+const EVENT_DEF_MAP = Object.fromEntries(EVENT_DEFS.map(e => [e.id, e]));
+function eventOccurrences(now) {
+  now = now || Date.now();
+  const occ = [];
+  const push = (id, startsAt, endsAt, extra) => {
+    if (endsAt > now - DAY_MS && startsAt < now + 28 * DAY_MS)
+      occ.push({ id, name: EVENT_DEF_MAP[id].name, desc: EVENT_DEF_MAP[id].desc,
+        color: EVENT_DEF_MAP[id].color, startsAt, endsAt, ...(extra || {}) });
+  };
+  const today = jstDateMs(now), p = jstParts(now);
+  /* 週末コイン2倍: 土曜0時〜月曜0時 */
+  const satOffset = (6 - p.dow + 7) % 7;
+  for (const w of [-1, 0, 1, 2]) {
+    const start = today + (satOffset + w * 7) * DAY_MS;
+    push('weekend_coin', start, start + 2 * DAY_MS);
+  }
+  /* ピックアップフィーバー: 毎日19〜22時 */
+  for (let d = -1; d <= 7; d++) push('pickup_fever', today + d * DAY_MS + 19 * 3600000, today + d * DAY_MS + 22 * 3600000);
+  /* 限定ボス: 金曜18時〜月曜0時 */
+  const friOffset = (5 - p.dow + 7) % 7;
+  for (const w of [-1, 0, 1, 2]) {
+    const start = today + (friOffset + w * 7) * DAY_MS + 18 * 3600000;
+    push('limited_boss', start, today + (friOffset + w * 7 + 3) * DAY_MS);
+  }
+  /* クリスマス: 12/1〜1/6（XMAS_EVENT=1/0 は強制上書きで互換維持） */
+  if (XMAS_ENV === '1') push('xmas', now - DAY_MS, now + 30 * DAY_MS, { forced: true });
+  else if (XMAS_ENV !== '0') {
+    for (const y of [p.y - 1, p.y, p.y + 1]) push('xmas', jstTime(y, 12, 1), jstTime(y + 1, 1, 6));
+  }
+  /* ニューイヤー: 12/31〜1/8 */
+  for (const y of [p.y - 1, p.y, p.y + 1]) push('newyear', jstTime(y, 12, 31), jstTime(y + 1, 1, 8));
+  /* シーズンフィナーレ: 最終7日 */
+  const s0 = seasonInfo(now);
+  push('season_finale', s0.endsAt - 7 * DAY_MS, s0.endsAt);
+  push('season_finale', s0.endsAt + SEASON_LEN_MS - 7 * DAY_MS, s0.endsAt + SEASON_LEN_MS);
+  return occ.sort((a, b) => a.startsAt - b.startsAt);
+}
+function eventCalendar(now) {
+  now = now || Date.now();
+  if (!FLAGS.eventCalendar) return { serverNow: now, active: [], upcoming: [], effects: eventEffects(now) };
+  const list = eventOccurrences(now).map(o => ({
+    ...o,
+    status: now >= o.startsAt && now < o.endsAt ? 'active' : (now < o.startsAt ? 'upcoming' : 'ended'),
+    msLeft: Math.max(0, o.endsAt - now), msUntil: Math.max(0, o.startsAt - now),
+  })).filter(o => o.status !== 'ended');
+  const seenActive = new Set(), seenUp = new Set();
+  const active = list.filter(o => o.status === 'active' && !seenActive.has(o.id) && seenActive.add(o.id));
+  const upcoming = list.filter(o => o.status === 'upcoming' && !seenUp.has(o.id) && seenUp.add(o.id))
+    .slice(0, 8);
+  return { serverNow: now, active, upcoming, effects: eventEffects(now) };
+}
+function eventEffects(now) {
+  now = now || Date.now();
+  const fx = { coinMul: 1, xpMul: 1, pickupWeight: 3, bossRewardMul: 1, seasonPointMul: 1, xmas: false, activeIds: [] };
+  if (!FLAGS.eventCalendar) { fx.xmas = XMAS_ENV !== '0'; if (fx.xmas) fx.activeIds.push('xmas'); return fx; }
+  for (const o of eventOccurrences(now)) {
+    if (!(now >= o.startsAt && now < o.endsAt)) continue;
+    if (!fx.activeIds.includes(o.id)) fx.activeIds.push(o.id);
+    if (o.id === 'weekend_coin') fx.coinMul = Math.max(fx.coinMul, 2);
+    if (o.id === 'pickup_fever') fx.pickupWeight = Math.max(fx.pickupWeight, 6);
+    if (o.id === 'limited_boss') fx.bossRewardMul = Math.max(fx.bossRewardMul, 1.5);
+    if (o.id === 'xmas') fx.xmas = true;
+    if (o.id === 'newyear') fx.xpMul = Math.max(fx.xpMul, 1.5);
+    if (o.id === 'season_finale') fx.seasonPointMul = Math.max(fx.seasonPointMul, 2);
+  }
+  return fx;
+}
+function xmasActive(now) { return eventEffects(now).xmas; }
+
+/* ---- 称号（獲得条件を満たすと選んで名前横に表示できる） ---- */
+const TITLES = [
+  { id: 't_rookie', name: 'ルーキー・ディフェンダー', stat: 'level', target: 2, desc: 'Lv2到達' },
+  { id: 't_guardian', name: '要塞の守護者', stat: 'level', target: 5, desc: 'Lv5到達' },
+  { id: 't_veteran', name: 'ベテラン・コマンダー', stat: 'level', target: 10, desc: 'Lv10到達' },
+  { id: 't_legend_cmd', name: 'レジェンド・コマンダー', stat: 'level', target: 15, desc: 'Lv15到達' },
+  { id: 't_void_breaker', name: 'ヴォイドを砕く者', stat: 'bestWave', target: 20, desc: 'Wave20到達' },
+  { id: 't_fortress_legend', name: '要塞の伝説', stat: 'bestWave', target: 30, desc: 'Wave30到達' },
+  { id: 't_collector', name: 'コレクター', stat: 'units', target: 20, desc: 'ユニット20種所持' },
+  { id: 't_complete', name: '図鑑の覇者', stat: 'units', target: 38, desc: '図鑑コンプリート' },
+  { id: 't_coop', name: '頼れる相棒', stat: 'coop', target: 10, desc: '協力プレイ10回' },
+  { id: 't_dungeon', name: '宝箱ハンター', stat: 'dungeonClears', target: 10, desc: 'ダンジョン10回クリア' },
+  { id: 't_islands', name: 'ネオン海の覇者', stat: 'islands', target: 12, desc: '12島制圧' },
+  { id: 't_login', name: '不動の要塞', stat: 'loginBest', target: 30, desc: '連続ログイン30日' },
+  { id: 't_season', name: 'シーズンの星', stat: 'seasonLifetime', target: 1000, desc: 'シーズンポイント累計1000' },
+  { id: 't_season_king', name: 'シーズン王者', stat: 'seasonLifetime', target: 8000, desc: 'シーズンポイント累計8000' },
+  /* Stage 10: アリーナ称号（stat は profile.statValue の arenaRating/arenaWins） */
+  { id: 't_arena_diamond', name: 'アリーナの覇者', stat: 'arenaRating', target: 1500, desc: 'アリーナ・ダイヤモンド到達' },
+  { id: 't_arena_master', name: '闘技場の王', stat: 'arenaRating', target: 1750, desc: 'アリーナ・マスター到達' },
+  { id: 't_arena_100win', name: '百戦錬磨', stat: 'arenaWins', target: 100, desc: 'アリーナ100勝' },
+];
+const TITLE_MAP = Object.fromEntries(TITLES.map(t => [t.id, t]));
+
+/* ---- 習慣系: 連続ログイン節目 / 無料箱 / ランダムワールドイベント ---- */
+const LOGIN_MILESTONES = [
+  { days: 14, coins: 1500, gems: 20, shards: 0 },
+  { days: 30, coins: 3500, gems: 50, shards: 50 },
+  { days: 50, coins: 6000, gems: 80, shards: 100 },
+  { days: 100, coins: 15000, gems: 200, shards: 250 },
+  { days: 200, coins: 35000, gems: 400, shards: 500 },
+  { days: 365, coins: 80000, gems: 1000, shards: 1000 },
+];
+const FREE_BOX = { intervalMs: 4 * 3600000, label: '無料ボックス' };
+function freeBoxState(a, now) {
+  now = now || Date.now();
+  const last = (a && typeof a.freeBoxLast === 'number') ? a.freeBoxLast : 0;
+  const nextAt = last ? last + FREE_BOX.intervalMs : now;
+  return { ready: now >= nextAt, nextAt, msLeft: Math.max(0, nextAt - now), intervalMs: FREE_BOX.intervalMs };
+}
+function claimFreeBoxData(a, now, rng) {
+  if (!FLAGS.habits) return { ok: false, error: '無料ボックスは停止中だ' };
+  const st = freeBoxState(a, now);
+  if (!st.ready) return { ok: false, error: '無料ボックスはまだ開けられない', nextAt: st.nextAt, msLeft: st.msLeft };
+  const rand = typeof rng === 'function' ? rng : Math.random;
+  const r = rand();
+  const reward = r < 0.55 ? { coins: 150 + Math.floor(rand() * 250), gems: 0, shards: 5 + Math.floor(rand() * 10), label: '無料ボックス' }
+    : r < 0.85 ? { coins: 300 + Math.floor(rand() * 400), gems: 3 + Math.floor(rand() * 6), shards: 10 + Math.floor(rand() * 15), label: '銀の無料ボックス' }
+    : { coins: 700 + Math.floor(rand() * 700), gems: 12 + Math.floor(rand() * 14), shards: 25 + Math.floor(rand() * 30), label: '金の無料ボックス' };
+  a.freeBoxLast = now || Date.now();
+  return { ok: true, reward, nextAt: a.freeBoxLast + FREE_BOX.intervalMs };
+}
+/* ランダムワールドイベント: 3時間スロット内のランダムな20分間だけロビーにボーナス発生。
+ * スロット番号から決定的に導くので再起動しても同じ判定になる（サーバー判定）。 */
+const WORLD_EVENT = { slotMs: 3 * 3600000, durationMs: 20 * 60000 };
+function worldEventSlot(slot) {
+  const hash = (Math.imul(slot + 1, 2654435761) >>> 0);
+  const offsetMin = hash % 140;
+  const startsAt = slot * WORLD_EVENT.slotMs + offsetMin * 60000;
+  const tier = hash % 10;
+  const reward = tier < 6 ? { coins: 200, gems: 0, shards: 10, label: 'ネオンシャワー' }
+    : tier < 9 ? { coins: 450, gems: 5, shards: 20, label: 'ネオンシャワー・改' }
+    : { coins: 1000, gems: 20, shards: 50, label: 'レインボーネオンシャワー' };
+  return { slotId: 'we' + slot, startsAt, endsAt: startsAt + WORLD_EVENT.durationMs, reward };
+}
+function randomWorldEvent(now) {
+  now = now || Date.now();
+  const slot = Math.floor(now / WORLD_EVENT.slotMs);
+  const cur = worldEventSlot(slot), next = worldEventSlot(slot + 1);
+  const active = now >= cur.startsAt && now < cur.endsAt ? cur : null;
+  const upcoming = active ? next : (now < cur.startsAt ? cur : next);
+  return { active: active ? { ...active, msLeft: active.endsAt - now } : null,
+    next: { ...upcoming, msUntil: Math.max(0, upcoming.startsAt - now) }, serverNow: now };
+}
+function claimWorldEventData(a, now) {
+  if (!FLAGS.habits) return { ok: false, error: 'ワールドイベントは停止中だ' };
+  const ev = randomWorldEvent(now);
+  if (!ev.active) return { ok: false, error: '今はワールドイベントが発生していない', next: ev.next };
+  if (a.worldEventClaimed === ev.active.slotId) return { ok: false, error: '受取済みだ' };
+  a.worldEventClaimed = ev.active.slotId;
+  return { ok: true, reward: { ...ev.active.reward }, slotId: ev.active.slotId, endsAt: ev.active.endsAt };
+}
+function collectionInfo(a) {
+  const total = Object.keys(UNITS).length;
+  const owned = a && a.units ? Object.keys(a.units).filter(id => UNITS[id]).length : 0;
+  const claimed = (a && a.collectionClaimed) || [];
+  const nextReward = COLLECTION_REWARDS.find(r => !claimed.includes(r.count)) || null;
+  return { owned, total, pct: total ? Math.round(owned / total * 1000) / 10 : 0,
+    remaining: Math.max(0, total - owned), nextReward,
+    claimable: COLLECTION_REWARDS.some(r => owned >= r.count && !claimed.includes(r.count)) };
+}
+
+function catalogPayload(now) {
+  now = now || Date.now();
   return {
     name: 'NEON DEFENSE ―ネオン要塞―', release: RELEASE, protocolVersion: PROTOCOL_VERSION, flags: { ...FLAGS },
+    serverNow: now,
+    season: { ...seasonInfo(now), rewards: SEASON_REWARDS },
+    eventCalendar: eventCalendar(now), eventDefs: EVENT_DEFS,
+    titles: TITLES, loginMilestones: LOGIN_MILESTONES,
+    freeBox: { intervalMs: FREE_BOX.intervalMs, label: FREE_BOX.label },
+    worldEvent: randomWorldEvent(now),
     units: UNITS, rarities: RARITIES,
-    gacha: { cost: GACHA.cost, tenCost: GACHA.tenCost, rates: GACHA_RATES, pityAt: GACHA.pityAt, pickup: pickupNow() },
-    boxes: BOXES, stages: STAGES, islands: ISLANDS.map(i=>({...i, unlockText: islandUnlockText(i)})), difficulties: DIFFICULTIES,
-    loginBonusTable: LOGIN_BONUS_TABLE, xmasActive: XMAS_ACTIVE, skins: SKINS, modes: MODES, traits: TRAITS, collectionRewards: COLLECTION_REWARDS, beginner: BEGINNER, challenge: challengeMod(),
-    dupShards: DUP_SHARDS, equipment:{defs:EQUIP_DEFS,slots:EQUIP_SLOTS,slotLabels:EQUIP_SLOT_LABEL,gacha:EQUIP_GACHA,dismantle:EQUIP_DISMANTLE,maxLv:EQUIP_MAX_LV}, evolution: { maxEvo: 2, requiredLv: 10, costs: [50, 120] },
+    gacha: { cost: GACHA.cost, tenCost: GACHA.tenCost, rates: GACHA_RATES, pityAt: GACHA.pityAt, pickup: pickupNow(now),
+      exchangePrices: life.EXCHANGE_PRICES, exchangeExcluded: life.EXCHANGE_EXCLUDED },
+    boxes: Object.fromEntries(Object.entries(BOXES).map(([id, b]) => [id,
+      b.limited ? { ...b, ...life.limitedBoxState(id, now) } : b])),
+    limitedBox: life.limitedBoxWindow(now),
+    furniture: life.FURNITURE, homeGrid: life.HOME_GRID,
+    pets: life.PETS, petStages: life.PET_STAGES, petFeed: life.PET_FEED,
+    minigames: life.MINIGAMES, minigameDailyPointCap: life.MINIGAME_DAILY_POINT_CAP,
+    youtube: { channelName: 'じーえす', url: 'https://www.youtube.com/channel/UCXPVcW5ryzohXuyJLUmUzOA' }, stages: STAGES, islands: ISLANDS.map(i=>({...i, unlockText: islandUnlockText(i), boss: islandBoss(i.id)})), storyChapters: STORY_CHAPTERS, difficulties: DIFFICULTIES,
+    islandBosses: ISLAND_BOSSES, dungeon: DUNGEON,
+    loginBonusTable: LOGIN_BONUS_TABLE, xmasActive: xmasActive(now), skins: SKINS, modes: MODES, traits: TRAITS, collectionRewards: COLLECTION_REWARDS, beginner: BEGINNER, challenge: challengeMod(),
+    dupShards: DUP_SHARDS, equipment:{defs:EQUIP_DEFS,slots:EQUIP_SLOTS,slotLabels:EQUIP_SLOT_LABEL,gacha:EQUIP_GACHA,dismantle:EQUIP_DISMANTLE,maxLv:EQUIP_MAX_LV,sets:EQUIP_SETS}, evolution: EVOLUTION, traitReroll: TRAIT_REROLL, traitProbabilities: traitProbabilities(),
     unitStatsFormula: 'atk=round(base*(1+0.12*(lv-1))*(1+0.35*evo)), hp=round(baseHp*(1+0.12*(lv-1))*(1+0.35*evo))',
   };
 }
 
-module.exports = { XMAS_ACTIVE, RARITIES, RARITY_HP, DUP_SHARDS, UNIT_ROWS, PLACE_LIMITS, UNITS, STARTERS, GACHA_RATES, GACHA, BOXES, STAGES, STAGE_MAP, ISLANDS, ISLAND_MAP, prevIsland, islandUnlocked, islandUnlockText, DIFFICULTIES, DIFF_MAP, LOGIN_BONUS_TABLE, SKINS, QUESTS, ACHS, BP_TIERS, MODES, MODE_MAP, TRAITS, TRAIT_MAP, EQUIP_SLOTS, EQUIP_SLOT_LABEL, EQUIP_DEFS, EQUIP_MAP, EQUIP_GACHA, EQUIP_DISMANTLE, EQUIP_MAX_LV, equipScaledStats, equipBonus, grantEquip, CODES, COLLECTION_REWARDS, BEGINNER, challengeMod, OLD_UNIT_MAP, unitStats, pickupNow, catalogPayload };
+module.exports = { XMAS_ACTIVE, XMAS_ENV, xmasActive, SEASON_LEN_MS, SEASON_EPOCH, SEASON_REWARDS, seasonInfo, ensureSeasonData, addSeasonPoints, claimSeasonRewardData, EVENT_DEFS, EVENT_DEF_MAP, eventOccurrences, eventCalendar, eventEffects, TITLES, TITLE_MAP, LOGIN_MILESTONES, FREE_BOX, freeBoxState, claimFreeBoxData, WORLD_EVENT, worldEventSlot, randomWorldEvent, claimWorldEventData, collectionInfo, jstParts, jstTime, UNIT_LINES, ISLAND_BOSSES, ISLAND_BOSS_MAP, islandBoss, DUNGEON, rollDungeonChest, dungeonEventForWave, TRAIT_RANK, TRAIT_REROLL, traitProbabilities, EQUIP_SETS, EVOLUTION, RARITIES, RARITY_HP, DUP_SHARDS, UNIT_ROWS, PLACE_LIMITS, UNITS, STARTERS, GACHA_RATES, GACHA, BOXES, STAGES, STAGE_MAP, ISLANDS, ISLAND_MAP, STORY_CHAPTERS, STORY_MAP, prevIsland, islandUnlocked, islandUnlockText, DIFFICULTIES, DIFF_MAP, LOGIN_BONUS_TABLE, SKINS, QUESTS, ACHS, BP_TIERS, MODES, MODE_MAP, TRAITS, TRAIT_MAP, EQUIP_SLOTS, EQUIP_SLOT_LABEL, EQUIP_DEFS, EQUIP_MAP, EQUIP_GACHA, EQUIP_DISMANTLE, EQUIP_MAX_LV, equipScaledStats, equipBonus, grantEquip, CODES, COLLECTION_REWARDS, BEGINNER, challengeMod, OLD_UNIT_MAP, unitStats, pickupNow, catalogPayload };

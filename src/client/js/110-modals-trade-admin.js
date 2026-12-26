@@ -33,29 +33,87 @@ function showInvite(fromName,roomCode){
 
 /* ---- gacha / box pull ---- */
 let pulling=false;
+function rarityRank(key){
+  const order=Object.keys(rarities());
+  const i=order.indexOf(key);
+  return i<0?0:i;
+}
+function bestResultRarity(results){
+  let best=null,bestRank=-1;
+  (results||[]).forEach(r=>{
+    const rank=rarityRank(r.rarity);
+    if(rank>bestRank){bestRank=rank;best=r.rarity;}
+  });
+  return {rarity:best,rank:bestRank};
+}
 function doPull(event,payload){
   if(pulling)return;
   pulling=true;
   closeModal();
   const div=document.createElement('div');
   div.className='overlay';div.id='gachaOverlay';
-  div.innerHTML='<div id="gachaGate">◎</div>'+
-    '<div style="font-weight:900;letter-spacing:.2em;color:#a5f3fc">召喚中…</div>';
+  const g=(S.catalog&&S.catalog.gacha)||{};
+  const pity=(S.profile&&S.profile.pity)||0,pityAt=g.pityAt||50;
+  div.innerHTML='<div id="gachaGate"><span class="gateCore">◎</span></div>'+
+    '<div id="gachaPullLabel" style="font-weight:900;letter-spacing:.2em;color:#a5f3fc">召喚中…</div>'+
+    (event==='pullGacha'
+      ?'<div class="pityBox gachaPity"><div class="pityHead"><span>天井カウンター</span>'+
+       '<b>あと '+Math.max(0,pityAt-pity)+' 回でLegend以上確定</b></div>'+
+       '<div class="pityTrack"><div class="pityFill" style="width:'+clamp(pity/pityAt*100,0,100)+'%"></div></div></div>'
+      :'');
   $('modalWrap').appendChild(div);
   SE.gacha();
   const started=Date.now();
   emitCb(event,payload).then(res=>{
-    const wait=Math.max(0,1100-(Date.now()-started));
+    const wait=Math.max(0,900-(Date.now()-started));
     setTimeout(()=>{
-      pulling=false;
       if(!res||res.ok===false){
-        closeModal();
+        pulling=false;closeModal();
         toast((res&&res.error)||'召喚に失敗しました');SE.error();
         return;
       }
       if(res.profile){S.profile=res.profile;updateProfileUI();}
-      showPullResults(res.results||[]);
-      if(S.panel)renderPanel(S.panel);
+      /* Stage 4 near-miss: gate light climbs rarity colors; an epic best
+         flashes legend-gold twice before settling (near miss), a legend+
+         best keeps escalating into the reveal. */
+      const results=res.results||[];
+      const best=bestResultRarity(results);
+      const order=Object.keys(rarities());
+      const legendRank=rarityRank('legend'),epicRank=rarityRank('epic');
+      const gate=$('gachaGate'),label=$('gachaPullLabel');
+      const setGate=(rarity,text)=>{
+        if(!gate)return;
+        const c=rarityInfo(rarity).color;
+        gate.style.borderColor=c;
+        gate.style.boxShadow='0 0 54px '+c+',inset 0 0 54px '+c;
+        gate.style.color=c;
+        if(text&&label){label.textContent=text;label.style.color=c;}
+      };
+      const finish=()=>{
+        pulling=false;
+        showPullResults(results);
+        if(S.panel)renderPanel(S.panel);
+      };
+      if(!fxOn()||!gate){finish();return;}
+      const steps=[];
+      for(let r=0;r<=Math.min(best.rank,legendRank);r++)steps.push(order[r]);
+      let delay=0;
+      steps.forEach((rarity,i)=>{
+        setTimeout(()=>{setGate(rarity,i===steps.length-1?'…！':'召喚中…');SE.tick();},delay);
+        delay+=170;
+      });
+      if(best.rank===epicRank){
+        /* near miss: legend color tease, then settle back to epic */
+        setTimeout(()=>{setGate('legend','Legend…!?');SE.nearMiss();},delay+120);
+        setTimeout(()=>{setGate('epic','ニアミス！ Epic確定');SE.tick();},delay+760);
+        setTimeout(finish,delay+1180);
+      }else if(best.rank>=legendRank){
+        setTimeout(()=>{setGate(best.rarity,'高レアリティ確定！');SE.nearMiss();
+          gate.classList.add('gateBurst');},delay+140);
+        setTimeout(finish,delay+820);
+      }else{
+        setTimeout(finish,delay+260);
+      }
     },wait);
   });
 }
@@ -67,7 +125,10 @@ function showPullResults(results){
   div.className='overlay';div.id='gachaOverlay';
   if(hasHigh)div.style.background='rgba(2,2,10,0.96)';
   const featuredUnit=results.find(r=>r.featured);
+  const g=(S.catalog&&S.catalog.gacha)||{};
+  const pity=(S.profile&&S.profile.pity)||0,pityAt=g.pityAt||50;
   let html='';
+  if(hasHigh)html+='<div class="gachaRays"></div>';
   if(featuredUnit){
     const u=unitOf(featuredUnit.unitId);
     html+='<div id="featuredBanner"> PICKUP '+(u?esc(u.name):'')+' </div>';
@@ -78,19 +139,33 @@ function showPullResults(results){
     const u=unitOf(r.unitId)||{name:r.unitId,rarity:r.rarity};
     const rarity=r.rarity||u.rarity;
     const ri=rarityInfo(rarity);
-    return '<div class="gcard '+rarityClass(rarity)+(r.featured?' featured':'')+'" '+
-      'style="'+rarityBorderStyle(rarity)+';animation-delay:'+(i*0.13)+'s">'+
+    return '<div class="gcard '+rarityClass(rarity)+(r.featured?' featured':'')+
+      (isHighRarity(rarity)?' gcardHigh':'')+'" '+
+      'style="'+rarityBorderStyle(rarity)+';animation-delay:'+(i*0.13)+'s;--rar:'+esc(ri.color)+'">'+
       (r.isNew?'<span class="new">NEW!</span>':'')+
       unitFaceHtml(u)+
       '<div class="nm">'+esc(u.name)+'</div>'+
       '<div class="small" style="color:'+esc(ri.color)+';font-weight:800">'+esc(ri.label)+'</div>'+
-      (r.shards?'<div>'+curHtml('shard',r.shards,true)+'</div>':'')+
+      (r.shards?'<div class="shardGain">'+CUR_SVG.shard+'<small>シャード</small><b data-shard="'+r.shards+'">+0</b></div>':'')+
+      (r.shiny?'<div class="small" style="color:#fde68a;font-weight:900">シャイニー</div>':'')+
       '</div>';
   }).join('')+'</div>'+
+  '<div class="pityBox gachaPity"><div class="pityHead"><span>天井カウンター</span>'+
+  '<b class="'+(pityAt-pity<=10?'pityNear':'')+'">あと '+Math.max(0,pityAt-pity)+' 回でLegend以上確定</b></div>'+
+  '<div class="pityTrack"><div class="pityFill" style="width:'+clamp(pity/pityAt*100,0,100)+'%"></div></div>'+
+  '<div class="small muted">'+pity+' / '+pityAt+' 回</div></div>'+
   '<button class="btn primary" id="gachaOk" style="padding:12px 42px;font-size:16px">OK</button>';
   div.innerHTML=html;
   $('modalWrap').appendChild(div);
-  if(hasHigh)SE.gacha();else SE.coin();
+  /* reward FX: shard count-up + fly to the currency bar, light + sound */
+  const totalShards=results.reduce((a,r)=>a+(r.shards||0),0);
+  div.querySelectorAll('[data-shard]').forEach((el,i)=>{
+    setTimeout(()=>countUp(el,Number(el.dataset.shard),700,'+'),350+i*130);
+  });
+  if(totalShards>0)setTimeout(()=>flyCurrency('shard',Math.min(12,4+totalShards/8),
+    {x:innerWidth/2,y:innerHeight*0.55}),650);
+  if(hasHigh)SE.gachaHigh();
+  else SE.coin();
   if(hasFeatured)screenShake(0.2);
   $('gachaOk').onclick=()=>{SE.click();closeModal();};
 }

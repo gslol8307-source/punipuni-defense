@@ -117,6 +117,7 @@ function dmgPopup(x,y,z,text,cls){
     d={el,active:false};dmgPool.push(d);
   }
   d.active=true;d.t=0;d.x=x+(Math.random()-0.5)*0.5;d.y=y;d.z=z;
+  d.dur=(cls==='crit'||cls==='drop')?1.25:0.85;
   d.el.textContent=text;d.el.className='dmgNum '+(cls||'');
   d.el.style.display='block';
 }
@@ -125,15 +126,64 @@ function updateDmg(dt){
   dmgPool.forEach(d=>{
     if(!d.active)return;
     d.t+=dt;
-    if(d.t>0.85){d.active=false;d.el.style.display='none';return;}
-    projV.set(d.x,d.y+d.t*1.25,d.z).project(camera);
+    const dur=d.dur||0.85;
+    if(d.t>dur){d.active=false;d.el.style.display='none';return;}
+    projV.set(d.x,d.y+d.t*1.35,d.z).project(camera);
     if(projV.z>1){d.el.style.display='none';return;}
     d.el.style.display='block';
     d.el.style.left=((projV.x*0.5+0.5)*innerWidth)+'px';
     d.el.style.top=((-projV.y*0.5+0.5)*innerHeight)+'px';
-    d.el.style.opacity=String(1-d.t/0.85);
+    d.el.style.opacity=String(clamp(1-Math.max(0,d.t-dur*0.55)/(dur*0.45),0,1));
   });
 }
 let shakeT=0,shakeAmp=0;
 function screenShake(amp){shakeAmp=Math.max(shakeAmp,amp);shakeT=0.28;}
 
+
+/* ===== Stage 4: projectile tracers + impact bursts =====
+   Pooled glowing orbs that fly tower -> enemy with a particle trail,
+   so attacks read as shots instead of instant lines. */
+const projectiles=[];
+const projGeoCache={};
+function spawnProjectile(from,to,color,opts){
+  opts=opts||{};
+  let pr=projectiles.find(q=>!q.active);
+  if(!pr){
+    if(projectiles.length>=42)return;
+    const mesh=new THREE.Mesh(sphGeo(0.13),
+      new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.95,depthWrite:false}));
+    const halo=new THREE.Mesh(sphGeo(0.24),
+      new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.28,depthWrite:false}));
+    mesh.add(halo);mesh.frustumCulled=false;fxLayer.add(mesh);
+    pr={mesh,halo,active:false,t:0,from:new THREE.Vector3(),to:new THREE.Vector3()};
+    projectiles.push(pr);
+  }
+  pr.active=true;pr.t=0;
+  pr.dur=opts.dur||clamp(from.distanceTo(to)/26,0.12,0.34);
+  pr.arc=opts.arc||0;pr.color=color;
+  pr.from.copy(from);pr.to.copy(to);
+  pr.mesh.visible=true;pr.mesh.position.copy(from);
+  pr.mesh.material.color.setHex(lighten(color,0.45));
+  pr.halo.material.color.setHex(color);
+  const sc=opts.big?1.7:1;pr.mesh.scale.setScalar(sc);
+  spawnParticles(from.x,from.y,from.z,color,3,0.9,0.22,0.4,0); /* muzzle flash */
+}
+function updateProjectiles(dt){
+  projectiles.forEach(pr=>{
+    if(!pr.active)return;
+    pr.t+=dt;const f=pr.t/pr.dur;
+    if(f>=1){pr.active=false;pr.mesh.visible=false;return;}
+    pr.mesh.position.lerpVectors(pr.from,pr.to,f);
+    if(pr.arc)pr.mesh.position.y+=Math.sin(f*Math.PI)*pr.arc;
+    if(Math.random()<0.75)
+      spawnParticles(pr.mesh.position.x,pr.mesh.position.y,pr.mesh.position.z,
+        pr.color,1,0.25,0.3,0.15,0);
+  });
+}
+/* layered impact: core burst + sparks + ring */
+function impactBurst(x,y,z,color,big){
+  spawnParticles(x,y,z,lighten(color,0.4),big?22:11,big?4.4:3.0,0.5,2.4);
+  spawnParticles(x,y+0.15,z,0xffffff,big?8:4,1.8,0.3,1.4,2);
+  spawnRing(x,z,color,big?2.4:1.25,big?0.55:0.4);
+  if(big)spawnRing(x,z,0xffffff,1.4,0.4,0.14);
+}

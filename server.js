@@ -12,8 +12,9 @@ const { Server } = require('socket.io');
 const { RELEASE, PROTOCOL_VERSION, FLAGS, flagOn, audit, auditLog, serverInfo } = require('./server/infra');
 const catalog = require('./server/catalog');
 const ledger = require('./server/ledger');
-const { XMAS_ACTIVE, RARITIES, RARITY_HP, DUP_SHARDS, UNIT_ROWS, PLACE_LIMITS, UNITS, STARTERS, GACHA_RATES, GACHA, BOXES, STAGES, STAGE_MAP, ISLANDS, ISLAND_MAP, STORY_CHAPTERS, STORY_MAP, islandUnlocked, islandUnlockText, DIFFICULTIES, DIFF_MAP, LOGIN_BONUS_TABLE, SKINS, QUESTS, ACHS, BP_TIERS, MODES, MODE_MAP, TRAITS, TRAIT_MAP, EQUIP_SLOTS, EQUIP_SLOT_LABEL, EQUIP_DEFS, EQUIP_MAP, EQUIP_GACHA, EQUIP_DISMANTLE, EQUIP_MAX_LV, equipScaledStats, equipBonus, grantEquip, CODES, COLLECTION_REWARDS, BEGINNER, challengeMod, OLD_UNIT_MAP, unitStats, pickupNow, catalogPayload } = catalog;
-const { CURRENT_SCHEMA_VERSION, todayJST, weekKeyJST, levelFromXp, xpForLevel, titleFor, ensureData, freshData, statValue, questClaimed, questList, achList, isAdminData, publicProfile } = require('./server/profile');
+const life = require('./server/life');
+const { XMAS_ACTIVE, xmasActive, SEASON_REWARDS, seasonInfo, ensureSeasonData, addSeasonPoints, claimSeasonRewardData, eventCalendar, eventEffects, TITLES, TITLE_MAP, LOGIN_MILESTONES, claimFreeBoxData, randomWorldEvent, claimWorldEventData, RARITIES, RARITY_HP, DUP_SHARDS, UNIT_ROWS, PLACE_LIMITS, UNITS, STARTERS, GACHA_RATES, GACHA, BOXES, STAGES, STAGE_MAP, ISLANDS, ISLAND_MAP, STORY_CHAPTERS, STORY_MAP, islandUnlocked, islandUnlockText, islandBoss, DUNGEON, rollDungeonChest, dungeonEventForWave, DIFFICULTIES, DIFF_MAP, LOGIN_BONUS_TABLE, SKINS, QUESTS, ACHS, BP_TIERS, MODES, MODE_MAP, TRAITS, TRAIT_MAP, TRAIT_RANK, TRAIT_REROLL, EQUIP_SLOTS, EQUIP_SLOT_LABEL, EQUIP_DEFS, EQUIP_MAP, EQUIP_GACHA, EQUIP_DISMANTLE, EQUIP_MAX_LV, equipScaledStats, equipBonus, grantEquip, CODES, COLLECTION_REWARDS, BEGINNER, challengeMod, OLD_UNIT_MAP, unitStats, EVOLUTION, pickupNow, catalogPayload } = catalog;
+const { CURRENT_SCHEMA_VERSION, todayJST, weekKeyJST, levelFromXp, xpForLevel, titleFor, titleEarned, ensureData, freshData, statValue, questClaimed, questList, achList, isAdminData, publicProfile } = require('./server/profile');
 
 const ADMIN_ID = String(process.env.ADMIN_ID || 'nubi2079').toLowerCase();
 
@@ -59,6 +60,22 @@ function captureLedger(ctx) {
   }
   if (made.length) pendingLedgerEntries.push(...made);
   return made;
+}
+/* 起動時: 既に台帳があるアカウントは直近台帳の残高からスナップショットを復元する。
+ * これがないと再起動のたび期首残高が再記録され、台帳の残高チェーンが壊れる。
+ * 台帳がまだないアカウントは従来どおり初回捕捉で期首残高を記録する。 */
+function primeLedgerSnapshots() {
+  for (const [key, a] of Object.entries(accounts)) {
+    if (!a || a.isGuest) continue;
+    ensureData(a, key);
+    const seen = {};
+    for (const e of a.ledgerRecent || [])
+      if (e && e.currency && !(e.currency in seen)) seen[e.currency] = e.balanceAfter;
+    if (!Object.keys(seen).length) continue;
+    const snap = ledger.balancesOf(a);
+    for (const c of ledger.CURRENCIES) if (c in seen) snap[c] = seen[c];
+    ledgerSnapshots.set(key, snap);
+  }
 }
 function flushLedgerToFile() {
   if (!pendingLedgerEntries.length) return;
@@ -170,12 +187,15 @@ async function initAccountStore() {
       console.log('account store: postgres (empty)');
     }
     for (const k of Object.keys(accounts)) ensureData(accounts[k], k);
+    primeLedgerSnapshots();
     const swept = ledger.sweepPending(accounts, 0, Date.now()); // 起動時: 未完了取引は未適用として掃除
     if (swept) audit('pending-tx-swept', { count: swept, phase: 'startup' });
+    sweepAuctions(); // 起動時: オフライン中に終了したオークションを確定（冪等）
     saveAccounts();
   } catch (e) {
     console.error('account db init failed, falling back to file storage', e.message);
     pgPool = null;
+    primeLedgerSnapshots();
     console.log('account store: file (data/accounts.json)');
   }
 }
@@ -193,13 +213,16 @@ function applyLoginBonus(a) {
   if (a.lastLogin === today) return null;
   const yesterday = new Date(Date.now() + 9 * 3600 * 1000 - 86400000).toISOString().slice(0, 10);
   a.loginStreak = a.lastLogin === yesterday ? (a.loginStreak || 0) + 1 : 1;
+  a.loginBest = Math.max(a.loginBest || 0, a.loginStreak);
   a.lastLogin = today;
   const day = ((a.loginStreak - 1) % 7) + 1;
   const t = LOGIN_BONUS_TABLE[day - 1];
-  const ginger = XMAS_ACTIVE ? 5 : 0;
+  const ginger = xmasActive() ? 5 : 0;
   a.coins += t.coins; a.gems += t.gems; a.ginger += ginger;
+  const seasonPoints = addSeasonPoints(a, 20);
+  const milestone = LOGIN_MILESTONES.find(m => a.loginStreak >= m.days && !a.loginMilestonesClaimed.includes(m.days)) || null;
   persist(a);
-  return { day, coins: t.coins, gems: t.gems, ginger };
+  return { day, coins: t.coins, gems: t.gems, ginger, streak: a.loginStreak, seasonPoints, milestone };
 }
 // クエスト達成通知（達成した瞬間に1回だけ）
 const questNotified = new WeakMap();
@@ -225,14 +248,34 @@ function addBpXp(a, xp) { a.battlePass.xp += xp; a.battlePassXp = a.battlePass.x
 function grantReward(socketId, a, r) {
   if (!a) return;
   ensureData(a, a.id);
+  /* Stage 7: イベント倍率（週末コイン2倍/ニューイヤーXP1.5倍）。
+   * applyEventMul を付けた報酬だけに適用し、管理者配布等には掛けない。 */
+  if (r.applyEventMul) {
+    const fx = eventEffects();
+    if (r.coins && fx.coinMul !== 1) r = { ...r, coins: Math.round(r.coins * fx.coinMul) };
+    if (r.xp && fx.xpMul !== 1) r = { ...r, xp: Math.round(r.xp * fx.xpMul) };
+  }
+  /* Stage 12: ペット支援（控えめ）。バトル系報酬にコイン+1〜5%（サーバー計算）
+   * ＋連れ歩きペットに経験値。台帳捕捉は通常どおり差分で記録される。 */
+  let petBonusCoins = 0;
+  if (r.applyEventMul && flagOn('pet')) {
+    const pct = life.activePetBonusPct(a.pets);
+    if (pct > 0 && r.coins) {
+      petBonusCoins = Math.floor(r.coins * pct / 100);
+      if (petBonusCoins > 0) r = { ...r, coins: r.coins + petBonusCoins };
+    }
+    life.gainPetExp(a.pets, 2);
+  }
   if (r.coins) a.coins += r.coins;
   if (r.gems) a.gems += r.gems;
+  if (r.shards) a.shards += r.shards;
   if (r.ginger) a.ginger += r.ginger;
   if (r.xp) a.xp += r.xp;
   if (r.bpXp) addBpXp(a, r.bpXp);
+  if (r.seasonPoints) addSeasonPoints(a, r.seasonPoints);
   persist(a);
   if (socketId) {
-    io.to(socketId).emit('reward', { coins: r.coins || 0, gems: r.gems || 0, ginger: r.ginger || 0, xp: r.xp || 0, reason: r.reason || '' });
+    io.to(socketId).emit('reward', { coins: r.coins || 0, gems: r.gems || 0, shards: r.shards || 0, ginger: r.ginger || 0, xp: r.xp || 0, petBonusCoins, reason: r.reason || '' });
     io.to(socketId).emit('profileUpdate', { profile: publicProfile(a) });
     checkQuestNotice(socketId, a);
   }
@@ -271,6 +314,7 @@ function grantUnit(a, unitId, qty) {
   return { isNew, shards, shiny:shinyRoll };
 }
 for (const k of Object.keys(accounts)) ensureData(accounts[k], k);
+if (!pgPool) primeLedgerSnapshots();
 if (!pgPool) { const swept = ledger.sweepPending(accounts, 0, Date.now()); if (swept) audit('pending-tx-swept', { count: swept, phase: 'startup-file' }); }
 saveAccounts();
 
@@ -321,6 +365,332 @@ process.on('uncaughtException', (e) => console.error('uncaughtException', e));
 process.on('unhandledRejection', (e) => console.error('unhandledRejection', e));
 const PORT = process.env.PORT || 3000;
 
+/* ===== Stage 8: オークション（マーケット拡張）=====
+ * 状態機械: active -> ended（落札/不成立/取消） -> settled（確定・履歴へ移動し枠を空ける）。
+ * 出品レコードは出品者プロフィール（auctionListing、別枠1件）に保持し、残高・台帳と
+ * 同じ保存（ファイル原子置換 / DB同一トランザクション）で確定する。
+ * ユニットは出品時に所持数から1体預かり（escrow）、入札額は最高入札者のみ
+ * ジェムを預かる（負けたらその場で返金、落札で確定）。手数料5%。
+ * 終了処理は sweeper（定期＋起動時＋オークション操作前）で冪等に行う。
+ * フラグ auction OFF時は新規出品/入札/即決を止めるが、終了確定・返金・
+ * 入札なし取消は預かり資産を閉じ込めないため継続する。 */
+const auctionLib = require('./server/auction');
+const AUCTION_CFG = auctionLib.configFromEnv(process.env);
+function auctionMail(a, title) {
+  if (!a || a.isGuest) return;
+  ensureData(a, a.id);
+  a.mailbox.unshift({ id: 'm' + Date.now() + Math.random().toString(36).slice(2, 6),
+    from: 'オークション', title, coins: 0, gems: 0, at: Date.now(), claimed: true });
+  a.mailbox = a.mailbox.slice(0, 100);
+}
+function emitToAccount(key, event, data) {
+  for (const s of io.sockets.sockets.values()) if (s.data.accountKey === key) s.emit(event, data);
+}
+function findAuction(id) {
+  if (!id) return null;
+  for (const [key, a] of Object.entries(accounts)) {
+    if (a && a.auctionListing && a.auctionListing.id === id)
+      return { sellerKey: key, seller: a, auction: a.auctionListing };
+  }
+  return null;
+}
+function returnAuctionUnit(seller, auction) {
+  /* 預かりユニットを出品者へ戻す。所持が消えていた場合は出品時スナップショットで復元 */
+  const snap = auction.unitSnapshot || { lv: 1, evo: 0, trait: null, shiny: false, traitLock: false };
+  const cur = seller.units[auction.unitId];
+  if (cur) {
+    cur.count += 1;
+    cur.lv = Math.max(cur.lv || 1, snap.lv || 1);
+    cur.evo = Math.max(cur.evo || 0, snap.evo || 0);
+    if (!cur.trait && snap.trait) cur.trait = snap.trait;
+    cur.shiny = !!cur.shiny || !!snap.shiny;
+  } else {
+    seller.units[auction.unitId] = { lv: snap.lv || 1, count: 1, evo: snap.evo || 0,
+      trait: snap.trait || null, shiny: !!snap.shiny, traitLock: !!snap.traitLock };
+  }
+}
+function settleAuction(sellerKey, seller, auction, now, via) {
+  /* ended -> settled。active でなければ何もしない（再実行・再起動で二重確定しない）。
+   * 全ステップ同期実行で、保存は呼び出し側がまとめて行う。保存前に落ちれば
+   * 永続状態は active のままなので、再起動後の sweeper が一度だけ確定する。 */
+  if (!auction || auction.state !== 'active') return false;
+  ensureData(seller, sellerKey);
+  auction.state = 'ended';
+  auction.endedAt = now;
+  auction.outcome = auction.highBidder ? 'sold' : 'unsold';
+  const unitName = (UNITS[auction.unitId] || {}).name || auction.unitId;
+  let winner = null;
+  if (auction.outcome === 'sold') {
+    const price = auction.currentBid;
+    const fee = auctionLib.feeFor(price);
+    auction.finalPrice = price; auction.fee = fee; auction.net = price - fee;
+    auction.winnerId = auction.highBidder; auction.winnerName = auction.highBidderName || '';
+    winner = accounts[auction.highBidder] || null;
+    /* 落札者のエスクローは入札時に預かり済み。ここでは出品者へ総額→手数料の順で
+     * 台帳に残し（auction-settle / auction-fee）、差引が受取額になる。 */
+    seller.gems += price;
+    captureLedger({ reason: 'auction-settle', opId: auction.settleOpId || null });
+    if (fee > 0) {
+      seller.gems -= fee;
+      captureLedger({ reason: 'auction-fee', opId: auction.settleOpId || null });
+    }
+    if (winner) {
+      ensureData(winner, auction.highBidder);
+      grantUnit(winner, auction.unitId, 1); // 既存マーケット購入と同じ受け取り方
+      captureLedger({ reason: 'auction-settle', opId: auction.settleOpId || null });
+      auctionMail(winner, 'オークション落札「' + unitName + '」' + price + 'ジェムで落札した');
+      persist(winner);
+    }
+    auctionMail(seller, 'オークション成立「' + unitName + '」' + price + 'ジェム（手数料' + fee + '・受取' + (price - fee) + '）');
+    global.__tradeFeed = global.__tradeFeed || [];
+    global.__tradeFeed.unshift({ at: now, from: seller.displayName, to: auction.winnerName,
+      unitId: auction.unitId, price, type: 'auction' });
+    global.__tradeFeed = global.__tradeFeed.slice(0, 50);
+  } else {
+    returnAuctionUnit(seller, auction);
+    auctionMail(seller, 'オークション不成立「' + unitName + '」ユニットを返却した');
+  }
+  auction.state = 'settled';
+  auction.settledAt = now;
+  seller.auctionHistory.unshift(auctionLib.historySummary(sellerKey, seller.displayName, auction, auction.outcome, now));
+  seller.auctionHistory = seller.auctionHistory.slice(0, 50);
+  seller.auctionListing = null;
+  persist(seller);
+  audit('auction-settle', { auctionId: auction.id, seller: sellerKey, outcome: auction.outcome,
+    price: auction.finalPrice || 0, fee: auction.fee || 0, winner: auction.winnerId || null, via });
+  emitProfileToAccount(sellerKey);
+  if (winner) emitProfileToAccount(auction.winnerId);
+  emitToAccount(sellerKey, 'notice', { msg: auction.outcome === 'sold'
+    ? 'オークション成立「' + unitName + '」受取' + auction.net + 'ジェム'
+    : 'オークション不成立「' + unitName + '」返却した' });
+  if (winner) emitToAccount(auction.winnerId, 'notice', { msg: 'オークション落札「' + unitName + '」' });
+  io.emit('auctionUpdate', { auctionId: auction.id });
+  return true;
+}
+function sweepAuctions(now) {
+  now = now || Date.now();
+  let settled = 0;
+  for (const [key, a] of Object.entries(accounts)) {
+    const auc = a && a.auctionListing;
+    if (!auc || auc.state !== 'active') continue;
+    if (now >= auc.endsAt && settleAuction(key, a, auc, now, 'sweeper')) settled++;
+  }
+  if (settled) saveAccounts();
+  return settled;
+}
+setInterval(() => { try { sweepAuctions(); } catch (e) { console.error('auction sweep failed', e); } }, AUCTION_CFG.sweepMs);
+if (!pgPool) sweepAuctions(); // 起動時（ファイル保存時）: 終了済みを確定。DB時は読み込み後に掃除する
+
+/* ===== Stage 9: クラン対抗戦 / Stage 10: アリーナ =====
+ * クラン対抗戦: 週間スコア戦。開始時所属固定（途中移籍で二重取り不可）、
+ * スコアはバトル結果確定時にランIDで1回だけ加算、報酬は試合ID
+ * （週ID×クラン）単位で一度だけ（claimed記録＋opId冪等、台帳経由）。
+ * 相手不在時はCPU目標スコア戦で成立させる。
+ * アリーナ: 編成同士の決定的オート対戦。賭け式にせず、報酬は
+ * ランク/称号/限定スキン中心。初回到達報酬はclaimedRanks＋opIdで二重なし。 */
+const clanWarLib = require('./server/clanwar');
+const arenaLib = require('./server/arena');
+const ARENA_CFG = arenaLib.configFromEnv(process.env);
+/* 自分の今週の所属固定を確定させる。週が替わっていたら前週を履歴へ退避する
+ * （再起動・再接続・途中移籍でも二重計上/二重受取しない）。 */
+function ensureClanWarWeek(a, now) {
+  if (!a || a.isGuest) return null;
+  ensureData(a, a.id);
+  const week = clanWarLib.clanWarWeek(now);
+  if (a.clanWar.weekId === week.id) return week;
+  if (a.clanWar.weekId && a.clanWar.lockedClan &&
+      !a.clanWarHistory.some(h => h.weekId === a.clanWar.weekId && h.clan === a.clanWar.lockedClan)) {
+    a.clanWarHistory.push({ weekId: a.clanWar.weekId, clan: a.clanWar.lockedClan,
+      score: a.clanWar.score || 0, claimed: false });
+    a.clanWarHistory = a.clanWarHistory.slice(-8);
+  }
+  a.clanWar = { weekId: week.id, lockedClan: clanWarLib.lockedClanAt(a, week.startsAt),
+    score: 0, countedRuns: [] };
+  persist(a);
+  return week;
+}
+function sweepClanWarWeeks(now) {
+  let changed = 0;
+  for (const a of Object.values(accounts)) {
+    if (!a || a.isGuest) continue;
+    const before = a.clanWar && a.clanWar.weekId;
+    ensureClanWarWeek(a, now);
+    if (before !== a.clanWar.weekId) changed++;
+  }
+  if (changed) saveAccounts();
+  return changed;
+}
+setInterval(() => { try { sweepClanWarWeeks(); } catch (e) { console.error('clan war sweep failed', e); } }, 30000);
+/* 指定週にそのアカウントが固定されていたクラン（未確定でも所属履歴から導く） */
+function lockedClanForWeek(a, week) {
+  if (!a || a.isGuest) return '';
+  ensureData(a, a.id);
+  if (a.clanWar.weekId === week.id) return a.clanWar.lockedClan || '';
+  const hist = (a.clanWarHistory || []).find(h => h.weekId === week.id);
+  if (hist) return hist.clan;
+  return clanWarLib.lockedClanAt(a, week.startsAt);
+}
+/* 指定週・指定クランでの個人スコア（そのクランに固定されていなければ null） */
+function clanWarScoreOf(a, weekId, clan) {
+  if (!a || a.isGuest || !clan) return null;
+  ensureData(a, a.id);
+  const hist = (a.clanWarHistory || []).find(h => h.weekId === weekId && h.clan === clan);
+  if (hist) return hist.score || 0;
+  if (a.clanWar.weekId === weekId && a.clanWar.lockedClan === clan) return a.clanWar.score || 0;
+  return null;
+}
+function clanWarWeekOf(weekId) {
+  const startsAt = clanWarLib.weekStartsAt(weekId);
+  return { id: weekId, startsAt, endsAt: startsAt + 7 * 86400000 };
+}
+function clansInWarWeek(week) {
+  const set = new Set();
+  for (const a of Object.values(accounts)) {
+    const c = lockedClanForWeek(a, week);
+    if (c) set.add(c);
+  }
+  return [...set];
+}
+function clanWarClanTotal(weekId, clan) {
+  let total = 0, members = 0;
+  for (const a of Object.values(accounts)) {
+    const s = clanWarScoreOf(a, weekId, clan);
+    if (s !== null) { total += s; members++; }
+  }
+  return { total, members };
+}
+/* 対戦カード（相手クラン or CPU目標）と現時点のスコア */
+function clanWarMatchup(week, clan) {
+  const pairs = clanWarLib.pairClans(clansInWarWeek(week), week.id);
+  const opponent = clan ? (pairs.get(clan) || null) : null;
+  const mine = clan ? clanWarClanTotal(week.id, clan) : { total: 0, members: 0 };
+  if (opponent) {
+    const opp = clanWarClanTotal(week.id, opponent);
+    return { opponent, isCpu: false, myScore: mine.total, myMembers: mine.members,
+      opponentScore: opp.total, opponentMembers: opp.members };
+  }
+  return { opponent: null, isCpu: true, myScore: mine.total, myMembers: mine.members,
+    opponentScore: clan ? clanWarLib.cpuTargetScore(mine.members, week.id, clan) : 0,
+    opponentMembers: 0 };
+}
+function clanBaseOf(clanName) {
+  if (!clanName) return null;
+  for (const a of Object.values(accounts))
+    if (a && a.clanName === clanName && a.clanBase) return a.clanBase;
+  return clanWarLib.defaultClanBase();
+}
+/* クランパネル用: 今週の対抗戦＋前週結果/受取可否＋拠点カスタム */
+function clanWarInfoFor(a, now) {
+  now = now || Date.now();
+  const week = ensureClanWarWeek(a, now) || clanWarLib.clanWarWeek(now);
+  const locked = a.isGuest ? '' : (a.clanWar.lockedClan || '');
+  const matchup = locked ? clanWarMatchup(week, locked) : null;
+  const members = locked ? Object.values(accounts)
+    .filter(x => x && !x.isGuest && lockedClanForWeek(x, week) === locked)
+    .map(x => ({ displayName: x.displayName, score: clanWarScoreOf(x, week.id, locked) || 0,
+      currentClan: x.clanName || '' }))
+    .sort((x, y) => y.score - x.score) : [];
+  const prevEntries = (a.clanWarHistory || []).slice(-4).reverse().map(h => {
+    const pw = clanWarWeekOf(h.weekId);
+    const m = clanWarMatchup(pw, h.clan);
+    const result = clanWarLib.warResult(m.myScore, m.opponentScore);
+    return { weekId: h.weekId, clan: h.clan, personalScore: h.score || 0,
+      myScore: m.myScore, opponent: m.opponent, isCpu: m.isCpu, opponentScore: m.opponentScore,
+      result, claimed: !!h.claimed,
+      claimable: !h.claimed && (h.score || 0) >= clanWarLib.WAR_MIN_PERSONAL,
+      reward: clanWarLib.warReward(result, h.score || 0) };
+  });
+  return {
+    enabled: flagOn('clanWar'), weekId: week.id, startsAt: week.startsAt, endsAt: week.endsAt,
+    serverNow: now, lockedClan: locked, currentClan: a.clanName || '',
+    personalScore: a.isGuest ? 0 : (a.clanWar.score || 0),
+    matchup, members, prevEntries,
+    minPersonal: clanWarLib.WAR_MIN_PERSONAL, rewards: clanWarLib.WAR_REWARDS,
+    base: clanBaseOf(a.clanName || locked),
+    flags: clanWarLib.CLAN_FLAGS, colors: clanWarLib.CLAN_COLORS,
+  };
+}
+/* バトル結果確定時のスコア加算（ランIDで1回だけ。再接続・再起動でも二重なし） */
+function addClanWarScore(a, room, p, pvpWon) {
+  if (!flagOn('clanWar') || !a || a.isGuest || !room || !room.runId) return 0;
+  ensureClanWarWeek(a);
+  if (!a.clanWar.lockedClan) return 0;
+  if (a.clanWar.countedRuns.includes(room.runId)) return 0;
+  const pts = clanWarLib.battleScore({ wave: room.wave, kills: p.kills || 0,
+    won: !!room.won, mode: room.mode, pvpWon: !!pvpWon });
+  a.clanWar.countedRuns.push(room.runId);
+  a.clanWar.countedRuns = a.clanWar.countedRuns.slice(-100);
+  a.clanWar.score += pts;
+  persist(a);
+  if (p.sid) io.to(p.sid).emit('notice',
+    { msg: 'クラン対抗戦 +' + pts + '点（' + a.clanWar.lockedClan + ' / 個人計' + a.clanWar.score + '点）' });
+  return pts;
+}
+/* クラン所属変更の記録（開始時所属固定の判定に使う） */
+function setClanMembership(a, name) {
+  const now = Date.now();
+  if (a.clanName && a.clanName !== name) {
+    a.clanHistory = (a.clanHistory || []).concat(
+      [{ name: a.clanName, since: a.clanSince || 0, until: now }]).slice(-10);
+  }
+  a.clanName = name;
+  a.clanSince = name ? now : 0;
+}
+function placeAuctionBid(bidderKey, bidder, found, amount, opId, now) {
+  /* 入札の本体（同期・直列）。戻り値 {ok,...} / {ok:false,error}。
+   * 即決価格以上の入札は即決として即時確定する。自分の最高入札の引き上げは差額のみ預かる。 */
+  const { sellerKey, seller, auction } = found;
+  if (auction.state !== 'active' || now >= auction.endsAt)
+    return { ok: false, error: 'このオークションは終了している' };
+  const buyNowHit = !!(auction.buyNow && amount >= auction.buyNow);
+  const target = buyNowHit ? auction.buyNow : amount;
+  if (!buyNowHit && target < auctionLib.minNextBid(auction))
+    return { ok: false, error: '入札は' + auctionLib.minNextBid(auction) + 'ジェム以上だ（現在' + (auction.currentBid || auction.startPrice) + '）' };
+  const already = auction.highBidder === bidderKey ? auction.currentBid : 0;
+  const need = target - already;
+  if (need <= 0) return { ok: false, error: 'すでに最高入札者だ' };
+  if (bidder.gems < need) return { ok: false, error: 'ジェム不足だ（必要' + need + '・所持' + bidder.gems + '）' };
+  const prevBidderKey = auction.highBidder, prevAmount = auction.currentBid;
+  bidder.gems -= need; // エスクロー預かり
+  captureLedger({ reason: 'auction-escrow', opId: opId || null });
+  if (prevBidderKey && prevBidderKey !== bidderKey && prevAmount > 0) {
+    const prev = accounts[prevBidderKey];
+    if (prev) {
+      ensureData(prev, prevBidderKey);
+      prev.gems += prevAmount; // 負けた入札はその場で返金
+      captureLedger({ reason: 'auction-refund', opId: opId || null });
+      auctionMail(prev, 'オークション入札更新「' + ((UNITS[auction.unitId] || {}).name || auction.unitId) +
+        '」預かり' + prevAmount + 'ジェムを返金した');
+      persist(prev);
+      emitProfileToAccount(prevBidderKey);
+      emitToAccount(prevBidderKey, 'notice', { msg: '入札が更新され、預かりジェムを返金した' });
+    }
+  }
+  auction.currentBid = target;
+  auction.highBidder = bidderKey;
+  auction.highBidderName = bidder.displayName;
+  auction.bidCount = (auction.bidCount || 0) + 1;
+  auction.bids = (auction.bids || []).concat([{ bidderId: bidderKey, name: bidder.displayName, amount: target, at: now }]).slice(-100);
+  let extended = false;
+  if (!buyNowHit) {
+    const ext = auctionLib.extensionFor(auction, now, AUCTION_CFG);
+    if (ext) { auction.endsAt = ext; auction.extensions = (auction.extensions || 0) + 1; extended = true; }
+  }
+  audit('auction-bid', { auctionId: auction.id, bidder: bidderKey, amount: target, escrow: need, extended, buyNow: buyNowHit, opId: opId || null });
+  persist(bidder); persist(seller);
+  if (buyNowHit) {
+    auction.settleOpId = opId || null;
+    settleAuction(sellerKey, seller, auction, now, 'buyNow');
+    return { ok: true, buyNow: true, extended: false, settled: true,
+      auction: auctionLib.publicAuction(sellerKey, seller.displayName, auction),
+      finalPrice: auction.finalPrice, fee: auction.fee };
+  }
+  emitProfileToAccount(sellerKey);
+  io.emit('auctionUpdate', { auctionId: auction.id });
+  return { ok: true, buyNow: false, extended, settled: false,
+    auction: auctionLib.publicAuction(sellerKey, seller.displayName, auction) };
+}
+
 // ===== マップ / バトル =====
 const PATH = [[-32, -14], [18, -14], [18, 2], [-18, 2], [-18, 16], [34, 16]];
 function pathSegs() {
@@ -369,7 +739,8 @@ function newRoom(code, stage, difficulty, mode, islandId, storyChapter) {
     code, stage, difficulty, islandId: ISLAND_MAP[islandId] ? islandId : null, storyChapter: STORY_MAP[storyChapter] ? storyChapter : null, mode: MODE_MAP[mode]?mode:'normal', spectators:new Map(), autoSkip:false, players: new Map(), towers: new Map(), enemies: new Map(),
     disconnected: new Map(), hits: [],
     wave: 0, lives: 20, phase: 'build', spawnQueue: [], spawnTimer: 0, speed: 1, prepEndsAt: null,
-    nextEnemyId: 1, nextTowerId: 1, countedPlay: false, emptySince: null,
+    nextEnemyId: 1, nextTowerId: 1, countedPlay: false, emptySince: null, won: false,
+    dungeonChestPaid: new Set(), dungeonClearPaid: new Set(), dungeonRunId: null, runId: null,
   };
   rooms.set(code, r); return r;
 }
@@ -377,15 +748,27 @@ function resetRoom(r, stage, difficulty, mode, islandId, storyChapter) {
   r.stage = stage; r.difficulty = difficulty; r.islandId = ISLAND_MAP[islandId] ? islandId : null; r.storyChapter = STORY_MAP[storyChapter] ? storyChapter : null; if(mode&&MODE_MAP[mode])r.mode=mode;
   r.towers.clear(); r.enemies.clear(); r.disconnected.clear(); r.hits = [];
   r.wave = 0; r.lives = 20; r.phase = 'build'; r.spawnQueue = []; r.speed = 1; r.prepEndsAt = null;
-  r.countedPlay = false;
+  r.countedPlay = false; r.won = false;
+  r.dungeonChestPaid = new Set(); r.dungeonClearPaid = new Set(); r.dungeonRunId = null; r.runId = null;
   for (const p of r.players.values()) { p.money = 500; p.kills = 0; p.statsRecorded = false; }
 }
 function stashPlayer(room, p) {
   const key = p.accountKey ? 'acc:' + p.accountKey : 'guest:' + p.displayName;
-  room.disconnected.set(key, { oldSid: p.sid, money: p.money, kills: p.kills || 0, color: p.color, statsRecorded: !!p.statsRecorded, leftAt: Date.now() });
+  room.disconnected.set(key, { oldSid: p.sid, money: p.money, kills: p.kills || 0, color: p.color, statsRecorded: !!p.statsRecorded, leftAt: Date.now(), data: p.data, accountKey: p.accountKey, displayName: p.displayName });
 }
 function waveComp(wave, mode, islandId) {
   const q = [];
+  if (mode === 'dungeon') {
+    /* Stage 5: 全5Wave。3=罠、4=隠し部屋（群れ追加）、5=島専用ボス */
+    const isl = ISLAND_MAP[islandId];
+    const biasKind = isl && isl.bias ? isl.bias.kind : 'raptor';
+    if (wave <= 1) { for (let i = 0; i < 8; i++) q.push(i % 4 === 3 ? 'raptor' : 'drone'); }
+    else if (wave === 2) { for (let i = 0; i < 12; i++) q.push(i % 3 === 2 ? biasKind : (i % 4 === 3 ? 'raptor' : 'drone')); }
+    else if (wave === DUNGEON.trapWave) { for (let i = 0; i < 14; i++) q.push(i % 3 === 2 ? 'speeder' : (i % 5 === 4 ? biasKind : 'drone')); }
+    else if (wave === DUNGEON.hiddenWave) { for (let i = 0; i < 10; i++) q.push('swarm'); for (let i = 0; i < 8; i++) q.push(i % 4 === 3 ? 'brute' : biasKind); }
+    else { q.push('titan'); for (let i = 0; i < 8; i++) q.push(i % 3 === 2 ? biasKind : 'raptor'); }
+    return q;
+  }
   if(mode==='bossrush'){for(let i=0;i<Math.min(8,1+Math.floor(wave/2));i++)q.push('titan');for(let i=0;i<wave*2;i++)q.push(i%3?'raptor':'brute');return q;}
   if(mode==='raid'){q.push(wave>=5?'megatitan':'titan');for(let i=0;i<4+wave;i++)q.push(i%4?'drone':'brute');return q;}
   const n = 6 + wave * 2;
@@ -422,13 +805,22 @@ function makeEnemy(room, kind) {
   if(room.mode==='story'){modeReward=1.3;}
   if(room.mode==='legacy'){modeHp=0.7;modeReward=0.8;}
   if(room.mode==='pvp'){modeReward=1.2;}
+  if(room.mode==='dungeon'){modeReward=1.4; if(kind.includes('titan'))modeHp=0.35;}
   const isl = ISLAND_MAP[room.islandId];
-  const hp = Math.round(def.hp * waveMul * diff.hpMul * modeHp * (isl ? isl.hpMul : 1));
+  /* Stage 5: 島専用ボス（タイタン系を土台に名前・色・倍率・弱点を付与） */
+  const bossDef = (flagOn('islandBoss') && kind.includes('titan')) ? islandBoss(room.islandId) : null;
+  const trapMul = (room.mode==='dungeon' && room.wave===DUNGEON.trapWave) ? DUNGEON.trapSpeedMul : 1;
+  const hp = Math.round(def.hp * waveMul * diff.hpMul * modeHp * (isl ? isl.hpMul : 1) * (bossDef ? bossDef.hpMul : 1));
   const p = posAt(0);
   return {
     id: room.nextEnemyId++, kind, dist: 0, x: p.x, z: p.z, ang: p.ang,
-    hp, maxHp: hp, speed: def.speed*modeSpeed*(isl ? isl.speedMul : 1), reward: Math.round(def.reward * diff.rewardMul * modeReward * (isl ? isl.rewardMul : 1)),
+    hp, maxHp: hp,
+    speed: def.speed*modeSpeed*(isl ? isl.speedMul : 1)*(bossDef ? bossDef.speedMul : 1)*trapMul,
+    reward: Math.round(def.reward * diff.rewardMul * modeReward * (isl ? isl.rewardMul : 1) * (bossDef ? bossDef.rewardMul : 1)),
     slowUntil: 0, slowFactor: 1,
+    boss: bossDef ? { name: bossDef.name, epithet: bossDef.epithet, color: bossDef.color,
+      weakRole: bossDef.weakRole, weakLabel: bossDef.weakLabel, islandId: bossDef.islandId } : null,
+    armorBroken: false,
   };
 }
 const WAVE_PREP_MS = 10000;
@@ -441,10 +833,16 @@ function startWave(room) {
       ensureData(p.data, p.data.id);
       p.data.questStats.games++; p.data.daily.games++; p.data.weekly.games++;
       if (room.players.size > 1) p.data.questStats.coop++;
+      if (room.mode === 'dungeon') p.data.dungeonProgress.runs++;
       persist(p.data); checkQuestNotice(p.sid, p.data);
     }
   }
   room.wave++; room.phase = 'wave';
+  if (room.mode === 'dungeon' && room.wave === 1 && !room.dungeonRunId)
+    room.dungeonRunId = 'dg_' + Date.now().toString(36) + '_' + crypto.randomBytes(4).toString('hex');
+  /* Stage 9: クラン対抗戦の重複防止用ランID（結果確定時に1回だけ計上） */
+  if (!room.runId)
+    room.runId = 'run_' + Date.now().toString(36) + '_' + crypto.randomBytes(4).toString('hex');
   room.spawnQueue = waveComp(room.wave, room.mode, room.islandId); room.spawnTimer = 0;
   // farm収入（Wave開始時に所有者へ）
   for (const t of room.towers.values()) {
@@ -453,14 +851,30 @@ function startWave(room) {
     if (owner) { owner.money += t.farm; io.to(owner.sid).emit('notice', { msg: `${UNITS[t.unitId].name} 収入 +${t.farm}` }); }
   }
   const isBoss = room.spawnQueue.some(k=>k.includes('titan'));
-  io.to(room.code).emit('notice', { msg: isBoss ? `WARNING ― Wave ${room.wave} タイタン接近` : `Wave ${room.wave} 迎撃開始` });
+  const bossDef = isBoss && flagOn('islandBoss') ? islandBoss(room.islandId) : null;
+  const dgEvent = room.mode === 'dungeon' ? dungeonEventForWave(room.wave) : null;
+  io.to(room.code).emit('notice', { msg: bossDef ? `WARNING ― ${bossDef.name}（${bossDef.epithet}）接近 弱点:${bossDef.weakLabel}`
+    : isBoss ? `WARNING ― Wave ${room.wave} タイタン接近`
+    : dgEvent ? `ダンジョン Wave ${room.wave}/${DUNGEON.waves} ― ${dgEvent.label}`
+    : room.mode === 'dungeon' ? `ダンジョン Wave ${room.wave}/${DUNGEON.waves} 迎撃開始`
+    : `Wave ${room.wave} 迎撃開始` });
 }
 function recordWaveCleared(room, clearedWave) {
   const diff = DIFF_MAP[room.difficulty] || DIFFICULTIES[0];
   const isl = ISLAND_MAP[room.islandId];
   const islMul = isl ? isl.rewardMul : 1;
   const coopMul = 1 + 0.25 * Math.max(0, room.players.size - 1);
-  for (const p of room.players.values()) {
+  /* ダンジョンは切断中（復帰待ち）の参加者にも宝箱/クリア報酬を付ける（二重はpaid集合で防止） */
+  const recipients = [...room.players.values()];
+  if (room.mode === 'dungeon') {
+    for (const s of room.disconnected.values()) {
+      if (!s.data) continue;
+      if (recipients.some(p => p.data === s.data)) continue;
+      recipients.push({ sid: s.oldSid, data: s.data, accountKey: s.accountKey,
+        displayName: s.displayName, money: s.money, stashRef: s });
+    }
+  }
+  for (const p of recipients) {
     const a = p.data; ensureData(a, a.id);
     a.totalWavesCleared++;
     a.questStats.waves++; a.daily.waves++; a.weekly.waves++;
@@ -468,12 +882,12 @@ function recordWaveCleared(room, clearedWave) {
     const coins = Math.round((20 + clearedWave * 2) * diff.rewardMul * coopMul * islMul);
     const xp = Math.round((10 + clearedWave * 2) * diff.rewardMul * coopMul * islMul);
     const ginger = room.stage === 'xmas' ? 3 + Math.floor(clearedWave / 5) : 0;
-    grantReward(p.sid, a, { coins, ginger, xp, bpXp: xp, reason: `Wave ${clearedWave} クリア` });
+    grantReward(p.sid, a, { coins, ginger, xp, bpXp: xp, seasonPoints: 10 + clearedWave, applyEventMul: true, reason: `Wave ${clearedWave} クリア` });
     if (isl) {
       if (clearedWave > (a.islandProgress.bestWave[isl.id] || 0)) a.islandProgress.bestWave[isl.id] = clearedWave;
       if (clearedWave >= 10 && !a.islandProgress.cleared.includes(isl.id)) {
         a.islandProgress.cleared.push(isl.id); persist(a);
-        grantReward(p.sid, a, { coins: Math.round(300 * isl.rewardMul), gems: Math.min(30, 5 + isl.no * 2), xp: Math.round(150 * isl.rewardMul), reason: isl.name + ' 制圧完了' });
+        grantReward(p.sid, a, { coins: Math.round(300 * isl.rewardMul), gems: Math.min(30, 5 + isl.no * 2), xp: Math.round(150 * isl.rewardMul), seasonPoints: 80, applyEventMul: true, reason: isl.name + ' 制圧完了' });
         io.to(p.sid).emit('notice', { msg: isl.name + ' 制圧！ 次の島が解放された' });
       }
     }
@@ -483,8 +897,51 @@ function recordWaveCleared(room, clearedWave) {
     }
     if (clearedWave === 10 && !a.clearedStages.includes(room.stage)) {
       a.clearedStages.push(room.stage); persist(a);
-      grantReward(p.sid, a, { coins: Math.round(300 * diff.rewardMul), xp: Math.round(150 * diff.rewardMul), reason: `${STAGE_MAP[room.stage].name} 制圧完了` });
+      grantReward(p.sid, a, { coins: Math.round(300 * diff.rewardMul), xp: Math.round(150 * diff.rewardMul), seasonPoints: 50, applyEventMul: true, reason: `${STAGE_MAP[room.stage].name} 制圧完了` });
     }
+    /* Stage 5: ダンジョン宝箱＋クリア報酬。ラン×Wave×アカウントで1回だけ
+     * （切断→再接続や二重通知でも再付与しない）。通貨はgrantReward→台帳捕捉経由。 */
+    if (room.mode === 'dungeon' && flagOn('dungeon')) {
+      const who = p.accountKey ? 'acc:' + p.accountKey : 'guest:' + p.displayName;
+      if (!room.dungeonRunId) room.dungeonRunId = 'dg_' + Date.now().toString(36);
+      const chestKey = room.dungeonRunId + ':w' + clearedWave + ':' + who;
+      if (!room.dungeonChestPaid.has(chestKey)) {
+        room.dungeonChestPaid.add(chestKey);
+        const chest = rollDungeonChest(Math.random, clearedWave, islMul);
+        if (p.stashRef) p.stashRef.money += chest.battleMoney; else p.money += chest.battleMoney;
+        grantReward(p.sid, a, { coins: chest.coins, gems: chest.gems, shards: chest.shards, xp: chest.xp,
+          seasonPoints: 15, applyEventMul: true,
+          reason: chest.label + '（ダンジョン Wave ' + clearedWave + '）' });
+        io.to(p.sid).emit('notice', { msg: chest.label + 'が開いた！ バトルマネー +' + chest.battleMoney });
+      }
+      if (isl) {
+        if (clearedWave > (a.dungeonProgress.bestWave[isl.id] || 0)) a.dungeonProgress.bestWave[isl.id] = clearedWave;
+        if (clearedWave >= DUNGEON.waves) {
+          const clearKey = room.dungeonRunId + ':clear:' + who;
+          if (!room.dungeonClearPaid.has(clearKey)) {
+            room.dungeonClearPaid.add(clearKey);
+            const first = !a.dungeonProgress.cleared.includes(isl.id);
+            if (first) a.dungeonProgress.cleared.push(isl.id);
+            a.dungeonProgress.clears++;
+            grantReward(p.sid, a, {
+              coins: Math.round((first ? 600 : 250) * isl.rewardMul),
+              gems: first ? Math.min(40, 8 + isl.no * 2) : 5,
+              shards: Math.round((first ? 40 : 15) * isl.rewardMul),
+              xp: Math.round(200 * isl.rewardMul), seasonPoints: 60, applyEventMul: true,
+              reason: isl.name + ' ダンジョン' + (first ? '初' : '') + 'クリア',
+            });
+            io.to(p.sid).emit('notice', { msg: isl.name + ' ダンジョンクリア！' + (first ? '（初クリア報酬）' : '') });
+          }
+        }
+        persist(a);
+      }
+    }
+  }
+  if (room.mode === 'dungeon' && flagOn('dungeon')) {
+    /* 台帳に理由付きで確定させる（残高+台帳+進行を同じ保存で書く） */
+    ledgerCtx = { reason: 'dungeon-reward', opId: room.dungeonRunId || null };
+    saveAccounts();
+    ledgerCtx = null;
   }
 }
 function recordGameOver(room) {
@@ -495,37 +952,73 @@ function recordGameOver(room) {
     const a = p.data; ensureData(a, a.id);
     a.gamesPlayed++;
     if (room.wave > a.bestWave) a.bestWave = room.wave;
-    grantReward(p.sid, a, { coins: Math.round(room.wave * 5 * diff.rewardMul), xp: Math.round(room.wave * 10 * diff.rewardMul), reason: `Wave ${room.wave} 到達` });
+    grantReward(p.sid, a, { coins: Math.round(room.wave * 5 * diff.rewardMul), xp: Math.round(room.wave * 10 * diff.rewardMul), seasonPoints: room.wave * 2, applyEventMul: true, reason: `Wave ${room.wave} 到達` });
     if (room.islandId && room.wave > (a.islandProgress.bestWave[room.islandId] || 0)) a.islandProgress.bestWave[room.islandId] = room.wave;
     a.history.unshift({at:Date.now(),mode:room.mode||'normal',stage:room.stage,islandId:room.islandId||null,difficulty:room.difficulty,wave:room.wave,kills:p.kills||0});
     a.history=a.history.slice(0,50);
+    let pvpWon = false;
     if(room.mode==='pvp'&&room.players.size>1){
       const scores=[...room.players.values()].map(x=>(x.kills||0)).sort((x,y)=>y-x);
-      if((p.kills||0)>=scores[0]&&scores[0]>0){a.pvpWins++;a.pvpRating+=25;grantReward(p.sid,a,{gems:10,reason:'ランク対戦 勝利'});}
+      if((p.kills||0)>=scores[0]&&scores[0]>0){pvpWon=true;a.pvpWins++;a.pvpRating+=25;grantReward(p.sid,a,{gems:10,seasonPoints:40,reason:'ランク対戦 勝利'});}
       else a.pvpRating=Math.max(0,a.pvpRating-10);
     }
     if(a.clanName)a.clanContrib+=room.wave;
+    addClanWarScore(a, room, p, pvpWon); // Stage 9: 結果確定時に1回だけ（ランIDで重複防止）
     persist(a);
   }
 }
 const TICK = 1 / 20;
+/* Stage 4: server-authoritative crit. 10% x1.8, base scaled by 1/1.08 so
+   expected damage is unchanged (balance preserved, variance only). */
+const CRIT_RATE = 0.10, CRIT_MUL = 1.8;
+const CRIT_BASE_SCALE = 1 / (1 + CRIT_RATE * (CRIT_MUL - 1));
 function damageEnemy(room, tower, e, dmg, kind, now) {
   if (!room.enemies.has(e.id)) return;
   const def=ENEMY_DEFS[e.kind]||{}; if(def.resist)dmg*= (1-def.resist);
+  /* Stage 5: 島ボス弱点（ロール一致+25%）と装甲（破壊前-20%→HP50%で破壊、以後+20%） */
+  let armorJustBroke=false;
+  if (e.boss) {
+    if (tower.role && tower.role === e.boss.weakRole) dmg *= 1.25;
+    dmg *= e.armorBroken ? 1.2 : 0.8;
+  }
+  const crit = Math.random() < CRIT_RATE;
+  dmg *= CRIT_BASE_SCALE * (crit ? CRIT_MUL : 1);
   e.hp -= dmg;
-  room.hits.push({ x: Math.round(e.x * 10) / 10, z: Math.round(e.z * 10) / 10, dmg: Math.round(dmg), kind, unitId: tower.unitId });
+  if (e.boss && !e.armorBroken && e.hp > 0 && e.hp <= e.maxHp * 0.5) {
+    e.armorBroken = true; armorJustBroke = true;
+    io.to(room.code).emit('notice', { msg: e.boss.name + ' の装甲破壊！ 被ダメージ上昇' });
+  }
+  const killed = e.hp <= 0;
+  room.hits.push({ x: Math.round(e.x * 10) / 10, z: Math.round(e.z * 10) / 10, dmg: Math.round(dmg), kind: armorJustBroke ? 'armorBreak' : kind, unitId: tower.unitId, crit: crit || undefined, killed: killed || undefined, bossName: e.boss ? e.boss.name : undefined });
   if (tower.slow) { e.slowUntil = now + tower.slowDur; e.slowFactor = tower.slow; }
   if (e.hp <= 0) {
     room.enemies.delete(e.id);
     const owner = room.players.get(tower.ownerSid);
     if (owner) {
       owner.money += Math.round(e.reward*(tower.rewardMul||((TRAIT_MAP[(owner.data.units[tower.unitId]||{}).trait]||{}).reward||1))); owner.kills = (owner.kills || 0) + 1;
+      /* Stage 4 rare drop: 4% on kill, bonus battle money only (not account
+         currency, so ledger/economy untouched). Titan kills always drop. */
+      if (e.kind.includes('titan') || Math.random() < 0.04) {
+        const drop = Math.max(5, Math.round(e.reward * 1.5));
+        owner.money += drop;
+        room.hits.push({ x: Math.round(e.x * 10) / 10, z: Math.round(e.z * 10) / 10, dmg: drop, kind: 'drop', unitId: tower.unitId });
+      }
       const a = owner.data; ensureData(a, a.id);
       a.totalKills++; a.questStats.kills++; a.daily.kills++; a.weekly.kills++; persist(a);
       checkQuestNotice(owner.sid, a);
-      if (e.kind.includes('titan')) grantReward(owner.sid, a, { coins: e.kind==='megatitan'?500:100, gems: e.kind==='megatitan'?25:5, xp: 50, reason: 'タイタン撃破' });
+      if (e.kind.includes('titan')) grantReward(owner.sid, a, {
+        coins: Math.round((e.kind==='megatitan'?500:100) * (e.boss ? islandBoss(e.boss.islandId).rewardMul : 1) * eventEffects().bossRewardMul),
+        gems: e.kind==='megatitan'?25:5, xp: 50, seasonPoints: 30, applyEventMul: true,
+        reason: e.boss ? e.boss.name + ' 撃破' : 'タイタン撃破' });
     }
   }
+}
+function finalWaveOf(room) {
+  if (room.mode === 'endless') return Infinity;
+  if (room.mode === 'dungeon') return DUNGEON.waves;
+  if (room.mode === 'bossrush') return 10;
+  if (room.mode === 'raid') return 5;
+  return (DIFF_MAP[room.difficulty] || DIFFICULTIES[0]).waves || 15;
 }
 function tickRoom(room) {
   if (room.players.size === 0 || room.phase === 'over') return;
@@ -579,11 +1072,11 @@ function tickRoom(room) {
   }
   if (room.phase === 'wave' && room.spawnQueue.length === 0 && room.enemies.size === 0) {
     const diffW=DIFF_MAP[room.difficulty]||DIFFICULTIES[0];
-    const finalWave=room.mode==='endless'?Infinity:(room.mode==='bossrush'?10:room.mode==='raid'?5:diffW.waves||15);
+    const finalWave=finalWaveOf(room);
     if(room.wave>=finalWave){
       room.phase='over';room.prepEndsAt=null;room.won=true;
       recordWaveCleared(room,room.wave);recordGameOver(room);
-      for(const p of room.players.values())grantReward(p.sid,p.data,{coins:Math.round(200*diffW.rewardMul*((ISLAND_MAP[room.islandId]||{}).rewardMul||1)),gems:room.mode==='raid'?30:10,reason:'勝利ボーナス'});
+      for(const p of room.players.values())grantReward(p.sid,p.data,{coins:Math.round(200*diffW.rewardMul*((ISLAND_MAP[room.islandId]||{}).rewardMul||1)),gems:room.mode==='raid'?30:10,seasonPoints:50,applyEventMul:true,reason:'勝利ボーナス'});
       io.to(room.code).emit('notice',{msg:`VICTORY! Wave ${room.wave} 制圧完了`});
       return;
     }
@@ -617,13 +1110,17 @@ function battleSnapshot(room, forSid) {
     roomCode: room.code, stage: room.stage, islandId: room.islandId || null, islandName: (ISLAND_MAP[room.islandId]||{}).name || null, difficulty: room.difficulty, mode: room.mode||'normal', autoSkip:!!room.autoSkip, spectatorCount:room.spectators?room.spectators.size:0,
     wave: room.wave, phase: room.phase, lives: room.lives, speed: room.speed,
     prepLeft: room.phase === 'build' && room.prepEndsAt ? Math.max(0, Math.ceil((room.prepEndsAt - Date.now()) / 1000)) : null,
-    finalWave: room.mode==='endless'?null:(room.mode==='bossrush'?10:room.mode==='raid'?5:((DIFF_MAP[room.difficulty]||{}).waves||15)), won:!!room.won,
+    finalWave: room.mode==='endless'?null:finalWaveOf(room), won:!!room.won,
+    dungeon: room.mode==='dungeon' ? { waves: DUNGEON.waves, trapWave: DUNGEON.trapWave, hiddenWave: DUNGEON.hiddenWave,
+      event: room.phase==='wave' ? dungeonEventForWave(room.wave) : null } : null,
     nextWave: room.phase==='build'?waveComp(room.wave+1,room.mode,room.islandId).reduce((m,k)=>(m[k]=(m[k]||0)+1,m),{}):null,
     myMoney: me ? me.money : 0,
     enemies: [...room.enemies.values()].map(e => ({
       id: e.id, kind: e.kind, x: e.x, z: e.z, ang: e.ang,
       hp: Math.max(0, Math.round(e.hp)), maxHp: e.maxHp,
       slow: now < e.slowUntil, slowFactor: now < e.slowUntil ? e.slowFactor : 1,
+      bossName: e.boss ? e.boss.name : null, bossColor: e.boss ? e.boss.color : null,
+      armorBroken: !!e.armorBroken,
     })),
     towers: [...room.towers.values()].map(t => ({
       id: t.id, unitId: t.unitId, ownerSid: t.ownerSid, ownerName: t.ownerName,
@@ -632,11 +1129,14 @@ function battleSnapshot(room, forSid) {
       rate: t.rate, cost: t.cost, spent: t.spent, farm:t.farm||0, maxLv:t.unitId==='santa_farm'?6:5, equip:t.equip||[],
     })),
     players: [...room.players.values()].map(p => ({
-      sid: p.sid, displayName: p.displayName, x: p.x, z: p.z, ry: p.ry,
+      sid: p.sid, displayName: p.displayName, title: p.title || '', x: p.x, z: p.z, ry: p.ry,
       anim: p.anim, color: p.color, skin: p.skin,
     })),
     hits: room.hits,
-    boss: bossE ? { hp: Math.max(0, Math.round(bossE.hp)), maxHp: bossE.maxHp, name: (ENEMY_DEFS[bossE.kind]||{}).name||'タイタン' } : null,
+    boss: bossE ? { hp: Math.max(0, Math.round(bossE.hp)), maxHp: bossE.maxHp,
+      name: bossE.boss ? bossE.boss.name : ((ENEMY_DEFS[bossE.kind]||{}).name||'タイタン'),
+      epithet: bossE.boss ? bossE.boss.epithet : null, color: bossE.boss ? bossE.boss.color : null,
+      weakLabel: bossE.boss ? bossE.boss.weakLabel : null, armorBroken: !!bossE.armorBroken } : null,
     path: PATH,
   };
 }
@@ -671,7 +1171,9 @@ function joinLobby(socket) {
     lobbyPlayers.set(socket.id, p);
   }
   p.id = a.id; p.accountKey = socket.data.accountKey || null;
-  p.displayName = a.displayName; p.skin = a.skin; p.isAdmin = isAdminData(a);
+  p.displayName = a.displayName; p.skin = a.skin; p.isAdmin = isAdminData(a); p.title = titleFor(a);
+  p.pet = (flagOn('pet') && a.pets && a.pets.active && a.pets.owned[a.pets.active])
+    ? { id: a.pets.active, stage: a.pets.owned[a.pets.active].stage } : null;
   socket.join('LOBBY');
 }
 function leaveLobby(socket) { lobbyPlayers.delete(socket.id); socket.leave('LOBBY'); }
@@ -680,12 +1182,35 @@ setInterval(() => {
   if (!lobbyPlayers.size) return;
   io.to('LOBBY').emit('lobbyState', {
     players: [...lobbyPlayers.values()].map(p => ({
-      sid: p.sid, id: p.id, displayName: p.displayName, x: p.x, z: p.z, ry: p.ry,
-      anim: p.anim, skin: p.skin, color: p.color, isAdmin: p.isAdmin,
+      sid: p.sid, id: p.id, displayName: p.displayName, title: p.title || '', x: p.x, z: p.z, ry: p.ry,
+      anim: p.anim, skin: p.skin, color: p.color, isAdmin: p.isAdmin, pet: p.pet || null,
     })),
   });
   } catch (e) { console.error('lobby broadcast error', e); }
 }, 200);
+/* Stage 7: イベント開始/終了・シーズン切替を再起動なしで反映する。
+ * 60秒ごとにカタログ（イベントカレンダー/シーズン/ワールドイベント）を再配信し、
+ * ランダムワールドイベント発生時はアナウンス＋プロフィール更新を送る。 */
+let lastWorldEventAnnounced = '';
+let lastCatalogEventKey = '';
+setInterval(() => {
+  try {
+    const now = Date.now();
+    const fx = eventEffects(now);
+    const we = randomWorldEvent(now);
+    const key = fx.activeIds.join(',') + '|' + seasonInfo(now).no + '|' + (we.active ? we.active.slotId : '');
+    if (key !== lastCatalogEventKey) {
+      lastCatalogEventKey = key;
+      io.emit('catalog', catalogPayload(now));
+      for (const s of io.sockets.sockets.values()) if (s.data.dataObj) emitProfile(s);
+    }
+    if (we.active && we.active.slotId !== lastWorldEventAnnounced) {
+      lastWorldEventAnnounced = we.active.slotId;
+      io.emit('announce', { text: 'ワールドイベント「' + we.active.reward.label + '」発生！ イベント画面から受け取ろう（あと20分）', from: 'system' });
+      io.emit('worldEvent', we);
+    }
+  } catch (e) { console.error('event calendar tick error', e); }
+}, 20000);
 function applyMove(p, payload, boundX, boundZ) {
   const nx = Number(payload && payload.x), nz = Number(payload && payload.z);
   if (!isFinite(nx) || !isFinite(nz)) return;
@@ -741,7 +1266,7 @@ function notifyGrant(socket, itemId, qty) {
   if (itemId === 'ginger') r.ginger = qty;
   socket.emit('reward', r);
   emitProfile(socket);
-  socket.emit('notice', { msg: `🎁 ${itemName(itemId)} ×${qty} を受け取った` });
+  socket.emit('notice', { msg: `${itemName(itemId)} ×${qty} を受け取った` });
 }
 function recordAdminHistory(adminData, entry) {
   audit('admin', { admin: adminData && adminData.id, ...entry });
@@ -915,7 +1440,11 @@ io.on('connection', (socket) => {
     'exchangeSantaFarm','claimQuest','claimBattlePass','buySkin','redeemCode','claimMail','sendGift',
     'claimAfk','claimCollection','claimBeginner','rollTrait','exchangeDupes','clanCreate','clanDonate',
     'marketBuy','claimRankingReward','redeemInvite','pullEquipGacha','enhanceEquip','dismantleEquip',
-    'adminGrant','adminGrantChance','adminGrantRandom','adminMail','claimStoryReward']);
+    'adminGrant','adminGrantChance','adminGrantRandom','adminMail','claimStoryReward',
+    'claimSeasonReward','claimLoginMilestone','claimFreeBox','claimWorldEvent',
+    'auctionCreate','auctionBid','auctionBuyNow','auctionCancel',
+    'claimClanWarReward','arenaMatch',
+    'exchangeUnit','buyFurniture','adoptPet','feedPet','evolvePet','minigameFinish']);
   socket.use((packet, next) => {
     const event = packet[0];
     if (!flagOn('opIdempotency') || !CURRENCY_EVENTS.has(event)) return next();
@@ -927,6 +1456,7 @@ io.on('connection', (socket) => {
     let opId = payload.opId;
     if (!ledger.validOpId(opId)) opId = 'srv_' + ledger.newTxId(); // 旧クライアント互換: サーバー採番
     const fp = ledger.fingerprint(event, payload);
+    if (packet[1] && typeof packet[1] === 'object') packet[1].opId = opId;
     const prev = a.processedOps[opId];
     if (prev) {
       if (prev.event !== event || prev.fp !== fp) {
@@ -1095,12 +1625,13 @@ io.on('connection', (socket) => {
     const unitId = payload && payload.unitId;
     const u = a.units[unitId];
     if (!u || !UNITS[unitId]) return cb(ack, { ok: false, error: 'そのユニットは未所持だ', profile: publicProfile(a) });
-    if (u.evo >= 2) return cb(ack, { ok: false, error: '最大進化に到達している', profile: publicProfile(a) });
-    if (u.lv < 10) return cb(ack, { ok: false, error: `進化にはLv10が必要だ（現在Lv${u.lv}）`, profile: publicProfile(a) });
-    const cost = [50, 120][u.evo];
+    const maxEvo = flagOn('growth') ? EVOLUTION.maxEvo : 2;
+    if (u.evo >= maxEvo) return cb(ack, { ok: false, error: '最大進化に到達している', profile: publicProfile(a) });
+    if (u.lv < EVOLUTION.requiredLv) return cb(ack, { ok: false, error: `進化にはLv${EVOLUTION.requiredLv}が必要だ（現在Lv${u.lv}）`, profile: publicProfile(a) });
+    const cost = EVOLUTION.costs[u.evo];
     if (a.shards < cost) return cb(ack, { ok: false, error: `欠片が足りない（必要 ${cost}）`, profile: publicProfile(a) });
     a.shards -= cost; u.evo++; persist(a);
-    cb(ack, { ok: true, unitId, evo: u.evo, profile: publicProfile(a) });
+    cb(ack, { ok: true, unitId, evo: u.evo, evoName: EVOLUTION.names[u.evo], cost, profile: publicProfile(a) });
   });
   function rollResults(a, unitIds, featuredId) {
     return unitIds.map(unitId => {
@@ -1108,7 +1639,7 @@ io.on('connection', (socket) => {
       const { isNew, shards, shiny } = grantUnit(a, unitId, 1);
       const featured = unitId === featuredId || unitId === 'frostqueen';
       if (unitId === 'frostqueen') {
-        io.emit('announce', { text: `❄️${a.displayName} がフロストクイーンを排出した！`, from: 'system' });
+        io.emit('announce', { text: `${a.displayName} がフロストクイーンを排出した！`, from: 'system' });
       }
       return { unitId, rarity: def.rarity, isNew, shards, featured, shiny:!!shiny };
     });
@@ -1134,13 +1665,13 @@ io.on('connection', (socket) => {
       }
       if (['legend', 'mythic', 'godly'].includes(rarity)) a.pity = 0; else a.pity++;
       const cands = Object.values(UNITS).filter(u => u.rarity === rarity);
-      const weights = cands.map(u => u.id === pickup.unitId ? 3 : 1);
+      const weights = cands.map(u => u.id === pickup.unitId ? eventEffects().pickupWeight : 1);
       let r = Math.random() * weights.reduce((s, w) => s + w, 0), chosen = cands[0];
       for (let j = 0; j < cands.length; j++) { if (r < weights[j]) { chosen = cands[j]; break; } r -= weights[j]; }
       ids.push(chosen.id);
     }
     const results = rollResults(a, ids, pickup.unitId);
-    a.xp += 5 * n; persist(a); checkQuestNotice(socket.id, a);
+    a.xp += 5 * n; addSeasonPoints(a, 5 * n); persist(a); checkQuestNotice(socket.id, a);
     cb(ack, { ok: true, results, profile: publicProfile(a) });
   });
   socket.on('openBox', (payload, ack) => {
@@ -1148,23 +1679,31 @@ io.on('connection', (socket) => {
     const boxId = payload && payload.boxId;
     const box = BOXES[boxId];
     if (!box) return cb(ack, { ok: false, error: 'そのボックスは存在しない', profile: publicProfile(a) });
+    /* Stage 11: 期間限定BOXは開催中だけ開封できる（サーバー時刻判定） */
+    if (box.limited) {
+      if (!flagOn('limitedBox'))
+        return cb(ack, { ok: false, error: '期間限定BOXは現在停止中だ', profile: publicProfile(a) });
+      const st = life.limitedBoxState(boxId);
+      if (!st.active)
+        return cb(ack, { ok: false, error: 'その限定BOXは期間外だ（次回開催を待ってほしい）', profile: publicProfile(a) });
+    }
     const n = (payload && payload.count) === 10 ? 10 : 1;
     const tickets = Math.min(a.boxTickets[boxId] || 0, n);
     const rest = n - tickets;
-    if (boxId === 'lightning' && a.gems < box.priceGems * rest)
+    if (box.priceGems && a.gems < box.priceGems * rest)
       return cb(ack, { ok: false, error: `ジェムが足りない（必要 ${box.priceGems * rest}）`, profile: publicProfile(a) });
-    if (boxId === 'xmas' && a.ginger < box.priceGinger * rest)
+    if (box.priceGinger && a.ginger < box.priceGinger * rest)
       return cb(ack, { ok: false, error: `ジンジャーブレッドTokenが足りない（必要 ${box.priceGinger * rest}）`, profile: publicProfile(a) });
     a.boxTickets[boxId] -= tickets;
-    if (boxId === 'lightning') a.gems -= box.priceGems * rest;
-    else a.ginger -= box.priceGinger * rest;
+    if (box.priceGems) a.gems -= box.priceGems * rest;
+    if (box.priceGinger) a.ginger -= box.priceGinger * rest;
     const ids = [];
     for (let i = 0; i < n; i++) {
       let r = Math.random() * 100, chosen = box.contents[0].unitId;
       for (const c of box.contents) { if (r < c.rate) { chosen = c.unitId; break; } r -= c.rate; }
       ids.push(chosen);
     }
-    const results = rollResults(a, ids, null);
+    const results = rollResults(a, ids, box.pickupUnitId || null);
     persist(a); checkQuestNotice(socket.id, a);
     cb(ack, { ok: true, results, profile: publicProfile(a) });
   });
@@ -1180,7 +1719,7 @@ io.on('connection', (socket) => {
     if(a.units.santa_farm)return cb(ack,{ok:false,error:'すでに所持している',profile:publicProfile(a)});
     if(a.ginger<15000)return cb(ack,{ok:false,error:'ジンジャーブレッドTokenが足りない（必要15000）',profile:publicProfile(a)});
     a.ginger-=15000;grantUnit(a,'santa_farm',1);persist(a);
-    io.emit('announce',{text:`🎅 ${a.displayName} が限定 Santa Farm を交換した！`,from:'system'});
+    io.emit('announce',{text:`${a.displayName} が限定 Santa Farm を交換した！`,from:'system'});
     cb(ack,{ok:true,profile:publicProfile(a)});});
   socket.on('claimQuest', (payload, ack) => {
     const a = requireAuth(ack); if (!a) return;
@@ -1191,14 +1730,17 @@ io.on('connection', (socket) => {
       if (questClaimed(a, q)) return cb(ack, { ok: false, error: '受取済みだ', profile: publicProfile(a) });
       if (statValue(a, q.stat) < q.target) return cb(ack, { ok: false, error: '未達成だ', profile: publicProfile(a) });
       a.claimedQuests[id] = q.kind === 'daily' ? todayJST() : q.kind === 'weekly' ? weekKeyJST() : true;
-      a.coins += q.coins; a.gems += q.gems; a.xp += q.xp; addBpXp(a, q.xp); persist(a);
-      socket.emit('reward', { coins: q.coins, gems: q.gems, ginger: 0, xp: q.xp, reason: `クエスト「${q.name}」` });
-      return cb(ack, { ok: true, coins: q.coins, gems: q.gems, xp: q.xp, profile: publicProfile(a) });
+      const fx = eventEffects();
+      const qCoins = Math.round(q.coins * fx.coinMul), qXp = Math.round(q.xp * fx.xpMul);
+      a.coins += qCoins; a.gems += q.gems; a.xp += qXp; addBpXp(a, q.xp);
+      addSeasonPoints(a, q.kind === 'weekly' ? 80 : q.kind === 'daily' ? 30 : 50); persist(a);
+      socket.emit('reward', { coins: qCoins, gems: q.gems, ginger: 0, xp: qXp, reason: `クエスト「${q.name}」` });
+      return cb(ack, { ok: true, coins: qCoins, gems: q.gems, xp: qXp, profile: publicProfile(a) });
     }
     if (ach) {
       if (a.claimedAch[id]) return cb(ack, { ok: false, error: '受取済みだ', profile: publicProfile(a) });
       if (statValue(a, ach.stat) < ach.target) return cb(ack, { ok: false, error: '未達成だ', profile: publicProfile(a) });
-      a.claimedAch[id] = true; a.coins += ach.coins; a.gems += ach.gems; persist(a);
+      a.claimedAch[id] = true; a.coins += ach.coins; a.gems += ach.gems; addSeasonPoints(a, 40); persist(a);
       socket.emit('reward', { coins: ach.coins, gems: ach.gems, ginger: 0, xp: 0, reason: `実績「${ach.name}」` });
       return cb(ack, { ok: true, coins: ach.coins, gems: ach.gems, xp: 0, profile: publicProfile(a) });
     }
@@ -1211,7 +1753,7 @@ io.on('connection', (socket) => {
     if (!t) return cb(ack, { ok: false, error: 'そのティアは存在しない', profile: publicProfile(a) });
     if (a.battlePass.claimed.includes(tier)) return cb(ack, { ok: false, error: '受取済みだ', profile: publicProfile(a) });
     if (a.battlePass.xp < t.needXp) return cb(ack, { ok: false, error: `バトルパスXPが足りない（必要 ${t.needXp}）`, profile: publicProfile(a) });
-    a.battlePass.claimed.push(tier); a.coins += t.coins; a.gems += t.gems; persist(a);
+    a.battlePass.claimed.push(tier); a.coins += t.coins; a.gems += t.gems; addSeasonPoints(a, tier * 10); persist(a);
     socket.emit('reward', { coins: t.coins, gems: t.gems, ginger: 0, xp: 0, reason: `バトルパス Tier ${tier}` });
     cb(ack, { ok: true, coins: t.coins, gems: t.gems, profile: publicProfile(a) });
   });
@@ -1220,6 +1762,8 @@ io.on('connection', (socket) => {
     const skinId = payload && (payload.skinId || payload.id);
     const def = SKINS.find(s => s.id === skinId);
     if (!def) return cb(ack, { ok: false, error: 'そのスキンは存在しない', profile: publicProfile(a) });
+    if (def.stage6 && !flagOn('growth')) return cb(ack, { ok: false, error: 'そのスキンは停止中だ', profile: publicProfile(a) });
+    if (def.arenaOnly) return cb(ack, { ok: false, error: 'アリーナ・マスター到達報酬の限定スキンだ（購入不可）', profile: publicProfile(a) });
     if (a.skinsOwned.includes(skinId)) return cb(ack, { ok: false, error: 'すでに所持している', profile: publicProfile(a) });
     if (a.coins < def.price) return cb(ack, { ok: false, error: `コインが足りない（必要 ${def.price}）`, profile: publicProfile(a) });
     a.coins -= def.price; a.skinsOwned.push(skinId); a.skin = skinId; persist(a);
@@ -1250,7 +1794,7 @@ io.on('connection', (socket) => {
     if (!a.storyProgress.cleared.includes(ch.id)) return cb(ack, { ok: false, error: '未クリアだ（Wave10クリアで達成）', profile: publicProfile(a) });
     if (a.storyProgress.claimed.includes(ch.id)) return cb(ack, { ok: false, error: '受取済みだ', profile: publicProfile(a) });
     a.storyProgress.claimed.push(ch.id);
-    a.coins += ch.reward.coins; a.gems += ch.reward.gems; a.xp += ch.reward.xp; addBpXp(a, ch.reward.xp); persist(a);
+    a.coins += ch.reward.coins; a.gems += ch.reward.gems; a.xp += ch.reward.xp; addBpXp(a, ch.reward.xp); addSeasonPoints(a, 60); persist(a);
     socket.emit('reward', { coins: ch.reward.coins, gems: ch.reward.gems, ginger: 0, xp: ch.reward.xp, reason: ch.title });
     cb(ack, { ok: true, profile: publicProfile(a) });
   });
@@ -1282,25 +1826,103 @@ io.on('connection', (socket) => {
     const mins=Math.floor((Date.now()-(a.afkLast||Date.now()))/60000);
     if(mins<10)return fail(ack,'AFK報酬は10分ごとに貯まる（あと'+(10-mins)+'分）',a);
     const capped=Math.min(mins,720);const coins=capped*2;const gems=Math.floor(capped/120);
-    a.afkLast=Date.now();a.coins+=coins;a.gems+=gems;persist(a);done(ack,a,{coins,gems,mins:capped});});
+    a.afkLast=Date.now();a.coins+=coins;a.gems+=gems;addSeasonPoints(a,10);persist(a);done(ack,a,{coins,gems,mins:capped});});
   socket.on('claimCollection',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
     const count=Object.keys(a.units).length;let got={coins:0,gems:0};
     for(const r of COLLECTION_REWARDS)if(count>=r.count&&!a.collectionClaimed.includes(r.count)){
       a.collectionClaimed.push(r.count);got.coins+=r.coins;got.gems+=r.gems;}
     if(!got.coins)return fail(ack,'受け取れるコレクション報酬がない',a);
-    a.coins+=got.coins;a.gems+=got.gems;persist(a);done(ack,a,{got});});
+    a.coins+=got.coins;a.gems+=got.gems;addSeasonPoints(a,50);persist(a);done(ack,a,{got});});
   socket.on('claimBeginner',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
     let got={coins:0,gems:0};
     for(const b of BEGINNER)if(statValue(a,b.stat)>=b.target&&!a.beginnerClaimed.includes(b.id)){
       a.beginnerClaimed.push(b.id);got.coins+=b.coins;got.gems+=b.gems;}
     if(!got.coins)return fail(ack,'受け取れる初心者ミッションがない',a);
-    a.coins+=got.coins;a.gems+=got.gems;persist(a);done(ack,a,{got});});
+    a.coins+=got.coins;a.gems+=got.gems;addSeasonPoints(a,30);persist(a);done(ack,a,{got});});
+
+  /* ===== Stage 7: シーズン / 称号 / 習慣系 =====
+   * 通貨付与は全て opId冪等ミドルウェア＋台帳捕捉経由。二重受取は
+   * 受取済み記録（claimed配列/スロットID）でも弾く二重ガード。 */
+  socket.on('claimSeasonReward',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    const tier=Math.floor(Number(payload&&payload.tier)||0);
+    const res=claimSeasonRewardData(a,tier);
+    if(!res.ok)return fail(ack,res.error,a);
+    const r=res.reward;
+    a.coins+=r.coins;a.gems+=r.gems;a.shards+=r.shards;persist(a);
+    socket.emit('reward',{coins:r.coins,gems:r.gems,shards:r.shards,ginger:0,xp:0,
+      reason:'シーズン'+res.seasonNo+' 報酬 Tier '+tier});
+    done(ack,a,{tier,seasonNo:res.seasonNo,coins:r.coins,gems:r.gems,shards:r.shards});});
+  socket.on('seasonRanking',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    const info=seasonInfo();
+    const list=Object.values(accounts).map(acc=>{ensureData(acc,acc.id);
+      return {displayName:acc.displayName,title:titleFor(acc),level:levelFromXp(acc.xp),
+        seasonPoints:ensureSeasonData(acc).points};})
+      .filter(x=>x.seasonPoints>0)
+      .sort((x,y)=>y.seasonPoints-x.seasonPoints).slice(0,10);
+    const mine=ensureSeasonData(a).points;
+    const rank=mine>0?Object.values(accounts).filter(acc=>ensureSeasonData(acc).points>mine).length+1:null;
+    cb(ack,{ok:true,season:info,list,myPoints:mine,myRank:rank,profile:publicProfile(a)});});
+  socket.on('eventInfo',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    cb(ack,{ok:true,eventCalendar:eventCalendar(),season:{...seasonInfo(),rewards:SEASON_REWARDS},
+      worldEvent:randomWorldEvent(),profile:publicProfile(a)});});
+  socket.on('setTitle',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    if(!flagOn('titles'))return fail(ack,'称号は停止中だ',a);
+    const titleId=String((payload&&payload.titleId)||'');
+    if(titleId){
+      const t=TITLE_MAP[titleId];
+      if(!t)return fail(ack,'その称号は存在しない',a);
+      if(!titleEarned(a,t))return fail(ack,'まだ獲得していない称号だ（'+t.desc+'）',a);
+    }
+    a.selectedTitle=titleId;persist(a);
+    const lp=lobbyPlayers.get(socket.id);if(lp)lp.title=titleFor(a);
+    const room=rooms.get(socket.data.roomCode);
+    const rp=room&&room.players.get(socket.id);if(rp)rp.title=titleFor(a);
+    done(ack,a,{title:titleFor(a),selectedTitle:a.selectedTitle});});
+  socket.on('claimLoginMilestone',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    if(!flagOn('habits'))return fail(ack,'連続ログイン節目報酬は停止中だ',a);
+    const days=Math.floor(Number(payload&&payload.days)||0);
+    const m=LOGIN_MILESTONES.find(x=>x.days===days);
+    if(!m)return fail(ack,'その節目報酬は存在しない',a);
+    if(a.loginMilestonesClaimed.includes(days))return fail(ack,'受取済みだ',a);
+    if((a.loginStreak||0)<days)
+      return fail(ack,'連続ログインが足りない（あと'+(days-(a.loginStreak||0))+'日）',a);
+    a.loginMilestonesClaimed.push(days);
+    a.coins+=m.coins;a.gems+=m.gems;a.shards+=m.shards;addSeasonPoints(a,50);persist(a);
+    socket.emit('reward',{coins:m.coins,gems:m.gems,shards:m.shards,ginger:0,xp:0,
+      reason:'連続ログイン'+days+'日 節目報酬'});
+    done(ack,a,{days,coins:m.coins,gems:m.gems,shards:m.shards});});
+  socket.on('claimFreeBox',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    const res=claimFreeBoxData(a,Date.now());
+    if(!res.ok)return fail(ack,res.error,a);
+    const r=res.reward;
+    a.coins+=r.coins;a.gems+=r.gems;a.shards+=r.shards;addSeasonPoints(a,30);persist(a);
+    socket.emit('reward',{coins:r.coins,gems:r.gems,shards:r.shards,ginger:0,xp:0,reason:r.label});
+    done(ack,a,{reward:r,nextAt:res.nextAt});});
+  socket.on('claimWorldEvent',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    const res=claimWorldEventData(a,Date.now());
+    if(!res.ok)return fail(ack,res.error,a);
+    const r=res.reward;
+    a.coins+=r.coins;a.gems+=r.gems;a.shards+=r.shards;addSeasonPoints(a,20);persist(a);
+    socket.emit('reward',{coins:r.coins,gems:r.gems,shards:r.shards,ginger:0,xp:0,reason:r.label});
+    done(ack,a,{reward:r,slotId:res.slotId});});
+
   socket.on('rollTrait',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
     const u=a.units[payload&&payload.unitId];if(!u)return fail(ack,'未所持だ',a);
-    if(a.shards<10)return fail(ack,'シャードが足りない（必要10）',a);
-    a.shards-=10;let r=Math.random()*TRAITS.reduce((x,t)=>x+t.weight,0),chosen=TRAITS[0];
+    /* Stage 6: ロック中は高コストで「現在より下がらない」厳選になる */
+    const locked=!!(flagOn('growth')&&u.traitLock);
+    const cost=locked?TRAIT_REROLL.lockCost:TRAIT_REROLL.cost;
+    if(a.shards<cost)return fail(ack,'シャードが足りない（必要'+cost+'）',a);
+    a.shards-=cost;let r=Math.random()*TRAITS.reduce((x,t)=>x+t.weight,0),chosen=TRAITS[0];
     for(const t of TRAITS){if(r<t.weight){chosen=t;break;}r-=t.weight;}
-    u.trait=chosen.id==='none'?null:chosen.id;persist(a);done(ack,a,{trait:chosen});});
+    const prevId=u.trait||'none';
+    let kept=false;
+    if(locked&&(TRAIT_RANK[chosen.id]||0)<(TRAIT_RANK[prevId]||0)){chosen=TRAIT_MAP[prevId];kept=true;}
+    u.trait=chosen.id==='none'?null:chosen.id;persist(a);
+    done(ack,a,{trait:chosen,cost,locked,kept});});
+  socket.on('toggleTraitLock',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    if(!flagOn('growth'))return fail(ack,'特性ロックは停止中だ',a);
+    const u=a.units[payload&&payload.unitId];if(!u)return fail(ack,'未所持だ',a);
+    u.traitLock=!u.traitLock;persist(a);done(ack,a,{unitId:payload.unitId,traitLock:u.traitLock});});
   socket.on('toggleFavorite',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
     const id=payload&&payload.unitId;if(!UNITS[id])return fail(ack,'存在しない',a);
     a.favorites=a.favorites.includes(id)?a.favorites.filter(x=>x!==id):a.favorites.concat([id]);
@@ -1320,25 +1942,267 @@ io.on('connection', (socket) => {
     if(!shards)return fail(ack,'交換できる被りがない（お気に入りは除外）',a);
     a.shards+=shards;persist(a);done(ack,a,{shards});});
   socket.on('clanInfo',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    const week=clanWarLib.clanWarWeek();
     const members=a.clanName?Object.values(accounts).filter(x=>x.clanName===a.clanName)
-      .map(x=>({displayName:x.displayName,level:levelFromXp(x.xp||0),contrib:x.clanContrib||0}))
+      .map(x=>({displayName:x.displayName,level:levelFromXp(x.xp||0),contrib:x.clanContrib||0,
+        warScore:clanWarScoreOf(x,week.id,a.clanName)||0,
+        locked:lockedClanForWeek(x,week)===a.clanName}))
       .sort((x,y)=>y.contrib-x.contrib):[];
     const clans={};for(const x of Object.values(accounts))if(x.clanName)clans[x.clanName]=(clans[x.clanName]||0)+1;
-    cb(ack,{ok:true,clanName:a.clanName,members,clans:Object.entries(clans).map(([name,count])=>({name,count})),profile:publicProfile(a)});});
+    cb(ack,{ok:true,clanName:a.clanName,members,
+      clans:Object.entries(clans).map(([name,count])=>({name,count,base:clanBaseOf(name),
+        warScore:clanWarClanTotal(week.id,name).total})),
+      war:clanWarInfoFor(a),profile:publicProfile(a)});});
   socket.on('clanCreate',(payload,ack)=>{const a=requireAuth(ack);if(!a||a.isGuest)return fail(ack,'ゲストは作れない',a);
     const name=String((payload&&payload.name)||'').trim().slice(0,16);
     if(name.length<2)return fail(ack,'クラン名は2文字以上',a);
     if(Object.values(accounts).some(x=>x.clanName===name))return fail(ack,'そのクラン名は使用中',a);
     if(a.coins<500)return fail(ack,'作成に500コイン必要',a);
-    a.coins-=500;a.clanName=name;a.clanContrib=0;persist(a);done(ack,a,{});});
+    a.coins-=500;setClanMembership(a,name);a.clanContrib=0;
+    a.clanBase=clanWarLib.defaultClanBase();persist(a);done(ack,a,{});});
   socket.on('clanJoin',(payload,ack)=>{const a=requireAuth(ack);if(!a||a.isGuest)return fail(ack,'ゲストは入れない',a);
     const name=String((payload&&payload.name)||'').trim();
     if(!Object.values(accounts).some(x=>x.clanName===name))return fail(ack,'クランが見つからない',a);
-    a.clanName=name;persist(a);done(ack,a,{});});
-  socket.on('clanLeave',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;a.clanName='';persist(a);done(ack,a,{});});
+    setClanMembership(a,name);a.clanBase=clanBaseOf(name);persist(a);done(ack,a,{});});
+  socket.on('clanLeave',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    setClanMembership(a,'');a.clanBase=null;persist(a);done(ack,a,{});});
   socket.on('clanDonate',(payload,ack)=>{const a=requireAuth(ack);if(!a||!a.clanName)return fail(ack,'クラン未加入',a);
     if(a.coins<100)return fail(ack,'100コイン必要',a);
     a.coins-=100;a.clanContrib+=10;persist(a);done(ack,a,{});});
+  /* Stage 9: クラン拠点カスタム（旗・色・展示ユニット）。メンバー全員に反映する。 */
+  socket.on('clanBaseSet',(payload,ack)=>{const a=requireAuth(ack);if(!a||a.isGuest)return fail(ack,'ゲストは変更できない',a);
+    if(!flagOn('clanWar'))return fail(ack,'クラン対抗戦は現在停止中だ',a);
+    if(!a.clanName)return fail(ack,'クラン未加入',a);
+    const showcase=payload&&payload.showcase?String(payload.showcase):'';
+    if(showcase&&!a.units[showcase])return fail(ack,'展示ユニットは所持ユニットから選んでほしい',a);
+    const base=clanWarLib.validClanBase({flag:payload&&payload.flag,color:payload&&payload.color,showcase},a.units);
+    for(const x of Object.values(accounts))if(x.clanName===a.clanName){ensureData(x,x.id);x.clanBase={...base};persist(x);}
+    audit('clan-base',{account:a.id,clan:a.clanName,base});
+    done(ack,a,{base,war:clanWarInfoFor(a)});});
+  /* Stage 9: 週間報酬の受取。試合ID（週ID×クラン）単位で一度だけ
+   * （claimed記録＋opId冪等の二重ガード、通貨は台帳経由）。 */
+  socket.on('claimClanWarReward',(payload,ack)=>{const a=requireAuth(ack);if(!a||a.isGuest)return fail(ack,'ゲストは受け取れない',a);
+    if(!flagOn('clanWar'))return fail(ack,'クラン対抗戦は現在停止中だ',a);
+    ensureClanWarWeek(a);
+    const wantWeek=payload&&payload.weekId?String(payload.weekId):'';
+    const entry=(a.clanWarHistory||[]).filter(h=>!wantWeek||h.weekId===wantWeek).slice(-1)[0];
+    if(!entry)return fail(ack,'受け取れる週間報酬がない',a);
+    if(entry.claimed)return fail(ack,'この週の報酬は受取済みだ',a);
+    if((entry.score||0)<clanWarLib.WAR_MIN_PERSONAL)
+      return fail(ack,'個人スコア'+clanWarLib.WAR_MIN_PERSONAL+'点以上で受け取れる（現在'+(entry.score||0)+'点）',a);
+    const m=clanWarMatchup(clanWarWeekOf(entry.weekId),entry.clan);
+    const result=clanWarLib.warResult(m.myScore,m.opponentScore);
+    const reward=clanWarLib.warReward(result,entry.score||0);
+    entry.claimed=true;entry.result=result;entry.claimedAt=Date.now();
+    a.coins+=reward.coins;a.gems+=reward.gems;a.shards+=reward.shards;
+    addSeasonPoints(a,60);persist(a);
+    audit('clan-war-reward',{account:a.id,matchId:clanWarLib.matchId(entry.weekId,entry.clan),result,reward});
+    done(ack,a,{warReward:{weekId:entry.weekId,clan:entry.clan,result,
+      myScore:m.myScore,opponent:m.opponent,isCpu:m.isCpu,opponentScore:m.opponentScore,reward},
+      war:clanWarInfoFor(a)});});
+  /* Stage 10: アリーナ情報（ランク・勝敗・残り回数・自分の編成） */
+  socket.on('arenaInfo',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    cb(ack,{ok:true,enabled:flagOn('arena'),arena:publicProfile(a).arena,
+      team:arenaLib.teamSnapshot(a),profile:publicProfile(a)});});
+  /* Stage 10: アリーナ対戦（決定的シミュレーション、opId冪等で二重実行なし）。
+   * 相手は他プレイヤーの編成スナップショット（レート近傍から選定）、不在時はCPU編成。 */
+  socket.on('arenaMatch',(payload,ack)=>{const a=requireAuth(ack);if(!a||a.isGuest)return fail(ack,'ゲストはアリーナに参加できない（登録してね）',a);
+    if(!flagOn('arena'))return fail(ack,'アリーナは現在停止中だ',a);
+    const now=Date.now();const today=todayJST();
+    const dailyCount=a.arena.dailyDate===today?a.arena.dailyCount:0;
+    if(dailyCount>=ARENA_CFG.dailyLimit)
+      return fail(ack,'今日のアリーナ対戦は上限（'+ARENA_CFG.dailyLimit+'回）に達した。明日また挑戦してね',a);
+    const cdLeft=(a.arena.lastMatchAt||0)+ARENA_CFG.cooldownMs-now;
+    if(cdLeft>0)return fail(ack,'クールダウン中だ（あと'+Math.ceil(cdLeft/1000)+'秒）',a);
+    const myTeam=arenaLib.teamSnapshot(a);
+    if(!myTeam.length)return fail(ack,'編成が空だ。編成画面でユニットをセットしてね',a);
+    const seed='arena_'+now.toString(36)+'_'+crypto.randomBytes(4).toString('hex');
+    const rng=arenaLib.rngFromSeed(seed+':opp');
+    const candidates=Object.entries(accounts)
+      .filter(([key,x])=>x&&!x.isGuest&&key!==String(a.id).toLowerCase()&&arenaLib.teamSnapshot(x).length)
+      .map(([key,x])=>{ensureData(x,key);return{key,name:x.displayName,rating:x.arena.rating,team:arenaLib.teamSnapshot(x)};})
+      .sort((x,y)=>Math.abs(x.rating-a.arena.rating)-Math.abs(y.rating-a.arena.rating)||(x.key<y.key?-1:1))
+      .slice(0,5);
+    const opponent=candidates.length
+      ?{...candidates[Math.floor(rng()*candidates.length)],isCpu:false}
+      :arenaLib.cpuOpponent(a.arena.rating);
+    const sim=arenaLib.simulateArena(myTeam,opponent.team,seed);
+    const result=sim.winner==='A'?'win':sim.winner==='B'?'lose':'draw';
+    const applied=arenaLib.applyArenaResult(a.arena,opponent.rating,result,today,now);
+    a.arena=applied.next;
+    a.arena.history=[{at:now,opponent:opponent.name,isCpu:!!opponent.isCpu,result,
+      delta:applied.delta,rating:applied.next.rating,rounds:sim.rounds,seed}]
+      .concat(a.arena.history||[]).slice(0,20);
+    a.coins+=applied.reward.coins;a.gems+=applied.reward.gems;a.shards+=applied.reward.shards;
+    let grantedSkin=null;
+    for(const rr of applied.rankRewards)
+      if(rr.skin&&!a.skinsOwned.includes(rr.skin)){a.skinsOwned.push(rr.skin);grantedSkin=rr.skin;}
+    addSeasonPoints(a,result==='win'?30:result==='draw'?15:10);
+    persist(a);
+    audit('arena-match',{account:a.id,seed,opponent:opponent.name,isCpu:!!opponent.isCpu,
+      result,delta:applied.delta,rating:applied.next.rating});
+    done(ack,a,{match:{seed,result,delta:applied.delta,reward:applied.reward,
+      rankRewards:applied.rankRewards,grantedSkin,
+      rankBefore:applied.rankBefore,rankAfter:applied.rankAfter,
+      opponent:{name:opponent.name,rating:opponent.rating,isCpu:!!opponent.isCpu,team:opponent.team},
+      myTeam,sim}});});
+
+  /* ===== Stage 11: シャード交換所（opId冪等＋台帳経由。二重実行で二重に交換できない） ===== */
+  socket.on('exchangeUnit',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    if(!flagOn('gachaExchange'))return fail(ack,'交換所は現在停止中だ',a);
+    const unitId=payload&&payload.unitId;const def=UNITS[unitId];
+    if(!def)return fail(ack,'そのユニットは存在しない',a);
+    const price=life.exchangePriceFor(def);
+    if(price==null)return fail(ack,'そのユニットは交換所の対象外だ（イベント交換所を見てほしい）',a);
+    if(a.shards<price)return fail(ack,'欠片が足りない（必要 '+price+' / 所持 '+a.shards+'）',a);
+    a.shards-=price;
+    const granted=grantUnit(a,unitId,1);
+    a.gachaExchangeCount=(a.gachaExchangeCount||0)+1;
+    addSeasonPoints(a,20);persist(a);
+    audit('gacha-exchange',{account:a.id,unitId,price,shardsBack:granted.shards});
+    done(ack,a,{unitId,price,isNew:granted.isNew,shardsBack:granted.shards});});
+
+  /* ===== Stage 12: マイホーム（家具購入はコイン・台帳/opId経由、配置は全体検証） ===== */
+  const homeView=(owner,isMine)=>({ownerName:owner.displayName,isMine:!!isMine,
+    home:{placed:owner.home.placed.map(x=>({...x})),showcase:[...owner.home.showcase],
+      code:isMine?owner.home.code:''}});
+  socket.on('buyFurniture',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    if(!flagOn('home'))return fail(ack,'マイホームは現在停止中だ',a);
+    const def=life.FURNITURE_MAP[payload&&payload.furnitureId];
+    if(!def)return fail(ack,'その家具は存在しない',a);
+    if(a.coins<def.price)return fail(ack,'コインが足りない（必要 '+def.price+'）',a);
+    a.coins-=def.price;
+    a.home.furniture[def.id]=(a.home.furniture[def.id]||0)+1;
+    persist(a);done(ack,a,{furnitureId:def.id,price:def.price});});
+  socket.on('placeFurniture',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    if(!flagOn('home'))return fail(ack,'マイホームは現在停止中だ',a);
+    const v=life.validatePlacement(payload&&payload.placed,a.home.furniture);
+    if(!v.ok)return fail(ack,v.error,a);
+    a.home.placed=v.placed;persist(a);done(ack,a,{homeView:homeView(a,true)});});
+  socket.on('setShowcase',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    if(!flagOn('home'))return fail(ack,'マイホームは現在停止中だ',a);
+    const ids=Array.isArray(payload&&payload.ids)?payload.ids:[];
+    const clean=[...new Set(ids)].filter(id=>UNITS[id]&&a.units[id]).slice(0,3);
+    if(ids.length&&!clean.length)return fail(ack,'展示は所持ユニットから選んでほしい',a);
+    a.home.showcase=clean;persist(a);done(ack,a,{homeView:homeView(a,true)});});
+  socket.on('homeInfo',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    if(!flagOn('home'))return fail(ack,'マイホームは現在停止中だ',a);
+    const code=String((payload&&payload.code)||'').trim().toUpperCase();
+    if(!code||code===a.home.code)return done(ack,a,{homeView:homeView(a,true)});
+    const owner=Object.values(accounts).find(x=>x&&!x.isGuest&&x.home&&x.home.code===code);
+    if(!owner)return fail(ack,'そのホームコードの家が見つからない',a);
+    ensureData(owner,owner.id);
+    done(ack,a,{homeView:homeView(owner,false)});});
+  socket.on('inviteHome',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    if(!flagOn('home'))return fail(ack,'マイホームは現在停止中だ',a);
+    const target=io.sockets.sockets.get(payload&&payload.targetSid);
+    if(!target||target.id===socket.id)return fail(ack,'招待先が見つからない',a);
+    target.emit('homeInvite',{fromName:a.displayName,code:a.home.code});
+    done(ack,a,{});});
+
+  /* ===== Stage 12: ペット（迎え入れ/餌/進化は台帳/opId経由、支援はgrantRewardで計算） ===== */
+  const syncLobbyPet=(a)=>{const lp=lobbyPlayers.get(socket.id);
+    if(lp)lp.pet=(flagOn('pet')&&a.pets.active&&a.pets.owned[a.pets.active])
+      ?{id:a.pets.active,stage:a.pets.owned[a.pets.active].stage}:null;};
+  socket.on('adoptPet',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    if(!flagOn('pet'))return fail(ack,'ペットは現在停止中だ',a);
+    const def=life.PET_MAP[payload&&payload.petId];
+    if(!def)return fail(ack,'そのペットは存在しない',a);
+    if(a.pets.owned[def.id])return fail(ack,'すでに一緒にいるペットだ',a);
+    if(a.coins<def.price)return fail(ack,'コインが足りない（必要 '+def.price+'）',a);
+    a.coins-=def.price;
+    a.pets.owned[def.id]={stage:0,exp:0};
+    if(!a.pets.active)a.pets.active=def.id;
+    persist(a);syncLobbyPet(a);done(ack,a,{petId:def.id,price:def.price});});
+  socket.on('setActivePet',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    if(!flagOn('pet'))return fail(ack,'ペットは現在停止中だ',a);
+    const petId=String((payload&&payload.petId)||'');
+    if(petId&&!a.pets.owned[petId])return fail(ack,'そのペットは未所持だ',a);
+    a.pets.active=petId;persist(a);syncLobbyPet(a);done(ack,a,{petId});});
+  socket.on('feedPet',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    if(!flagOn('pet'))return fail(ack,'ペットは現在停止中だ',a);
+    const petId=String((payload&&payload.petId)||a.pets.active||'');
+    if(!a.pets.owned[petId])return fail(ack,'そのペットは未所持だ',a);
+    if(a.coins<life.PET_FEED.coins)return fail(ack,'コインが足りない（必要 '+life.PET_FEED.coins+'）',a);
+    a.coins-=life.PET_FEED.coins;
+    a.pets.owned[petId].exp+=life.PET_FEED.exp;
+    persist(a);done(ack,a,{petId,exp:a.pets.owned[petId].exp});});
+  socket.on('evolvePet',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    if(!flagOn('pet'))return fail(ack,'ペットは現在停止中だ',a);
+    const petId=String((payload&&payload.petId)||a.pets.active||'');
+    const pet=a.pets.owned[petId];
+    if(!pet)return fail(ack,'そのペットは未所持だ',a);
+    const stageDef=life.PET_STAGES[pet.stage];
+    if(stageDef.expNeed==null)return fail(ack,'すでに究極体だ',a);
+    if(pet.exp<stageDef.expNeed)
+      return fail(ack,'経験値が足りない（必要 '+stageDef.expNeed+' / 現在 '+pet.exp+'）',a);
+    if(a.shards<stageDef.shardCost)
+      return fail(ack,'欠片が足りない（必要 '+stageDef.shardCost+'）',a);
+    a.shards-=stageDef.shardCost;pet.stage++;
+    persist(a);syncLobbyPet(a);
+    done(ack,a,{petId,stage:pet.stage,stageName:life.PET_STAGES[pet.stage].name});});
+
+  /* ===== Stage 13: ミニゲーム広場（サーバー発行セッション＋検証＋日次上限＋クールダウン。
+   * 報酬はopId冪等＋台帳経由。セッションは1回で消費し、切断で消える） ===== */
+  const miniSessions=new Map(); // sessionId -> {gameId,at,quizIdx,targets}
+  socket.on('minigameStart',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    if(!flagOn('minigame'))return fail(ack,'ミニゲーム広場は現在停止中だ',a);
+    const game=life.MINIGAME_MAP[payload&&payload.gameId];
+    if(!game)return fail(ack,'そのミニゲームは存在しない',a);
+    const cfg=life.minigameConfigFromEnv(process.env);
+    life.rollMinigameDay(a.minigame,todayJST());
+    if((a.minigame.plays[game.id]||0)>=cfg.dailyPlays)
+      return fail(ack,'今日の「'+game.name+'」は上限（'+cfg.dailyPlays+'回）に達した。明日また遊んでね',a);
+    const cdLeft=(a.minigame.lastFinishAt||0)+cfg.cooldownMs-Date.now();
+    if(cdLeft>0)return fail(ack,'クールダウン中だ（あと'+Math.ceil(cdLeft/1000)+'秒）',a);
+    if(a.minigame.points>=cfg.dailyPointCap)
+      return fail(ack,'今日のミニゲームポイントは上限（'+cfg.dailyPointCap+'）に達した',a);
+    const sessionId='mg_'+crypto.randomBytes(6).toString('hex');
+    const seed=crypto.randomBytes(4).readUInt32LE(0);
+    const session={gameId:game.id,at:Date.now()};
+    let extra={};
+    if(game.id==='quiz'){
+      session.quizIdx=life.pickQuiz(seed,5);
+      extra={questions:session.quizIdx.map(qi=>({q:life.QUIZ_BANK[qi].q,choices:life.QUIZ_BANK[qi].choices}))};
+    }else if(game.id==='target'){
+      session.targets=life.makeTargets(seed);
+      extra={targets:session.targets};
+    }else{
+      extra={checkpoints:life.RACE_CHECKPOINTS};
+    }
+    miniSessions.set(sessionId,session);
+    done(ack,a,Object.assign({sessionId,gameId:game.id},extra));});
+  socket.on('minigameFinish',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    if(!flagOn('minigame'))return fail(ack,'ミニゲーム広場は現在停止中だ',a);
+    const sessionId=String((payload&&payload.sessionId)||'');
+    const session=miniSessions.get(sessionId);
+    if(!session)return fail(ack,'セッションが見つからない（開始からやり直してほしい）',a);
+    miniSessions.delete(sessionId); // 1回で消費: 連打・再送で複製できない
+    if(Date.now()-session.at>life.MINIGAME_SESSION_MS)
+      return fail(ack,'制限時間を過ぎた（開始からやり直してほしい）',a);
+    let result;
+    if(session.gameId==='quiz')result=life.gradeQuiz(session.quizIdx,payload&&payload.answers);
+    else if(session.gameId==='target')result=life.validateTargetHits(payload&&payload.hitTimes,session.targets.length);
+    else result=life.validateRace(payload&&payload.checkpointTimes);
+    if(!result.ok)return fail(ack,result.error,a);
+    const cfg=life.minigameConfigFromEnv(process.env);
+    life.rollMinigameDay(a.minigame,todayJST());
+    if((a.minigame.plays[session.gameId]||0)>=cfg.dailyPlays)
+      return fail(ack,'今日のプレイ上限に達した',a);
+    const points=Math.min(result.points,Math.max(0,cfg.dailyPointCap-a.minigame.points));
+    const reward=life.minigameReward(points);
+    a.minigame.plays[session.gameId]=(a.minigame.plays[session.gameId]||0)+1;
+    a.minigame.points+=points;a.minigame.totalPoints+=points;
+    a.minigame.lastFinishAt=Date.now();
+    a.coins+=reward.coins;a.shards+=reward.shards;
+    if(flagOn('pet'))life.gainPetExp(a.pets,3);
+    addSeasonPoints(a,10);persist(a);
+    audit('minigame-finish',{account:a.id,gameId:session.gameId,points,reward});
+    socket.emit('reward',{coins:reward.coins,gems:0,shards:reward.shards,ginger:0,xp:0,
+      reason:'ミニゲーム「'+life.MINIGAME_MAP[session.gameId].name+'」'+points+'ポイント'});
+    done(ack,a,{gameId:session.gameId,points,reward,
+      correct:result.correct,hits:result.hits,totalMs:result.totalMs});});
+
   socket.on('marketListings',(payload,ack)=>{
     const list=Object.entries(accounts).filter(([,x])=>x.marketListing).map(([key,x])=>({
       sellerId:key,sellerName:x.displayName,unitId:x.marketListing.unitId,price:x.marketListing.price,at:x.marketListing.at}));
@@ -1362,11 +2226,134 @@ io.on('connection', (socket) => {
     global.__tradeFeed.unshift({at:Date.now(),from:seller.displayName,to:a.displayName,unitId,price,type:'market'});
     seller.mailbox.unshift({id:'m'+Date.now(),from:'マーケット',title:UNITS[unitId].name+' が売れた',coins:0,gems:0,at:Date.now(),claimed:true});
     persist(a);persist(seller);emitProfileToAccount(key);done(ack,a,{});});
+  /* ===== Stage 8: オークション ===== */
+  socket.on('auctionListings',(payload,ack)=>{
+    sweepAuctions();
+    const q=String((payload&&payload.q)||'').trim().toLowerCase();
+    const rarity=String((payload&&payload.rarity)||'');
+    let list=Object.entries(accounts)
+      .filter(([,x])=>x&&x.auctionListing&&x.auctionListing.state==='active')
+      .map(([key,x])=>auctionLib.publicAuction(key,x.displayName,x.auctionListing));
+    if(rarity)list=list.filter(l=>(UNITS[l.unitId]||{}).rarity===rarity);
+    if(q)list=list.filter(l=>((UNITS[l.unitId]||{}).name||'').toLowerCase().includes(q)
+      ||l.unitId.toLowerCase().includes(q)||String(l.sellerName||'').toLowerCase().includes(q));
+    list.sort((x,y)=>x.endsAt-y.endsAt);
+    const history=[];
+    for(const x of Object.values(accounts))
+      for(const h of (x&&x.auctionHistory)||[])if(h.outcome==='sold')history.push(h);
+    history.sort((x,y)=>y.endedAt-x.endedAt);
+    const a=myData();
+    let favorites=[];
+    if(a&&!a.isGuest){
+      ensureData(a,a.id);
+      const activeIds=new Set(list.map(l=>l.id));
+      /* 絞り込みで見えていないだけのお気に入りを消さないよう、全体の有効IDで掃除する */
+      const allActive=new Set(Object.values(accounts)
+        .filter(x=>x&&x.auctionListing&&x.auctionListing.state==='active')
+        .map(x=>x.auctionListing.id));
+      const before=a.auctionFavorites.length;
+      a.auctionFavorites=a.auctionFavorites.filter(id=>allActive.has(id));
+      if(a.auctionFavorites.length!==before)persist(a);
+      favorites=[...a.auctionFavorites];
+      void activeIds;
+    }
+    cb(ack,{ok:true,auctions:list,history:history.slice(0,30),favorites,serverNow:Date.now(),
+      config:{feeRate:auctionLib.FEE_RATE,durationMs:AUCTION_CFG.durationMs,
+        extendWindowMs:AUCTION_CFG.extendWindowMs,extendMs:AUCTION_CFG.extendMs,
+        maxExtensions:AUCTION_CFG.maxExtensions,enabled:flagOn('auction')}});});
+  socket.on('auctionCreate',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    if(!flagOn('auction'))return fail(ack,'オークションは現在停止中だ',a);
+    if(a.isGuest)return fail(ack,'ゲストは出品できない',a);
+    sweepAuctions();
+    if(a.auctionListing)return fail(ack,'オークション出品は1件までだ（終了か取り下げ後に次を出せる）',a);
+    const unitId=payload&&payload.unitId;
+    if(!UNITS[unitId]||!a.units[unitId]||a.units[unitId].count<1)
+      return fail(ack,'そのユニットは未所持だ',a);
+    const totalUnits=Object.values(a.units).reduce((s,u)=>s+(u.count||0),0);
+    if(totalUnits<2)return fail(ack,'最後の1体は出品できない',a);
+    if(a.marketListing&&a.marketListing.unitId===unitId)
+      return fail(ack,'同じユニットをブース出品中だ（先に取り下げてね）',a);
+    const prices=auctionLib.validatePrices(payload&&payload.startPrice,payload&&payload.buyNow);
+    if(!prices.ok)return fail(ack,prices.error,a);
+    /* 期間はサーバー設定のみ。クライアント指定の duration/endsAt は受け付けない。 */
+    const now=Date.now();
+    const owned=a.units[unitId];
+    const snapshot={lv:owned.lv||1,evo:owned.evo||0,trait:owned.trait||null,
+      shiny:!!owned.shiny,traitLock:!!owned.traitLock};
+    owned.count-=1; // 1体預かり（出品中は使えない・トレード/交換/ブース販売の対象外）
+    if(owned.count<=0){
+      delete a.units[unitId];
+      a.loadout=a.loadout.filter(id=>id!==unitId); // 編成から外れる
+      if(!a.loadout.length)a.loadout=Object.keys(a.units).slice(0,4);
+    }
+    const auction={id:'auc_'+now.toString(36)+'_'+crypto.randomBytes(6).toString('hex'),
+      unitId,startPrice:prices.startPrice,buyNow:prices.buyNow,
+      currentBid:0,highBidder:null,highBidderName:'',bids:[],bidCount:0,
+      state:'active',outcome:null,createdAt:now,
+      endsAt:now+AUCTION_CFG.durationMs,
+      maxEndsAt:now+AUCTION_CFG.durationMs+AUCTION_CFG.maxExtensions*AUCTION_CFG.extendMs,
+      extensions:0,unitSnapshot:snapshot};
+    a.auctionListing=auction;
+    audit('auction-create',{auctionId:auction.id,seller:a.id,unitId,startPrice:prices.startPrice,buyNow:prices.buyNow});
+    persist(a);io.emit('auctionUpdate',{auctionId:auction.id});
+    done(ack,a,{auction:auctionLib.publicAuction(String(a.id).toLowerCase(),a.displayName,auction)});});
+  socket.on('auctionCancel',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    /* フラグ停止中でも入札なし取消は許可（預かりユニットを閉じ込めない） */
+    sweepAuctions();
+    const auction=a.auctionListing;
+    if(!auction)return fail(ack,'出品中のオークションがない',a);
+    if(auction.bidCount>0||auction.currentBid>0)
+      return fail(ack,'入札があるため取り下げできない（終了まで待ってね）',a);
+    const now=Date.now();
+    auction.state='ended';auction.outcome='cancelled';auction.endedAt=now;
+    returnAuctionUnit(a,auction);
+    auction.state='settled';auction.settledAt=now;
+    a.auctionHistory.unshift(auctionLib.historySummary(String(a.id).toLowerCase(),a.displayName,auction,'cancelled',now));
+    a.auctionHistory=a.auctionHistory.slice(0,50);
+    a.auctionListing=null;
+    audit('auction-cancel',{auctionId:auction.id,seller:a.id,unitId:auction.unitId});
+    persist(a);io.emit('auctionUpdate',{auctionId:auction.id});
+    done(ack,a,{});});
+  const auctionBidCommon=(payload,ack,isBuyNow)=>{
+    const a=requireAuth(ack);if(!a)return;
+    if(!flagOn('auction'))return fail(ack,'オークションは現在停止中だ',a);
+    if(a.isGuest)return fail(ack,'ゲストは入札できない',a);
+    sweepAuctions(); // 終了済みは先に確定させる（終了後入札の拒否と整合）
+    const found=findAuction(payload&&payload.auctionId);
+    if(!found||found.auction.state!=='active')return fail(ack,'このオークションは終了している',a);
+    const bidderKey=String(a.id).toLowerCase();
+    if(found.sellerKey===bidderKey)return fail(ack,'自分の出品には入札できない',a);
+    let amount;
+    if(isBuyNow){
+      if(!found.auction.buyNow)return fail(ack,'この出品に即決価格はない',a);
+      amount=found.auction.buyNow;
+    }else{
+      amount=Math.floor(Number(payload&&payload.amount)||0);
+      if(amount<1||amount>auctionLib.MAX_PRICE)
+        return fail(ack,'入札額は1〜'+auctionLib.MAX_PRICE+'ジェムだ',a);
+    }
+    ensureData(found.seller,found.sellerKey);
+    const r=placeAuctionBid(bidderKey,a,found,amount,payload&&payload.opId,Date.now());
+    if(!r.ok)return fail(ack,r.error,a);
+    done(ack,a,{auction:r.auction,extended:r.extended,buyNow:r.buyNow,settled:r.settled,
+      finalPrice:r.finalPrice,fee:r.fee});};
+  socket.on('auctionBid',(payload,ack)=>auctionBidCommon(payload,ack,false));
+  socket.on('auctionBuyNow',(payload,ack)=>auctionBidCommon(payload,ack,true));
+  socket.on('auctionFavorite',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+    if(a.isGuest)return fail(ack,'ゲストはお気に入りできない',a);
+    const id=String((payload&&payload.auctionId)||'');
+    const fav=!!(payload&&payload.fav);
+    if(fav&&!findAuction(id))return fail(ack,'このオークションは終了している',a);
+    ensureData(a,a.id);
+    /* set方式（favの真偽をそのまま反映）なので二重送信でも反転しない */
+    a.auctionFavorites=fav?[...new Set([...a.auctionFavorites,id])].slice(0,100)
+      :a.auctionFavorites.filter(x=>x!==id);
+    persist(a);done(ack,a,{favorites:[...a.auctionFavorites]});});
   socket.on('claimRankingReward',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
     const wk=weekKeyJST();if(a.weeklyRankClaimed===wk)return fail(ack,'今週は受取済みだ',a);
     const sorted=Object.values(accounts).sort((x,y)=>(y.bestWave||0)-(x.bestWave||0));
     const rank=sorted.indexOf(a)+1;const gems=rank===1?100:rank<=3?50:rank<=10?20:5;
-    a.weeklyRankClaimed=wk;a.gems+=gems;persist(a);done(ack,a,{rank,gems});});
+    a.weeklyRankClaimed=wk;a.gems+=gems;addSeasonPoints(a,20);persist(a);done(ack,a,{rank,gems});});
   socket.on('redeemInvite',(payload,ack)=>{const a=requireAuth(ack);if(!a||a.isGuest)return fail(ack,'ゲストは使えない',a);
     const key=String((payload&&payload.inviterId)||'').trim().toLowerCase();const inv=accounts[key];
     if(!inv||key===String(a.id).toLowerCase())return fail(ack,'招待者が見つからない',a);
@@ -1380,7 +2367,7 @@ io.on('connection', (socket) => {
     const gems=Math.max(0,Math.floor(Number(payload&&payload.gems)||0));
     for(const x of Object.values(accounts)){ensureData(x,x.id);
       x.mailbox.unshift({id:'m'+Date.now()+Math.random().toString(36).slice(2,5),from:'運営',title,coins,gems,at:Date.now(),claimed:false});}
-    saveAccounts();io.emit('notice',{msg:'📬 運営メールが届いた'});cb(ack,{ok:true});});
+    saveAccounts();io.emit('notice',{msg:'運営メールが届いた'});cb(ack,{ok:true});});
 
   // ===== 装備 =====
   socket.on('pullEquipGacha',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
@@ -1444,7 +2431,7 @@ io.on('connection', (socket) => {
     const a = myData(); if (!a) return;
     const msg = String((payload && (payload.msg || payload.text)) || '').trim().slice(0, 200);
     if (!msg) return;
-    io.emit('chatMsg', { sid: socket.id, name: a.displayName, displayName: a.displayName, msg });
+    io.emit('chatMsg', { sid: socket.id, name: a.displayName, displayName: a.displayName, title: titleFor(a), msg });
   });
   socket.on('emote', (payload) => {
     const kind = payload && payload.kind;
@@ -1462,7 +2449,7 @@ io.on('connection', (socket) => {
   socket.on('leaderboard', (payload, ack) => {
     if (typeof payload === 'function') ack = payload;
     const list = Object.values(accounts)
-      .map(acc => { ensureData(acc, acc.id); return { displayName: acc.displayName, bestWave: acc.bestWave, level: levelFromXp(acc.xp) }; })
+      .map(acc => { ensureData(acc, acc.id); return { displayName: acc.displayName, title: titleFor(acc), bestWave: acc.bestWave, level: levelFromXp(acc.xp), seasonPoints: ensureSeasonData(acc).points }; })
       .sort((x, y) => y.bestWave - x.bestWave || y.level - x.level).slice(0, 10);
     cb(ack, list);
   });
@@ -1633,14 +2620,20 @@ io.on('connection', (socket) => {
       return cb(ack, { ok: false, error: 'ストーリーは停止中だ' });
     if (flagOn('story') && payload && payload.storyChapter && !storyCh)
       return cb(ack, { ok: false, error: 'その章は存在しない' });
+    if (mode === 'dungeon' && !flagOn('dungeon'))
+      return cb(ack, { ok: false, error: '協力ダンジョンは停止中だ' });
+    if (mode === 'dungeon' && payload && payload.storyChapter)
+      return cb(ack, { ok: false, error: 'ダンジョンとストーリーは同時に選べない' });
     const island = storyCh ? ISLAND_MAP[storyCh.islandId]
       : (flagOn('worldMap') && payload && payload.islandId) ? ISLAND_MAP[payload.islandId] : null;
+    if (mode === 'dungeon' && !island)
+      return cb(ack, { ok: false, error: 'ダンジョンは島を選んで入ってね' });
     if (flagOn('worldMap') && payload && payload.islandId && !island)
       return cb(ack, { ok: false, error: 'その島は存在しない' });
     const stage = island ? island.stage : ((payload && payload.stage) || 'meadow');
     if (!STAGE_MAP[stage]) return cb(ack, { ok: false, error: 'そのステージは存在しない' });
     if (!DIFF_MAP[difficulty]) return cb(ack, { ok: false, error: 'その難易度は存在しない' });
-    if (stage === 'xmas' && !XMAS_ACTIVE) return cb(ack, { ok: false, error: 'クリスマスイベントは開催されていない' });
+    if (stage === 'xmas' && !xmasActive()) return cb(ack, { ok: false, error: 'クリスマスイベントは開催されていない' });
     ensureData(a, a.id);
     const unlockCtx = { level: levelFromXp(a.xp), clearedIslands: a.islandProgress.cleared, isAdmin: isAdminData(a) };
     if (storyCh && storyCh.no > 1 && !a.storyProgress.cleared.includes('ch' + (storyCh.no - 1)) && !isAdminData(a))
@@ -1691,7 +2684,7 @@ io.on('connection', (socket) => {
     if (restored) for (const t of room.towers.values())
       if (t.ownerSid === restored.oldSid) { t.ownerSid = socket.id; t.ownerName = a.displayName; }
     const player = {
-      sid: socket.id, id: a.id, displayName: a.displayName, data: a,
+      sid: socket.id, id: a.id, displayName: a.displayName, title: titleFor(a), data: a,
       accountKey: socket.data.accountKey,
       money: restored ? restored.money : 500,
       kills: restored ? restored.kills : 0,
@@ -1751,7 +2744,7 @@ io.on('connection', (socket) => {
       x, z, lv: 1, baseAtk: eqAtk, atk: eqAtk, hp: eqHp, maxHp: eqHp,
       range: def.range*trait.range*(1+eq.range), aoe: def.aoe, slow: def.slow, slowDur: def.slowDur,
       chain: def.chain, farm: Math.round(def.farm*shinyMul*(1+eq.farm)), rate: Math.max(0.15,def.rate*trait.rate*(1+eq.rate)), cool: 0,
-      trait:u.trait||null, shiny:!!u.shiny, branch:null,
+      trait:u.trait||null, shiny:!!u.shiny, branch:null, role:def.role, evo:u.evo||0, setBonus:eq.setBonus||{}, sets:eq.sets||[],
       rewardMul:(trait.reward||1)*(1+eq.reward), equip:eq.list, farmMul:(1+eq.farm),
       cost: placeCost, spent: placeCost,
     };

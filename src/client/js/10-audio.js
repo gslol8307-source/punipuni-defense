@@ -61,6 +61,24 @@ const SE={
     tone(784,0.3,'sine',0.14,t);tone(1046.5,0.45,'sine',0.14,t+0.16);},
   error(){if(this.ok())tone(196,0.22,'square',0.08,null,null,147);},
   jump(){if(this.ok())tone(300,0.16,'sine',0.06,null,null,620);},
+  /* Stage 4 battle / gacha SE */
+  crit(){if(!this.ok())return;const t=AudioSys.ctx.currentTime;
+    tone(1560,0.12,'square',0.07,t,null,2400);tone(2340,0.18,'triangle',0.09,t+0.05);},
+  drop(){if(!this.ok())return;const t=AudioSys.ctx.currentTime;
+    [1318.5,1760,2217].forEach((f,i)=>tone(f,0.22,'triangle',0.09,t+i*0.07));},
+  hit(){if(!this.ok())return;const t=now();if(t-lastShootSE<0.07)return;lastShootSE=t;
+    tone(700+Math.random()*300,0.06,'triangle',0.028,null,null,420);},
+  bossWarn(){if(!this.ok())return;const t=AudioSys.ctx.currentTime;
+    [0,0.34,0.68].forEach(off=>{tone(98,0.3,'sawtooth',0.16,t+off,null,73);
+      tone(196,0.3,'square',0.06,t+off,null,147);});},
+  waveClear(){if(!this.ok())return;const t=AudioSys.ctx.currentTime;
+    [523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,0.32,'triangle',0.11,t+i*0.11));},
+  nearMiss(){if(!this.ok())return;const t=AudioSys.ctx.currentTime;
+    for(let i=0;i<7;i++)tone(440*Math.pow(1.16,i),0.16,'sine',0.08,t+i*0.13);},
+  gachaHigh(){if(!this.ok())return;const t=AudioSys.ctx.currentTime;
+    [523.25,659.25,783.99,1046.5,1318.5,1568,2093].forEach((f,i)=>tone(f,0.5,'triangle',0.12,t+i*0.12));
+    tone(261.63,1.1,'sine',0.07,t+0.2);tone(392,1.1,'sine',0.06,t+0.2);},
+  tick(){if(this.ok())tone(1180,0.045,'square',0.03);},
 };
 document.addEventListener('pointerdown',audioInit);
 document.addEventListener('keydown',audioInit);

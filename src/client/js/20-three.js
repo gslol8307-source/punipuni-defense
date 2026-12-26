@@ -4,11 +4,17 @@ renderer.outputEncoding=THREE.sRGBEncoding;
 $('gl').appendChild(renderer.domElement);
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x0a1024);
-scene.fog=new THREE.Fog(0x0a1024,55,150);
+scene.fog=new THREE.Fog(0x0a1024,62,168);
 const camera=new THREE.PerspectiveCamera(58,1,0.1,400);
-scene.add(new THREE.HemisphereLight(0x8ecbff,0x1a2340,0.85));
-const moonLight=new THREE.DirectionalLight(0xbfe3ff,0.75);
-moonLight.position.set(30,50,20);scene.add(moonLight);
+/* Stage 4 lighting: cooler sky / warmer ground bounce + pink rim light
+   (no shadow maps; blob shadows only, so mobile cost is unchanged). */
+scene.add(new THREE.HemisphereLight(0x8ecbff,0x241a38,0.72));
+const moonLight=new THREE.DirectionalLight(0xcfe8ff,0.64);
+moonLight.position.set(30,52,22);scene.add(moonLight);
+const rimLight=new THREE.DirectionalLight(0xf472b6,0.18);
+rimLight.position.set(-38,20,-30);scene.add(rimLight);
+const fillLight=new THREE.DirectionalLight(0x38bdf8,0.08);
+fillLight.position.set(-14,26,42);scene.add(fillLight);
 const world=new THREE.Group();scene.add(world);        // lobby / battle scenery
 const entityLayer=new THREE.Group();scene.add(entityLayer);
 const fxLayer=new THREE.Group();scene.add(fxLayer);
@@ -65,8 +71,15 @@ function lighten(c,f){const col=new THREE.Color(c);col.lerp(new THREE.Color(0xff
 function signTexture(text,color,sub){
   const cv=document.createElement('canvas');cv.width=512;cv.height=sub?160:128;
   const g=cv.getContext('2d');
-  g.fillStyle='rgba(6,12,28,0.92)';g.fillRect(0,0,cv.width,cv.height);
+  const bg=g.createLinearGradient(0,0,0,cv.height);
+  bg.addColorStop(0,'rgba(14,26,52,0.95)');bg.addColorStop(0.55,'rgba(6,12,28,0.94)');
+  bg.addColorStop(1,'rgba(10,8,30,0.95)');
+  g.fillStyle=bg;g.fillRect(0,0,cv.width,cv.height);
+  g.fillStyle='rgba(255,255,255,0.07)';g.fillRect(0,0,cv.width,cv.height*0.34);
   g.strokeStyle=color;g.lineWidth=6;g.strokeRect(6,6,cv.width-12,cv.height-12);
+  g.lineWidth=3;g.globalAlpha=0.55;g.strokeRect(16,16,cv.width-32,cv.height-32);g.globalAlpha=1;
+  g.fillStyle=color;
+  [[6,6],[cv.width-22,6],[6,cv.height-22],[cv.width-22,cv.height-22]].forEach(c=>g.fillRect(c[0],c[1],16,16));
   g.textAlign='center';g.textBaseline='middle';
   g.shadowColor=color;g.shadowBlur=18;g.fillStyle='#ffffff';
   g.font='900 '+(text.length>8?52:64)+'px "Segoe UI","Hiragino Sans",sans-serif';
@@ -81,22 +94,28 @@ function addSign(parent,text,color,w,x,y,z,ry,sub){
     new THREE.MeshBasicMaterial({map:signTexture(text,color,sub),transparent:true}));
   m.position.set(x,y,z);if(ry)m.rotation.y=ry;parent.add(m);return m;
 }
-function nameTag(name,isAdmin,color){
-  const cv=document.createElement('canvas');cv.width=384;cv.height=96;
+function nameTag(name,isAdmin,color,title){
+  const cv=document.createElement('canvas');cv.width=384;cv.height=title?128:96;
   const g=cv.getContext('2d');
+  const H=cv.height;
   g.fillStyle='rgba(6,12,28,0.78)';
   const r=26;g.beginPath();
   g.moveTo(8+r,8);g.lineTo(376-r,8);g.quadraticCurveTo(376,8,376,8+r);
-  g.lineTo(376,88-r);g.quadraticCurveTo(376,88,376-r,88);g.lineTo(8+r,88);
-  g.quadraticCurveTo(8,88,8,88-r);g.lineTo(8,8+r);g.quadraticCurveTo(8,8,8+r,8);g.fill();
+  g.lineTo(376,H-8-r);g.quadraticCurveTo(376,H-8,376-r,H-8);g.lineTo(8+r,H-8);
+  g.quadraticCurveTo(8,H-8,8,H-8-r);g.lineTo(8,8+r);g.quadraticCurveTo(8,8,8+r,8);g.fill();
   g.strokeStyle=isAdmin?'#fbbf24':(color||'#22d3ee');g.lineWidth=4;g.stroke();
   g.textAlign='center';g.textBaseline='middle';
   g.font='800 40px "Segoe UI","Hiragino Sans",sans-serif';
   g.fillStyle=isAdmin?'#fde68a':'#ffffff';
-  g.fillText((isAdmin?'★ ':'')+name,192,50,352);
+  g.fillText((isAdmin?'★ ':'')+name,192,title?42:H/2,352);
+  if(title){
+    g.font='700 27px "Segoe UI","Hiragino Sans",sans-serif';
+    g.fillStyle='#fde68a';
+    g.fillText('〈'+title+'〉',192,90,352);
+  }
   const tx=new THREE.CanvasTexture(cv);tx.encoding=THREE.sRGBEncoding;
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,depthWrite:false}));
-  sp.scale.set(2.1,0.53,1);return sp;
+  sp.scale.set(2.1,title?0.7:0.53,1);return sp;
 }
 function hpBar(w){
   const grp=new THREE.Group();

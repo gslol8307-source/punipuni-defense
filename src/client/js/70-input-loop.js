@@ -10,7 +10,7 @@ addEventListener('keydown',e=>{
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
   if(e.code==='Space')tryJump();
   if(e.code==='KeyE')interact();
-  if(e.code==='KeyH')document.body.classList.toggle('uiHidden');
+  if(e.code==='ShiftLeft'&&e.repeat===false&&keys['ControlLeft']){S.settings.shiftLock=!S.settings.shiftLock;saveSettings();toast('視点固定 '+(S.settings.shiftLock?'ON':'OFF'));} if(e.code==='KeyH')document.body.classList.toggle('uiHidden');
   if(e.code==='Escape'){
     if(S.placing)cancelPlacing();
     else if(S.panel)closePanel();
@@ -60,44 +60,82 @@ cnv.addEventListener('wheel',e=>{
   cam.dist=clamp(cam.dist+e.deltaY*0.014,4.5,19);
 },{passive:true});
 
-/* virtual stick with identifier tracking (multitouch safe) */
+/* ===== Roblox-like dynamic stick: touch left half, stick appears there ===== */
 const stickBase=$('stickBase'),stickKnob=$('stickKnob');
+let stickCx=0,stickCy=0;
+function stickRadius(){return 62*(S.settings.stickSize||1);}
+function stickShow(x,y){
+  const r=stickRadius();
+  stickBase.style.width=stickBase.style.height=(r*2)+'px';
+  stickBase.style.left=(x-r)+'px';stickBase.style.top=(y-r)+'px';
+  stickBase.style.bottom='auto';
+  stickKnob.style.width=stickKnob.style.height=(r*0.86)+'px';
+  stickBase.classList.add('on');
+}
 function stickSet(dx,dy){
-  const max=44,len=Math.hypot(dx,dy);
+  const max=stickRadius()*0.72,len=Math.hypot(dx,dy);
   if(len>max){dx*=max/len;dy*=max/len;}
   stickKnob.style.transform='translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px))';
   stickVec.x=dx/max;stickVec.y=dy/max;
 }
-stickBase.addEventListener('touchstart',e=>{
-  e.preventDefault();
-  if(stickId!==null)return;
-  const t=e.changedTouches[0];stickId=t.identifier;
-  const r=stickBase.getBoundingClientRect();
-  stickSet(t.clientX-(r.left+r.width/2),t.clientY-(r.top+r.height/2));
-},{passive:false});
+function stickHide(){stickId=null;stickVec={x:0,y:0};stickSet(0,0);stickBase.classList.remove('on');}
+addEventListener('touchstart',e=>{
+  if(S.mode==='login'||S.panel)return;
+  for(const t of e.changedTouches){
+    if(stickId===null&&t.clientX<innerWidth*0.45&&t.clientY>70){
+      stickId=t.identifier;stickCx=t.clientX;stickCy=t.clientY;
+      stickShow(stickCx,stickCy);stickSet(0,0);
+    }
+  }
+},{passive:true});
 addEventListener('touchmove',e=>{
   if(stickId===null)return;
   for(const t of e.changedTouches){
     if(t.identifier!==stickId)continue;
-    const r=stickBase.getBoundingClientRect();
-    stickSet(t.clientX-(r.left+r.width/2),t.clientY-(r.top+r.height/2));
+    stickSet(t.clientX-stickCx,t.clientY-stickCy);
   }
 },{passive:true});
 function stickEnd(e){
-  for(const t of e.changedTouches){
-    if(t.identifier===stickId){stickId=null;stickVec={x:0,y:0};stickSet(0,0);}
-  }
+  for(const t of e.changedTouches)if(t.identifier===stickId)stickHide();
 }
 addEventListener('touchend',stickEnd);
 addEventListener('touchcancel',stickEnd);
-$('jumpBtn').addEventListener('touchstart',e=>{e.preventDefault();tryJump();},{passive:false});
-$('interactBtn').addEventListener('touchstart',e=>{e.preventDefault();interact();},{passive:false});
+/* pinch zoom (two-finger) */
+let pinchD=0;
+addEventListener('touchmove',e=>{
+  if(e.touches.length===2){
+    const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,
+      e.touches[0].clientY-e.touches[1].clientY);
+    if(pinchD>0)cam.dist=clamp(cam.dist-(d-pinchD)*0.045,4.5,19);
+    pinchD=d;
+  }
+},{passive:true});
+addEventListener('touchend',e=>{if(e.touches.length<2)pinchD=0;});
+function bindHold(id,down,up){
+  const el=$(id);if(!el)return;
+  el.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();el.classList.add('held');down();},{passive:false});
+  const end=e=>{el.classList.remove('held');if(up)up();};
+  el.addEventListener('touchend',end);el.addEventListener('touchcancel',end);
+  el.addEventListener('mousedown',e=>{el.classList.add('held');down();});
+  el.addEventListener('mouseup',end);el.addEventListener('mouseleave',end);
+}
+bindHold('jumpBtn',()=>tryJump());
+bindHold('interactBtn',()=>interact());
+bindHold('dashBtn',()=>{dashHeld=true;},()=>{dashHeld=false;});
+(function(){
+  const el=$('shiftBtn');if(!el)return;
+  const sync=()=>el.classList.toggle('held',!!S.settings.shiftLock);
+  el.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();
+    S.settings.shiftLock=!S.settings.shiftLock;saveSettings();SE.click();sync();},{passive:false});
+  el.addEventListener('click',()=>{if(!isTouch){S.settings.shiftLock=!S.settings.shiftLock;saveSettings();SE.click();sync();}});
+  sync();
+})();
 /* ---------- fullscreen ---------- */
 (function(){
   const btn=$('fsBtn');if(!btn)return;
   const doc=document,root=doc.documentElement;
   function fsEl(){return doc.fullscreenElement||doc.webkitFullscreenElement||null;}
-  function sync(){btn.textContent=fsEl()?'✕ 全画面終了':'⛶ 全画面';}
+  function sync(){btn.textContent=fsEl()?'全画面終了':'全画面';}
   btn.addEventListener('click',()=>{
     try{
       if(fsEl()){
@@ -133,7 +171,7 @@ function loop(){
   updateCamera(dt,t);
   updateRemotes(dt,t);
   updateBattleVisuals(dt,t);
-  updateParticles(dt);updateRings(dt);updateLines(dt);updateDmg(dt);
+  updateParticles(dt);updateRings(dt);updateLines(dt);updateDmg(dt);updateProjectiles(dt);
   updateFacilities();
   if(S.panel==='loadout')renderPreview(dt);
   /* movement sync ~8/s */

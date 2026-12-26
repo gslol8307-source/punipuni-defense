@@ -199,7 +199,7 @@ table.rank th{color:var(--muted);font-size:12px;letter-spacing:.1em}
 .islStats b{color:var(--text)}
 .okChip{color:#4ade80;border-color:#166534}
 .lockChip{color:#fda4af;border-color:#881337}
-@media (max-height:640px){.worldMap{height:248px}.islDot{width:36px;height:36px}.islNode.sel .islDot{width:44px;height:44px}}
+@media (max-height:640px){.worldMap{height:202px}.islDot{width:34px;height:34px}.islNode.sel .islDot{width:42px;height:42px}.islDetail{padding:9px 12px;margin-top:8px}.dungeonBox{padding:9px 12px;margin-top:8px}}
 
 
 /* ---------- chat ---------- */
@@ -216,10 +216,11 @@ table.rank th{color:var(--muted);font-size:12px;letter-spacing:.1em}
   align-items:center;flex-wrap:wrap;justify-content:center;max-width:96vw}
 .bstat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:7px 16px;
   font-weight:900;font-size:16px;letter-spacing:.05em}
-#bossBar{position:fixed;top:172px;left:50%;transform:translateX(-50%);z-index:20;width:min(620px,88vw);
+#bossBar{position:fixed;top:200px;left:50%;transform:translateX(-50%);z-index:20;width:min(620px,88vw);
   text-align:center}
 #bossName{font-weight:900;letter-spacing:.2em;color:#fda4af;text-shadow:0 0 12px rgba(244,63,94,.8);
   font-size:15px;margin-bottom:4px}
+#bossSub{font-size:12px;font-weight:800;color:#e2e8f0;text-shadow:0 1px 6px rgba(0,0,0,.9);margin:2px 0 5px}
 #bossTrack{height:16px;background:#1c0a12;border:1px solid #e11d48;border-radius:999px;overflow:hidden;
   box-shadow:0 0 16px rgba(225,29,72,.5)}
 #bossFill{height:100%;background:linear-gradient(90deg,#e11d48,#fb7185);transition:width .25s}
@@ -590,3 +591,247 @@ body:not(.battleMode) #chatBox{top:58px;width:min(318px,37vw)}
 .islNode[data-island="neon_abyss"] .islName,.islNode[data-island="chronos_ring"] .islName{transform:translateX(-16px)}
 .islNode[data-island="neon_meadow"] .islName{transform:translateX(10px)}
 .placeCard .thumb{width:54px;height:44px;object-fit:contain;margin:0 auto 2px;display:block}
+
+/* ===== Roblox-like controls (Stage 2) ===== */
+#stickBase{display:none!important;pointer-events:none;background:rgba(15,23,42,.35);border:2px solid rgba(255,255,255,.35);backdrop-filter:blur(2px)}
+#stickBase.on{display:block!important}
+#stickKnob{background:rgba(255,255,255,.55);border:2px solid rgba(255,255,255,.8);box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.touchBtn{background:rgba(15,23,42,.45)!important;border:2px solid rgba(255,255,255,.45)!important;color:#fff;backdrop-filter:blur(2px);transition:transform .08s,background .08s}
+.touchBtn:active,.touchBtn.held{transform:scale(.9);background:rgba(34,211,238,.5)!important}
+#dashBtn{bottom:26px;right:112px;width:64px;height:64px}
+#shiftBtn{bottom:196px;right:20px;width:58px;height:58px;font-size:11px}
+#shiftBtn.held{background:rgba(244,114,182,.55)!important}
+@media (max-height:540px){#dashBtn{right:96px;width:56px;height:56px}#shiftBtn{bottom:168px;width:52px;height:52px}}
+.touchBtn{white-space:nowrap;padding:0}
+#dashBtn{font-size:12px}#shiftBtn{font-size:11px}
+
+/* ===== Stage 4: battle banner / crit / drop / pity / reward FX ===== */
+#battleBanner{position:fixed;top:21%;left:0;right:0;z-index:64;text-align:center;
+  pointer-events:none;padding:0 16px}
+#battleBanner .bbMain{font-size:clamp(34px,7vw,64px);font-weight:900;letter-spacing:.14em;
+  color:#a5f3fc;text-shadow:0 0 28px rgba(34,211,238,.9),0 4px 0 rgba(0,0,0,.45)}
+#battleBanner .bbSub{font-size:clamp(13px,2.4vw,18px);font-weight:800;letter-spacing:.12em;
+  color:#e8f2ff;text-shadow:0 2px 8px rgba(0,0,0,.8);margin-top:2px}
+#battleBanner.boss .bbMain{color:#fda4af;text-shadow:0 0 34px rgba(244,63,94,.95),0 4px 0 rgba(0,0,0,.5);
+  animation:bossPulse .5s ease-in-out 4}
+#battleBanner.clear .bbMain{color:#a7f3d0;text-shadow:0 0 30px rgba(52,211,153,.9),0 4px 0 rgba(0,0,0,.45)}
+#battleBanner.bbIn{animation:bbIn .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes bbIn{from{opacity:0;transform:scale(1.7)}to{opacity:1;transform:scale(1)}}
+@keyframes bossPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+.dmgNum.crit{color:#fde047;font-size:26px;letter-spacing:.04em;
+  text-shadow:0 0 16px rgba(253,224,71,.95),0 3px 3px rgba(0,0,0,.75);
+  animation:critPop .32s cubic-bezier(.2,1.8,.4,1)}
+.dmgNum.drop{color:#fbbf24;font-size:20px;
+  text-shadow:0 0 18px rgba(251,191,36,.95),0 3px 3px rgba(0,0,0,.75);
+  animation:critPop .4s cubic-bezier(.2,1.8,.4,1)}
+@keyframes critPop{from{scale:2.1}to{scale:1}}
+.drawnIcon{display:inline-flex;vertical-align:-4px;flex:none}
+.drawnIcon svg{display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))}
+.pityBox{margin:10px auto 2px;max-width:460px;background:rgba(10,17,34,.82);
+  border:1px solid var(--line);border-radius:14px;padding:10px 14px;text-align:left}
+.pityHead{display:flex;justify-content:space-between;gap:10px;align-items:baseline;
+  font-weight:900;font-size:13px;letter-spacing:.06em;color:var(--muted)}
+.pityHead b{color:var(--text);font-size:14px}
+.pityHead b.pityNear{color:var(--gold);text-shadow:0 0 12px rgba(251,191,36,.8);
+  animation:bossPulse .7s ease-in-out infinite}
+.pityTrack{height:12px;border-radius:999px;background:#0a1122;border:1px solid var(--line);
+  overflow:hidden;margin:7px 0 5px}
+.pityFill{height:100%;border-radius:999px;min-width:0;
+  background:linear-gradient(90deg,#0891b2,#22d3ee 55%,#fbbf24);
+  box-shadow:0 0 12px rgba(34,211,238,.7);transition:width .6s ease}
+.gachaPity{width:min(460px,92vw)}
+#gachaGate{transition:border-color .18s,box-shadow .18s,color .18s}
+#gachaGate.gateBurst{animation:gateBurst .8s ease-out}
+@keyframes gateBurst{0%{transform:scale(1)}35%{transform:scale(1.45)}100%{transform:scale(1.12)}}
+.gachaRays{position:absolute;inset:-20%;pointer-events:none;opacity:.5;
+  background:repeating-conic-gradient(from 0deg,rgba(251,191,36,.16) 0 7deg,transparent 7deg 16deg);
+  -webkit-mask-image:radial-gradient(circle,black 0%,transparent 62%);
+  mask-image:radial-gradient(circle,black 0%,transparent 62%);
+  animation:raysSpin 14s linear infinite}
+@keyframes raysSpin{to{transform:rotate(360deg)}}
+#gachaOverlay{position:fixed;overflow:hidden}
+.gcardHigh{box-shadow:0 0 30px var(--rar,#fbbf24)}
+.shardGain{display:flex;align-items:center;justify-content:center;gap:4px;font-weight:900;color:#ddd6fe}
+.shardGain svg{width:18px;height:18px}
+.shardGain small{font-size:10px;color:#b9cde9}
+.rewardToast{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center}
+.rewardToast .rwReason{font-weight:900;color:#fde68a}
+.rewardToast .rwAmt{display:inline-flex;align-items:center;gap:4px;font-weight:900}
+.rewardToast .rwAmt svg{width:20px;height:20px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.rewardToast .rwAmt small{font-size:10px;color:#b9cde9}
+.flyCur{position:fixed;z-index:90;width:30px;height:30px;pointer-events:none;
+  filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
+.flyCur svg{width:30px;height:30px;display:block}
+.curPulse{animation:curPulse .45s ease-out}
+@keyframes curPulse{0%{transform:scale(1)}40%{transform:scale(1.35);color:#fde68a}100%{transform:scale(1)}}
+
+/* Stage 5/6 */
+.unitQuote{background:rgba(14,26,48,.85);border:1px solid rgba(125,211,252,.45);border-left:4px solid var(--cyan,#22d3ee);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px;line-height:1.6;text-align:left}
+.setBox{background:rgba(42,26,8,.55);border:1px solid rgba(251,191,36,.55);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:12px;line-height:1.7;text-align:left}
+.dungeonBox{background:linear-gradient(160deg,rgba(76,29,149,.55),rgba(14,26,48,.9));border:2px solid #a855f7;border-radius:14px;padding:12px 14px;margin-top:12px}
+
+/* ===== Stage 7: season / event calendar / FOMO / habits ===== */
+.seasonHero{background:linear-gradient(150deg,rgba(34,211,238,.16),rgba(167,139,250,.14) 55%,rgba(244,114,182,.12)),var(--panel2);
+  border:2px solid var(--cyan);border-radius:18px;padding:16px;margin-bottom:14px;
+  box-shadow:0 0 22px rgba(34,211,238,.25),0 4px 0 rgba(0,0,0,.5)}
+.seasonKicker{font-size:11px;letter-spacing:.28em;font-weight:900;color:#a5f3fc}
+.seasonName{font-size:24px;font-weight:900;letter-spacing:.04em;margin-top:2px}
+.seasonDays{font-size:20px;font-weight:900;color:var(--gold)}
+.fomoChip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:900;
+  color:#fff;background:linear-gradient(180deg,#e11d48,#9f1239);border:1.5px solid #fda4af;
+  box-shadow:0 0 12px rgba(225,29,72,.55);white-space:nowrap}
+.eventGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.eventCard{background:var(--panel2);border:2px solid var(--line);border-left:6px solid var(--ev,#22d3ee);
+  border-radius:14px;padding:12px 14px}
+.eventCard.active{border-color:var(--ev,#22d3ee);box-shadow:0 0 16px rgba(34,211,238,.28)}
+.tier.claimableTier{border-color:var(--gold);box-shadow:0 0 16px rgba(251,191,36,.5)}
+.claimReady{animation:claimPulse 1.2s ease-in-out infinite}
+@keyframes claimPulse{0%,100%{box-shadow:0 0 6px rgba(251,191,36,.45)}50%{box-shadow:0 0 20px rgba(251,191,36,.95)}}
+@media (max-height:640px){.seasonName{font-size:19px}.seasonDays{font-size:16px}.seasonHero{padding:12px}}
+@media (max-width:1100px){
+  #panelNav{gap:4px;padding-left:10px;padding-right:10px}
+  #panelNav button{padding:6px 8px;font-size:12px}
+  #panelNav .navGrp{font-size:9.5px;padding-left:4px}
+}
+
+.eventCard .chip{white-space:nowrap}
+
+/* ===== Stage 8: auction ===== */
+.auctionHero{background:linear-gradient(150deg,rgba(245,158,11,.18),rgba(34,211,238,.12) 60%,rgba(167,139,250,.14)),var(--panel2);
+  border:2px solid var(--gold);border-radius:18px;padding:14px 16px;margin-bottom:12px;
+  box-shadow:0 0 20px rgba(245,158,11,.22),0 4px 0 rgba(0,0,0,.5)}
+.auctionControls{margin-bottom:12px}
+.auctionCard{background:var(--panel2);border:2px solid var(--line);border-left:6px solid var(--cyan);
+  border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.auctionCard.mine{border-color:var(--gold)}
+.auctionCard.myHigh{box-shadow:0 0 16px rgba(245,158,11,.4)}
+.auctionHead{display:flex;gap:12px;align-items:center}
+.auctionHead .grow{flex:1;min-width:0}
+.auctionHead .face.thumb{width:64px;height:64px;flex:0 0 64px;border-radius:10px;overflow:hidden;position:relative}
+.auctionHead .face.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.auctionName{font-size:17px}
+.auctionPrice{margin-top:4px;font-weight:800;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.auctionRemain{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:900;
+  color:#a5f3fc;background:#0a1626;border:1.5px solid #2c4a73;white-space:nowrap}
+.auctionRemain.urgent{color:#fff;background:linear-gradient(180deg,#e11d48,#9f1239);border-color:#fda4af}
+.auctionBtns{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.favBtn{font-size:16px;line-height:1;color:#8fa8c8}
+.favBtn.on{color:var(--gold);border-color:var(--gold)}
+.goldChip{color:#fde68a;border-color:var(--gold)}
+.auctionDetail{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+@media (max-width:700px){.auctionHead .face.thumb{width:52px;height:52px;flex-basis:52px}.auctionName{font-size:15px}}
+.auctionControls{flex-wrap:nowrap}
+.auctionControls #auctionSearch{flex:1 1 180px;width:auto;min-width:140px}
+.auctionControls select{flex:0 1 160px;width:auto;min-width:120px}
+.auctionControls .btn{flex:0 0 auto;white-space:nowrap}
+#auctionUnit{flex:1 1 220px;width:auto;min-width:180px}
+#auctionStart,#auctionBuyNow{flex:0 1 150px;width:auto}
+@media (max-width:700px){.auctionControls{flex-wrap:wrap}.auctionControls select{flex:1 1 130px}}
+
+/* ===== Stage 9: clan war / clan base ===== */
+.clanFlag{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.clanBanner{display:flex;gap:14px;align-items:center;background:var(--panel2);
+  border:2px solid var(--line);border-radius:16px;padding:12px 16px;margin-bottom:12px}
+.clanBanner .grow{flex:1;min-width:0}
+.clanBannerName{font-size:22px;font-weight:900;letter-spacing:.04em}
+.clanShowcase{text-align:center;flex:0 0 84px}
+.clanShowcase .face.thumb{width:84px;height:64px;border-radius:10px;overflow:hidden;position:relative}
+.clanShowcase .face.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.warCard{background:linear-gradient(150deg,rgba(52,211,153,.16),rgba(34,211,238,.10) 60%,rgba(244,63,94,.14)),var(--panel2);
+  border:2px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.warVs{display:flex;align-items:center;gap:10px}
+.warSide{flex:1;text-align:center;min-width:0}
+.warName{font-weight:900;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.warScore{font-size:34px;font-weight:900;color:#34d399;line-height:1.15}
+.warScore small{font-size:14px}
+.warScore.opp{color:#fb7185}
+.warMid{flex:0 0 auto;text-align:center;font-weight:900;font-size:20px;color:#a5f3fc}
+.warBar{height:14px;background:#3b1220;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:10px 0}
+.warBar>i{display:block;height:100%;background:linear-gradient(90deg,#059669,#34d399);border-radius:999px;transition:width .4s}
+.colorSwatch{width:38px;height:38px;border-radius:10px;border:2px solid var(--line);cursor:pointer;padding:0}
+.colorSwatch.on{border-color:#fff;box-shadow:0 0 0 2px var(--cyan),0 0 12px rgba(34,211,238,.6)}
+
+/* ===== Stage 10: arena ===== */
+.arenaRankCard{display:flex;gap:14px;align-items:center;background:var(--panel2);
+  border:2px solid var(--line);border-radius:16px;padding:14px 16px}
+.arenaRankCard .grow{flex:1;min-width:0}
+.arenaRankName{font-size:24px;font-weight:900}
+.arenaRating{font-size:15px;color:var(--text)}
+.arenaRecord{text-align:right;flex:0 0 auto}
+.arenaTeam{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.arenaFighterCard{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center}
+.arenaFighterCard .face.thumb{width:100%;height:74px;border-radius:8px;overflow:hidden;position:relative}
+.arenaFighterCard .face.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.arenaFighterCard .nm{font-weight:800;margin-top:4px}
+.arenaVersus{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.arenaFighter{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:6px 12px;margin-bottom:6px}
+.arenaFighter.ko{opacity:.45}
+.arenaFighter.hitFlash{animation:arenaHit .35s}
+@keyframes arenaHit{0%{box-shadow:0 0 0 2px #fb7185}100%{box-shadow:none}}
+.arenaHp{margin:5px 0 3px}
+.arenaHp>i{transition:width .35s}
+.arenaLog{background:#0a1122;border:1px solid var(--line);border-radius:12px;padding:10px 14px;
+  height:104px;overflow-y:auto;font-size:13.5px;margin-top:10px}
+.arenaLogLine{padding:2px 0;color:#cfe2fb}
+.arenaLogLine.mine{color:#a7f3d0}
+.arenaResultBanner{text-align:center;font-size:38px;font-weight:900;letter-spacing:.14em;margin:14px 0 8px}
+.arenaResultBanner.win{color:#34d399;text-shadow:0 0 22px rgba(52,211,153,.55)}
+.arenaResultBanner.lose{color:#fb7185;text-shadow:0 0 22px rgba(251,113,133,.5)}
+.arenaResultBanner.draw{color:#fbbf24}
+@media (max-width:700px){.arenaVersus{gap:8px}.warScore{font-size:26px}.arenaRankName{font-size:19px}}
+
+/* ===== Stage 11-14: exchange / home / pet / minigame / shorts ===== */
+.exchangeGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:10px}
+.exchangeRow b{font-size:15px;word-break:keep-all}
+.exchangeRow{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.exchangeRow .grow{flex:1;min-width:0}
+.limitedBoxCard{border-color:#a855f7;box-shadow:0 0 0 1px rgba(168,85,247,.45),0 4px 0 rgba(0,0,0,.5)}
+.homeRoom{position:relative;border:2px solid #2b4a73;border-radius:16px;overflow:hidden;
+  background:linear-gradient(180deg,#16294d 0 34%,#0d1a33 34% 100%);min-height:300px}
+.homeWall{position:absolute;left:0;right:0;top:0;height:34%;padding:10px 14px;
+  display:flex;gap:12px;align-items:flex-start}
+.homeShowcase{background:rgba(10,17,34,.85);border:1px solid var(--gold);border-radius:12px;
+  padding:6px 8px;text-align:center;min-width:86px}
+.homeShowcase .face.thumb{width:70px;height:54px;border-radius:8px;overflow:hidden;margin:0 auto}
+.homeShowcase .face.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.homeFloor{position:absolute;left:4%;right:4%;top:36%;bottom:4%;
+  display:grid;gap:3px}
+.homeCell{border:1px dashed rgba(125,211,252,.28);border-radius:6px;background:rgba(14,42,78,.35);
+  min-height:34px;cursor:pointer;padding:0}
+.homeCell:hover{background:rgba(56,189,248,.25)}
+.homeFurn{position:absolute;border-radius:10px;border:2px solid rgba(255,255,255,.55);
+  display:flex;align-items:center;justify-content:center;text-align:center;
+  font-size:11.5px;font-weight:900;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.85);padding:2px;cursor:pointer;z-index:2;overflow:hidden;white-space:nowrap;
+  box-shadow:0 4px 0 rgba(0,0,0,.45)}
+.furnGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.furnCard{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.furnCard.sel{border-color:var(--cyan);box-shadow:0 0 0 2px var(--cyan)}
+.furnSwatch{height:44px;border-radius:10px;border:2px solid rgba(255,255,255,.4);margin-bottom:6px}
+.petGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.petCard{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+.petCard.active{border-color:var(--gold);box-shadow:0 0 0 2px rgba(251,191,36,.6)}
+.petFace{width:76px;height:76px;margin:0 auto 6px;border-radius:50%;position:relative;
+  border:3px solid rgba(255,255,255,.5)}
+.petFace:before,.petFace:after{content:'';position:absolute;top:-12px;width:20px;height:24px;
+  border-radius:50% 50% 40% 40%;background:inherit;border:3px solid rgba(255,255,255,.5)}
+.petFace:before{left:2px;transform:rotate(-18deg)}
+.petFace:after{right:2px;transform:rotate(18deg)}
+.petFace .eye{position:absolute;top:30px;width:9px;height:12px;border-radius:50%;background:#0b1220}
+.petFace .eye.l{left:20px}.petFace .eye.r{right:20px}
+.miniGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.miniCard{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:14px}
+.miniStage{position:relative;height:320px;border:2px solid #2b4a73;border-radius:16px;
+  background:radial-gradient(circle at 50% 30%,#17325e,#0a1526 75%);overflow:hidden;margin-top:12px}
+.miniTarget{position:absolute;width:64px;height:64px;border-radius:50%;transform:translate(-50%,-50%);
+  border:4px solid #fff;background:radial-gradient(circle,#fff 0 18%,#f43f5e 19% 45%,#fff 46% 62%,#f43f5e 63%);
+  cursor:pointer;box-shadow:0 0 18px rgba(244,63,94,.8)}
+.miniCheckpoint{position:absolute;width:74px;height:74px;border-radius:50%;transform:translate(-50%,-50%);
+  border:4px solid #fde68a;background:rgba(251,191,36,.25);color:#fde68a;font-size:26px;font-weight:900;cursor:pointer}
+.miniCheckpoint.done{background:rgba(52,211,153,.4);border-color:#34d399;color:#a7f3d0}
+.quizChoice{display:block;width:100%;text-align:left;margin:6px 0}
+.quizChoice.sel{border-color:var(--cyan);background:rgba(56,189,248,.22)}
+.ytCard{display:flex;gap:14px;align-items:center;background:linear-gradient(120deg,#2a0f1e,#101d38);
+  border:2px solid #f43f5e;border-radius:16px;padding:14px 16px;margin-bottom:14px}
+.ytPlay{flex:0 0 auto;width:64px;height:46px;border-radius:12px;background:#e11d48;position:relative}
+.ytPlay:after{content:'';position:absolute;left:26px;top:13px;border-left:18px solid #fff;
+  border-top:10px solid transparent;border-bottom:10px solid transparent}

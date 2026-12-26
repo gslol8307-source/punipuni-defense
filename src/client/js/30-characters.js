@@ -46,6 +46,38 @@ function buildAvatar(armorColor,opts){
   addBox(head,0.06,0.20,0.30,0,0.46,-0.02,glow);                // crest fin
   addBox(head,0.05,0.16,0.05,-0.19,0.14,0,dark);                // ear units
   addBox(head,0.05,0.16,0.05,0.19,0.14,0,dark);
+  if(opts.polish){
+    /* Stage 4 normal-character polish (featured/Santa excluded by caller):
+       split-eye visor, brim, chest V-trim, angled pauldrons, limb guards,
+       pouches and boot lights so the silhouette reads at distance. */
+    addBox(head,0.30,0.05,0.10,0,0.30,0.17,dark);               // helmet brim
+    addBox(head,0.34,0.20,0.05,0,0.05,0.155,dark);              // face mask
+    [-1,1].forEach(sd=>{
+      const eye=addBox(head,0.085,0.045,0.03,sd*0.078,0.19,0.185,glow);
+      eye.rotation.z=-sd*0.18;                                  // angled eye slits
+      addBox(head,0.05,0.14,0.20,sd*0.175,0.02,0.02,light);     // cheek guards
+      const pad=addSph(torso,0.19,sd*0.40,0.58,0,light);        // bigger pauldrons
+      pad.scale.set(1.15,0.82,1.05);pad.rotation.z=sd*0.35;
+      addBox(torso,0.20,0.05,0.24,sd*0.40,0.70,0,glow);         // pauldron light strip
+      const v=addBox(torso,0.07,0.34,0.04,sd*0.10,0.38,0.185,glow);
+      v.rotation.z=sd*0.55;                                     // chest V trim
+      addBox(hips,0.13,0.16,0.09,sd*0.20,-0.02,0.15,dark);      // belt pouches
+    });
+    addBox(torso,0.10,0.10,0.05,0,0.20,0.19,glow);              // core diamond base
+    [armL,armR].forEach((arm,i)=>{
+      const sd=i?1:-1;
+      addBox(arm,0.17,0.30,0.20,0.03*sd,-0.58,0.01,light);      // forearm guard
+      addBox(arm,0.18,0.05,0.21,0.03*sd,-0.44,0.01,glow);       // guard light
+      addBox(arm,0.05,0.26,0.05,0.13*sd,-0.26,0,dark);          // upper-arm fin
+    });
+    [legL,legR].forEach(leg=>{
+      addBox(leg,0.20,0.34,0.06,0,-0.26,0.12,light);            // thigh plate
+      addBox(leg,0.17,0.30,0.05,0,-0.66,0.11,dark);             // shin guard
+      addBox(leg,0.15,0.04,0.06,0,-0.86,0.20,glow);             // boot toe light
+    });
+    [-0.12,0.12].forEach(x=>addBox(torso,0.05,0.42,0.04,x,0.34,-0.385,glow)); // pack stripes
+    addBox(torso,0.46,0.07,0.34,0,0.64,0,dark);                 // collar
+  }
   g.userData.p={hips,torso,head,armL,armR,legL,legR,pack};
   g.userData.kind='avatar';
   return g;
@@ -1400,7 +1432,10 @@ function buildUnitModel(u){
       }
     }
   }else if(isBig){
-    g=buildAvatar(color,{glow:glowColor});
+    /* Stage 4: never restyle featured (Voltina/FrostQueen/Aegis/Chronos)
+       or Santa models; polish applies to normal units only. */
+    const noPolish=/^(voltina|frostqueen|aegis_prime|chronos|santa_.*)$/.test(id);
+    g=buildAvatar(color,{glow:glowColor,polish:!noPolish});
     const p=g.userData.p;
     addBox(p.torso,0.78,0.5,0.5,0,0.34,0,mat(darken(color,0.25)));   // bulky chest
     addSph(p.armL,0.24,-0.08,0.06,0,mat(darken(color,0.2)));
@@ -1413,7 +1448,8 @@ function buildUnitModel(u){
       addBox(p.torso,0.18,0.12,0.04,0,0.10,0.27,glowMat(0xfbbf24));
     }
   }else{
-    g=buildAvatar(color,{glow:glowColor});
+    const noPolish=/^(voltina|frostqueen|aegis_prime|chronos|santa_.*)$/.test(id);
+    g=buildAvatar(color,{glow:glowColor,polish:!noPolish});
   }
   if(g.userData.kind!=='girlmodel'){
     decorateUnit(g,u,color,glowColor);
@@ -1448,10 +1484,12 @@ function buildUnitModel(u){
 }
 
 /* Enemy models: shadow legion */
-function buildEnemyModel(kind){
+function buildEnemyModel(kind,bossColor){
   const k=String(kind||'drone').toLowerCase();
   const g=new THREE.Group();
-  const body=mat(0x14101f),body2=mat(0x241b3a),eye=glowMat(0xf43f5e),violet=glowMat(0xa855f7);
+  const body=mat(0x14101f),body2=mat(0x241b3a),eye=glowMat(0xf43f5e);
+  const bossHex=bossColor?parseInt(String(bossColor).replace('#',''),16):null;
+  const violet=glowMat(bossHex!=null&&!isNaN(bossHex)?bossHex:0xa855f7);
   addBlob(g,k.includes('titan')?1.1:0.45);
   const hips=new THREE.Group();g.add(hips);
   let headY=1.5;

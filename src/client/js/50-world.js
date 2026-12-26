@@ -11,11 +11,19 @@ function clearWorld(){
 function groundTexture(base,line,xmas){
   const cv=document.createElement('canvas');cv.width=cv.height=256;
   const g=cv.getContext('2d');
-  g.fillStyle=base;g.fillRect(0,0,256,256);
+  const grad=g.createLinearGradient(0,0,256,256);
+  grad.addColorStop(0,base);grad.addColorStop(1,xmas?'#1a2c4e':'#0c1528');
+  g.fillStyle=grad;g.fillRect(0,0,256,256);
   g.strokeStyle=line;g.lineWidth=2;
   g.strokeRect(1,1,254,254);
-  g.fillStyle=xmas?'rgba(219,234,254,0.30)':'rgba(56,189,248,0.10)';
-  for(let i=0;i<40;i++)g.fillRect(Math.random()*256,Math.random()*256,3,3);
+  g.globalAlpha=0.5;g.lineWidth=1;
+  g.beginPath();g.moveTo(128,0);g.lineTo(128,256);g.moveTo(0,128);g.lineTo(256,128);g.stroke();
+  g.globalAlpha=1;
+  g.fillStyle=xmas?'rgba(219,234,254,0.30)':'rgba(56,189,248,0.12)';
+  let seed=1234567;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+  for(let i=0;i<70;i++)g.fillRect(rnd()*256,rnd()*256,3,3);
+  g.fillStyle='rgba(255,255,255,0.05)';
+  for(let i=0;i<16;i++)g.fillRect(rnd()*256,rnd()*256,14,2);
   const tx=new THREE.CanvasTexture(cv);
   tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.encoding=THREE.sRGBEncoding;
   return tx;
@@ -30,7 +38,7 @@ function makeGround(size,xmas,centerX,centerZ){
 }
 function road(x,z,w,d,ry,color){
   const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),
-    new THREE.MeshLambertMaterial({color:color||0x101f38}));
+    new THREE.MeshLambertMaterial({color:color||0x0a1729}));
   m.rotation.x=-Math.PI/2;if(ry)m.rotation.z=ry;
   m.position.set(x,0.015,z);world.add(m);
   const edge=new THREE.Mesh(new THREE.PlaneGeometry(w,0.14),
@@ -41,27 +49,71 @@ function road(x,z,w,d,ry,color){
 }
 function building(x,z,w,d,h,color,sign,signColor,ry,sub){
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry||0;world.add(g);
+  const accent=new THREE.Color(signColor).getHex();
   addBox(g,w,h,d,0,h/2,0,mat(color));
-  addBox(g,w+0.5,0.35,d+0.5,0,h+0.15,0,mat(darken(color,0.55)));
-  addBox(g,w+0.56,0.14,d+0.56,0,h+0.36,0,glowMat(new THREE.Color(signColor).getHex()));
-  addBox(g,w*0.34,h*0.42,0.16,0,h*0.21,d/2+0.05,glowMat(0x164e63));       // door
-  addBox(g,w*0.4,0.16,0.3,0,h*0.46,d/2+0.12,glowMat(new THREE.Color(signColor).getHex()));
-  const winMat=glowMat(0xfde68a);
-  const cols=Math.max(2,Math.floor(w/1.6)),rows=Math.max(1,Math.floor(h/2.4));
+  /* Stage 4 facade: plinth, corner pillars, floor bands, framed windows,
+     striped awning, roof parapet in accent-tinted tone (shared mats). */
+  addBox(g,w+0.36,0.5,d+0.36,0,0.25,0,mat(darken(color,0.5)));            // plinth
+  addBox(g,w+0.4,0.12,d+0.4,0,0.56,0,glowMat(accent));                    // plinth light line
+  [-1,1].forEach(sd=>{
+    addBox(g,0.34,h,0.34,sd*(w/2-0.05),h/2,d/2-0.05,mat(lighten(color,0.16))); // corner pillars
+    addBox(g,0.10,h*0.92,0.10,sd*(w/2+0.06),h/2,d/2+0.06,glowMat(accent));     // neon edge
+    addBox(g,0.30,h,0.30,sd*(w/2-0.05),h/2,-d/2+0.05,mat(darken(color,0.7)));
+  });
+  const rows=Math.max(1,Math.floor(h/2.4));
+  for(let j=1;j<=rows;j++)
+    addBox(g,w+0.14,0.13,d+0.14,0,Math.min(h-0.4,0.75+j*2.3),0,mat(lighten(color,0.22))); // floor bands
+  addBox(g,w+0.5,0.35,d+0.5,0,h+0.15,0,mat(darken(accent,0.42)));         // roof in sign tone
+  addBox(g,w+0.56,0.14,d+0.56,0,h+0.36,0,glowMat(accent));
+  addBox(g,w*0.5,0.5,d*0.45,0,h+0.62,-d*0.12,mat(darken(color,0.6)));     // rooftop block
+  addBox(g,w*0.52,0.10,d*0.47,0,h+0.90,-d*0.12,glowMat(accent));
+  /* door with frame, step and striped awning */
+  addBox(g,w*0.40,h*0.46,0.12,0,h*0.23,d/2+0.03,mat(darken(color,0.45)));
+  addBox(g,w*0.34,h*0.42,0.16,0,h*0.21,d/2+0.06,glowMat(0x164e63));
+  addBox(g,0.07,h*0.42,0.05,0,h*0.21,d/2+0.15,glowMat(accent));           // door center light
+  addBox(g,w*0.46,0.16,0.7,0,0.08,d/2+0.4,mat(0x2b4566));                 // step
+  const awnCols=Math.max(4,Math.floor(w*0.62/0.55));
+  for(let i=0;i<awnCols;i++){
+    const strip=addBox(g,w*0.62/awnCols,0.07,1.25,
+      -w*0.31+(i+0.5)*(w*0.62/awnCols),h*0.47,d/2+0.62,i%2?mat(0xf1f5f9):mat(accent));
+    strip.rotation.x=0.34;
+  }
+  addBox(g,w*0.66,0.10,0.12,0,h*0.47-0.22,d/2+1.18,glowMat(accent));     // awning edge light
+  const winWarm=glowMat(0xfde68a),winCool=glowMat(0x7dd3fc),winDark=mat(0x16283f);
+  const cols=Math.max(2,Math.floor(w/1.6));
   for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
     if(j===0&&Math.abs(i-(cols-1)/2)<0.6)continue;
-    addBox(g,0.72,0.95,0.06,-w/2+(i+0.5)*(w/cols),1.7+j*2.3,d/2+0.04,
-      Math.random()<0.75?winMat:mat(0x1e3a5f));
+    const wx=-w/2+(i+0.5)*(w/cols),wy=1.7+j*2.3;
+    if(wy>h-1.5)continue;
+    addBox(g,0.88,1.11,0.05,wx,wy,d/2+0.025,mat(0x0b1626));               // window frame
+    const pick=(i*7+j*13)%5;
+    addBox(g,0.72,0.95,0.06,wx,wy,d/2+0.045,pick<3?winWarm:pick===3?winCool:winDark);
+    addBox(g,0.72,0.07,0.07,wx,wy,d/2+0.05,mat(0x0b1626));                // mullion
   }
-  addSign(g,sign,signColor,Math.min(w*0.92,7.5),0,h-0.9,d/2+0.22,0,sub);
+  /* side windows so buildings are not blank from the street angle */
+  [-1,1].forEach(sd=>{
+    for(let j=0;j<rows;j++){
+      const wy=1.7+j*2.3;if(wy>h-1.5)continue;
+      addBox(g,0.06,0.95,0.72,sd*(w/2+0.04),wy,0,(j+ (sd>0?1:0))%3?winWarm:winDark);
+    }
+  });
+  addSign(g,sign,signColor,Math.min(w*0.92,7.5),0,h-0.9,d/2+0.24,0,sub);
   colliders.push({x:x,z:z,r:Math.max(w,d)*0.58});
   return g;
 }
+const lampHaloMat=new THREE.MeshBasicMaterial({color:0xbfe9ff,transparent:true,opacity:0.16,depthWrite:false});
 function lamp(x,z,color){
   const g=new THREE.Group();g.position.set(x,0,z);world.add(g);
+  addCyl(g,0.20,0.26,0.35,0,0.18,0,mat(0x1e293b),10);
   addCyl(g,0.06,0.09,3.1,0,1.55,0,mat(0x334155),8);
+  addCyl(g,0.10,0.10,0.10,0,2.2,0,glowMat(color||0x7dd3fc),10);
   addSph(g,0.21,0,3.25,0,glowMat(color||0x7dd3fc));
+  const halo=new THREE.Mesh(sphGeo(0.52),lampHaloMat);
+  halo.position.y=3.25;g.add(halo);
   addCone(g,0.34,0.3,0,3.5,0,mat(0x1e293b),8);
+  const pool=new THREE.Mesh(geo('lampPool',()=>new THREE.CircleGeometry(1.5,20)),
+    new THREE.MeshBasicMaterial({color:color||0x7dd3fc,transparent:true,opacity:0.10,depthWrite:false}));
+  pool.rotation.x=-Math.PI/2;pool.position.y=0.045;g.add(pool);
   colliders.push({x:x,z:z,r:0.35});
 }
 function crystal(x,z,s,color){
@@ -77,9 +129,14 @@ function neonTree(x,z,s,xmas){
   const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);world.add(g);
   addCyl(g,0.22,0.3,1.1,0,0.55,0,mat(0x5b3a1e),8);
   const green=mat(xmas?0x166534:0x14532d);
+  const greenHi=mat(xmas?0x1d7a40:0x1a6b3c);
   addCone(g,1.9,2.6,0,2.2,0,green,12);
-  addCone(g,1.45,2.2,0,3.6,0,green,12);
+  addCone(g,1.45,2.2,0,3.6,0,greenHi,12);
   addCone(g,0.95,1.8,0,4.9,0,green,12);
+  addCone(g,0.5,1.0,0,5.7,0,greenHi,10);
+  const trim=new THREE.Mesh(geo('treeTrim',()=>new THREE.TorusGeometry(1.55,0.045,6,28)),
+    glowMat(xmas?0xfbbf24:0x22d3ee));
+  trim.rotation.x=Math.PI/2;trim.position.y=1.35;g.add(trim);
   if(xmas){
     const cols=[0xf43f5e,0xfbbf24,0x38bdf8,0xa855f7,0x34d399];
     for(let i=0;i<34;i++){
@@ -161,12 +218,25 @@ function buildLobby(){
   stars();cityRing(xmas);
   /* plaza + roads */
   const plaza=new THREE.Mesh(new THREE.CircleGeometry(11,40),
-    new THREE.MeshLambertMaterial({color:xmas?0x24365a:0x182a4a}));
+    new THREE.MeshLambertMaterial({color:xmas?0x1a2c4c:0x12233f}));
   plaza.rotation.x=-Math.PI/2;plaza.position.y=0.02;world.add(plaza);
   const plazaRing=new THREE.Mesh(new THREE.RingGeometry(10.6,11.05,48),
     new THREE.MeshBasicMaterial({color:0x22d3ee,transparent:true,opacity:0.8,side:THREE.DoubleSide}));
   plazaRing.rotation.x=-Math.PI/2;plazaRing.position.y=0.04;world.add(plazaRing);
   worldAnims.push(t=>{plazaRing.material.opacity=0.55+Math.sin(t*2.2)*0.3;});
+  /* Stage 4: plaza inlay rings + radial spokes, visible on first screen */
+  [8.6,6.4].forEach((r,i)=>{
+    const ring=new THREE.Mesh(new THREE.RingGeometry(r-0.09,r+0.09,48),
+      new THREE.MeshBasicMaterial({color:i?0xf472b6:0x38bdf8,transparent:true,opacity:0.5,side:THREE.DoubleSide,depthWrite:false}));
+    ring.rotation.x=-Math.PI/2;ring.position.y=0.035;world.add(ring);
+  });
+  for(let i=0;i<8;i++){
+    const a=i/8*Math.PI*2;
+    const spoke=new THREE.Mesh(new THREE.PlaneGeometry(5.4,0.16),
+      new THREE.MeshBasicMaterial({color:0x22d3ee,transparent:true,opacity:0.35,depthWrite:false}));
+    spoke.rotation.x=-Math.PI/2;spoke.rotation.z=-a;
+    spoke.position.set(Math.cos(a)*7.6,0.035,Math.sin(a)*7.6);world.add(spoke);
+  }
   const core=addSph(world,0.85,0,3.4,0,mat(0x164e63,0x22d3ee,0.85));
   addCyl(world,0.5,0.85,2.4,0,1.2,0,mat(0x1e293b),8);
   addCyl(world,1.15,1.35,0.35,0,0.18,0,mat(0x0f2c46),16);
@@ -296,6 +366,8 @@ function townStall(x,z,ry,color,sign){
   addBox(g,0.62,0.62,0.62,-1.9,0.31,0.5,mat(0x7c5a36));          // crates
   addBox(g,0.5,0.5,0.5,-1.85,0.87,0.45,mat(0x96703f));
   addCyl(g,0.3,0.34,0.75,1.95,0.38,0.4,mat(0x5b3a1e),10);        // barrel
+  for(let i=0;i<6;i++)addSph(g,0.075,-1.35+i*0.54,2.32,0.95,
+    glowMat([0xfde68a,0xf9a8d4,0x7dd3fc][i%3]));
   if(sign){addSign(g,sign,'#fde68a',2.7,0,3.25,0.55,0);addSign(g,sign,'#fde68a',2.7,0,3.25,-0.55,Math.PI);}
   colliders.push({x:x,z:z,r:1.9});
   return g;
@@ -308,7 +380,7 @@ function townHouse(x,z,ry,w,h,color,sign,signColor){
   return g;
 }
 function townNpc(x,z,ry,color,glow,name,walk){
-  const m=buildAvatar(color,{glow:glow});
+  const m=buildAvatar(color,{glow:glow,polish:true});
   m.position.set(x,0,z);m.rotation.y=ry;world.add(m);
   const tag=nameTag(name,false,'#fde68a');tag.position.y=2.35;tag.scale.set(1.35,0.34,1);m.add(tag);
   const ph=Math.random()*6;
@@ -375,6 +447,24 @@ function buildTown(xmas){
   addBox(arch,10.5,0.16,1.1,0,7.9,0,glowMat(0xf472b6));
   addSign(arch,'NEON TOWN','#22d3ee',6.4,0,7.25,0.56,0,'ネオンタウンへようこそ');
   addSign(arch,'NEON TOWN','#22d3ee',6.4,0,7.25,-0.56,Math.PI,'ネオンタウンへようこそ');
+  /* Stage 4: hanging lanterns + side banners on the entrance arch */
+  const lanternCols=[0xf472b6,0xfbbf24,0x22d3ee,0x34d399,0xa855f7];
+  const lanterns=[];
+  for(let i=0;i<7;i++){
+    const lx=-3.6+i*1.2;
+    addCyl(arch,0.015,0.015,0.55,lx,6.45,0,mat(0x475569),5);
+    const lan=addSph(arch,0.21,lx,6.05,0,glowMat(lanternCols[i%5]));
+    lan.scale.y=1.25;lanterns.push({m:lan,ph:i*0.9,x:lx});
+  }
+  worldAnims.push(t=>{lanterns.forEach(L=>{
+    L.m.position.x=L.x+Math.sin(t*1.8+L.ph)*0.09;
+    L.m.position.y=6.05+Math.sin(t*2.3+L.ph)*0.05;});});
+  [-4.6,4.6].forEach((px,i)=>{
+    const banner=addBox(arch,0.85,3.4,0.06,px,4.6,0.52,mat(lanternCols[i?0:2],lanternCols[i?0:2],0.35));
+    addBox(arch,0.85,0.28,0.07,px,6.15,0.52,glowMat(0xfde68a));
+    const ph=i*2.1;
+    worldAnims.push(t=>{banner.rotation.y=Math.sin(t*2.2+ph)*0.16;});
+  });
 
   /* --- fountain around the plaza core --- */
   const basin=new THREE.Mesh(new THREE.CylinderGeometry(4.4,4.7,0.55,28,1,true),
@@ -400,6 +490,16 @@ function buildTown(xmas){
       j.m.position.set(Math.cos(j.a)*r,3.1+Math.sin(f*Math.PI)*1.5-f*2.6,Math.sin(j.a)*r);
     });
   });
+  for(let i=0;i<12;i++){
+    const a=i/12*Math.PI*2;
+    addSph(world,0.09,Math.cos(a)*4.4,0.72,Math.sin(a)*4.4,
+      glowMat([0x22d3ee,0xf472b6,0xfbbf24][i%3]));
+  }
+  const waterRing=new THREE.Mesh(new THREE.RingGeometry(2.2,2.38,36),
+    new THREE.MeshBasicMaterial({color:0x7dd3fc,transparent:true,opacity:0.55,side:THREE.DoubleSide,depthWrite:false}));
+  waterRing.rotation.x=-Math.PI/2;waterRing.position.y=0.53;world.add(waterRing);
+  worldAnims.push(t=>{const sc=1+Math.sin(t*2.6)*0.16;waterRing.scale.set(sc,sc,1);
+    waterRing.material.opacity=0.4+Math.sin(t*2.6)*0.2;});
   colliders.push({x:0,z:0,r:4.9});
 
   /* --- banners + benches + planters around the plaza --- */
@@ -452,19 +552,33 @@ function buildTown(xmas){
   townHouse(-32,-16,Math.PI/2,9,7,0x2b2a1c,'装備工房','#f59e0b');
   facilities.push({x:-27.2,z:-16,r:4.8,label:'装備工房（装備）',action:'equipment'});
 
-  /* --- arena entrance + minigame plaza (places first, systems later) --- */
+  /* --- arena entrance (Stage 10: アリーナパネルへ。出撃導線はワールドゲートで維持) --- */
   const arena=new THREE.Group();arena.position.set(0,0,34);world.add(arena);
   [-3.6,3.6].forEach(px=>{addBox(arena,0.9,6,0.9,px,3,0,mat(0x2b2140));
     addSph(arena,0.32,px,6.4,0,glowMat(0xf43f5e));colliders.push({x:px,z:34,r:0.8});});
   addBox(arena,8.4,1.0,0.9,0,5.9,0,mat(0x1c2f4d));
-  addSign(arena,'アリーナ','#f43f5e',6.4,0,5.9,-0.52,Math.PI,'近日オープン');
-  facilities.push({x:0,z:30.5,r:4.4,label:'アリーナ入口（出撃）',action:'play'});
+  addSign(arena,'アリーナ','#f43f5e',6.4,0,5.9,-0.52,Math.PI,'オート対戦');
+  facilities.push({x:0,z:30.5,r:4.4,label:'アリーナ（オート対戦）',action:'arena'});
+  /* Stage 13: ミニゲーム広場オープン（レース/的当て/クイズ） */
   const mg=new THREE.Mesh(new THREE.CircleGeometry(5.6,30),
     new THREE.MeshLambertMaterial({color:xmas?0x22334f:0x1a2c4e}));
   mg.rotation.x=-Math.PI/2;mg.position.set(-33,0.03,33);world.add(mg);
-  addSign(world,'ミニゲーム広場','#34d399',6.2,-33,6.4,33,Math.PI/4,'近日オープン');
+  const mgRing=new THREE.Mesh(new THREE.RingGeometry(4.9,5.25,36),
+    new THREE.MeshBasicMaterial({color:0x34d399,transparent:true,opacity:0.8,side:THREE.DoubleSide,depthWrite:false}));
+  mgRing.rotation.x=-Math.PI/2;mgRing.position.set(-33,0.06,33);world.add(mgRing);
+  addSign(world,'ミニゲーム広場','#34d399',6.2,-33,6.4,33,Math.PI/4,'レース / 的当て / クイズ');
   addCyl(world,0.09,0.09,6,-33,3,33,mat(0x475569),8);
   colliders.push({x:-33,z:33,r:0.5});
+  [[-36.5,30,0xf43f5e],[-29.5,30,0xfbbf24],[-33,36.5,0x38bdf8]].forEach(([x,z,col])=>{
+    addCyl(world,0.55,0.7,1.1,x,0.55,z,mat(0x1c2f4d),10);
+    addSph(world,0.42,x,1.55,z,glowMat(col));
+    colliders.push({x:x,z:z,r:0.8});
+  });
+  facilities.push({x:-29,z:29,r:4.2,label:'ミニゲーム広場',action:'minigame'});
+
+  /* Stage 12: マイホーム入口（東通り。既存施設と重ならない位置） */
+  townHouse(34,12,-Math.PI/2,8,7,0x2b2140,'マイホーム','#f9a8d4');
+  facilities.push({x:30,z:11,r:3.4,label:'マイホーム（ホーム/ペット）',action:'home'});
 
   /* --- street houses (deterministic row, no random layout) --- */
   const houses=[

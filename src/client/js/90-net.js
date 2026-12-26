@@ -3,7 +3,7 @@ function serverUrl(){
   const q=new URLSearchParams(location.search).get('server');
   return q||window.GAME_SERVER_URL||undefined;
 }
-const OP_EVENTS=new Set(['upgradeUnit','evolveUnit','pullGacha','openBox','exchangeGinger','exchangeSantaFarm','claimQuest','claimBattlePass','buySkin','redeemCode','claimMail','sendGift','claimAfk','claimCollection','claimBeginner','rollTrait','exchangeDupes','clanCreate','clanDonate','marketBuy','claimRankingReward','redeemInvite','pullEquipGacha','enhanceEquip','dismantleEquip','adminGrant','adminGrantChance','adminGrantRandom','adminMail']);
+const OP_EVENTS=new Set(['upgradeUnit','evolveUnit','pullGacha','openBox','exchangeGinger','exchangeSantaFarm','claimQuest','claimBattlePass','buySkin','redeemCode','claimMail','sendGift','claimAfk','claimCollection','claimBeginner','rollTrait','exchangeDupes','clanCreate','clanDonate','marketBuy','claimRankingReward','redeemInvite','pullEquipGacha','enhanceEquip','dismantleEquip','adminGrant','adminGrantChance','adminGrantRandom','adminMail','claimStoryReward','claimSeasonReward','claimLoginMilestone','claimFreeBox','claimWorldEvent','auctionCreate','auctionBid','auctionBuyNow','auctionCancel','claimClanWarReward','arenaMatch','exchangeUnit','buyFurniture','adoptPet','feedPet','evolvePet','minigameFinish']);
 function emitCb(event,payload){
   /* Phase 1: 通貨操作にはopIdを付け、二重送信・再送で二重付与/二重消費しない */
   if(OP_EVENTS.has(event)&&payload&&typeof payload==='object'&&!payload.opId)
@@ -199,15 +199,15 @@ function connect(forcePolling){
   });
   sk.on('catalog',cat=>{
     const wasXmas=!!(S.catalog&&S.catalog.xmasActive);
-    S.catalog=cat;
+    S.catalog=cat;noteServerNow(cat&&cat.serverNow);
     if(S.mode!=='battle'&&!!cat.xmasActive!==wasXmas)buildLobby();
     if(S.mode==='login')buildLobby();
     updateProfileUI();
     if(S.panel)renderPanel(S.panel);
   });
   sk.on('profileUpdate',data=>{
-    if(data&&data.profile){S.profile=data.profile;updateProfileUI();
-      if(S.panel&&['loadout','shop','event','quests','pass','profile'].includes(S.panel))
+    if(data&&data.profile){S.profile=data.profile;noteServerNow(data.profile.season&&data.profile.season.serverNow);updateProfileUI();
+      if(S.panel&&['loadout','shop','event','quests','pass','profile','collection','ranking'].includes(S.panel))
         renderPanel(S.panel);
       renderPlaceBar();
     }
@@ -223,22 +223,28 @@ function connect(forcePolling){
     syncBattle(state);
   });
   sk.on('chatMsg',data=>{
-    if(data)addChat(data.name||'?',data.msg||'');
+    if(data)addChat((data.title?'〈'+data.title+'〉':'')+(data.name||'?'),data.msg||'');
   });
   sk.on('notice',data=>{if(data&&data.msg)toast(data.msg);});
+  sk.on('auctionUpdate',()=>{
+    if(S.panel==='market'&&S.marketTab==='auction'
+      &&!(document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)))
+      renderPanel('market');
+  });
   sk.on('reward',data=>{
     if(!data)return;
-    /* 報酬トーストはプレーンテキストのみ（SVGマークアップが文字列表示される事故防止） */
-    const parts=[];
-    if(data.coins)parts.push('コイン+'+fmt(data.coins));
-    if(data.gems)parts.push('ジェム+'+fmt(data.gems));
-    if(data.ginger)parts.push('Token+'+fmt(data.ginger));
-    if(data.xp)parts.push('XP+'+fmt(data.xp));
-    toast((data.reason?data.reason+' ':'')+parts.join('　'),'reward');
+    /* Stage 4: shared reward FX (SVG icons + count-up + fly to bar).
+       Reason text is escaped inside rewardToast. */
+    rewardToast(data.reason||'報酬',
+      {coin:data.coins,gem:data.gems,shard:data.shards,token:data.ginger,xp:data.xp});
     SE.coin();
   });
   sk.on('announce',data=>{
     if(data&&data.text)showAnnounce(data.text,data.from);
+  });
+  sk.on('worldEvent',data=>{
+    if(data&&data.active)toast('ワールドイベント発生中！ イベント画面から受け取ろう','reward');
+    if(S.panel==='event')renderPanel('event');
   });
   sk.on('emote',data=>{
     if(!data)return;
@@ -248,6 +254,14 @@ function connect(forcePolling){
   sk.on('inviteReceived',data=>{
     if(!data)return;
     showInvite(data.fromName,data.roomCode);
+  });
+  /* Stage 12: ホーム招待（ホーム画面から入れる） */
+  sk.on('homeInvite',data=>{
+    if(!data)return;
+    S.homeInvite={fromName:data.fromName||'プレイヤー',code:data.code||''};
+    toast((data.fromName||'プレイヤー')+' のマイホームに招待された（ホーム画面から入れる）','reward');
+    SE.coin();
+    if(S.panel==='home')renderPanel('home');
   });
   /* trade */
   sk.on('tradeIncoming',data=>{
@@ -289,7 +303,7 @@ function onAuth(res,silent){
   }
   if(player.mesh)player.mesh.visible=true;
   setPlayerMesh(S.profile&&S.profile.skin,S.profile&&S.profile.displayName,
-    S.profile&&S.profile.isAdmin);
+    S.profile&&S.profile.isAdmin,null,S.profile&&S.profile.title);
   updateProfileUI();
   if(res.loginBonus&&!silent){
     const b=res.loginBonus;
@@ -298,8 +312,13 @@ function onAuth(res,silent){
     if(b.gems)parts.push(curHtml('gem',b.gems,true));
     if(b.ginger)parts.push(curHtml('token',b.ginger,true));
     showSimpleModal('◆ ログインボーナス（'+esc(b.day||1)+'日目）',
-      parts.join('<br>')||'ボーナスを受け取りました');
+      (parts.join('<br>')||'ボーナスを受け取りました')+
+      (b.streak?'<br>連続ログイン <b>'+esc(b.streak)+'日</b>！ 明日もログインで継続':'')+
+      (b.seasonPoints?'<br>シーズンポイント +'+esc(b.seasonPoints)+'pt':'')+
+      (b.milestone?'<br><b>節目報酬（連続'+esc(b.milestone.days)+'日）が受け取れる！</b> イベント画面へ':'') );
     SE.gacha();
+    if(b.coins)flyCurrency('coin',10,{x:innerWidth/2,y:innerHeight*0.55});
+    if(b.gems)setTimeout(()=>flyCurrency('gem',8,{x:innerWidth/2,y:innerHeight*0.55}),250);
   }else if(first){
     toast('ようこそ、'+((S.profile&&S.profile.displayName)||'')+'！');
   }
@@ -314,13 +333,20 @@ function updateProfileUI(){
   $('curGingerWrap').classList.toggle('hidden',!xmas&&!(p.ginger>0));
   $('curGinger').textContent=fmt(p.ginger);
   $('profLv').textContent='Lv'+(p.level||1);
-  $('profName').textContent=(p.isAdmin?'★ ':'')+(p.displayName||'-');
+  $('profName').textContent=(p.isAdmin?'★ ':'')+(p.displayName||'-')+(p.title?' 〈'+p.title+'〉':'');
+  $('profName').title=(p.displayName||'')+(p.title?' 〈'+p.title+'〉':'');
   $('adminBtn').classList.toggle('hidden',!p.isAdmin);
-  const claimable=(p.quests||[]).some(q=>!q.claimed&&(q.progress||0)>=(q.target||1));
+  const claimable=(p.quests||[]).some(q=>!q.claimed&&(q.progress||0)>=(q.target||1))
+    ||!!(p.season&&p.season.claimable&&p.season.claimable.length)
+    ||!!(p.freeBox&&p.freeBox.ready)
+    ||!!(p.worldEvent&&p.worldEvent.active&&!p.worldEvent.claimed)
+    ||!!(p.login&&p.login.claimableMilestone);
   $('questBadge').classList.toggle('hidden',!claimable);
-  if(player.mesh&&player.mesh.userData.nameShown!==p.displayName){
-    player.mesh.userData.nameShown=p.displayName;
-    setPlayerMesh(p.skin,p.displayName,p.isAdmin);
+  const nameKey=p.displayName+'|'+(p.title||'');
+  if(player.mesh&&player.mesh.userData.nameShown!==nameKey){
+    player.mesh.userData.nameShown=nameKey;
+    setPlayerMesh(p.skin,p.displayName,p.isAdmin,null,p.title);
+    if(player.mesh)player.mesh.userData.nameShown=nameKey;
   }
 }
 function enterBattleMode(state){
@@ -357,7 +383,7 @@ function joinBattle(roomCode){
   const diffs=(S.catalog&&S.catalog.difficulties)||[];
   const stage=S.playSel.stage||(stages[0]&&stages[0].id);
   const difficulty=S.playSel.difficulty||(diffs[0]&&diffs[0].id);
-  return emitCb('enterBattle',{stage:stage,islandId:flagOn('worldMap')?(S.playSel.islandId||null):null,difficulty:difficulty,mode:S.playSel.mode||'normal',roomCode:roomCode||''})
+  return emitCb('enterBattle',{stage:stage,islandId:flagOn('worldMap')?(S.playSel.islandId||null):null,storyChapter:S.playSel.storyChapter||null,difficulty:difficulty,mode:S.playSel.mode||'normal',roomCode:roomCode||''})
     .then(res=>{
       if(res&&res.ok===false){toast(res.error||'バトルに入れませんでした');SE.error();return res;}
       closePanel();

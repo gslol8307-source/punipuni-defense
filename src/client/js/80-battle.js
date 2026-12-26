@@ -1,5 +1,17 @@
 /* ================= battle visuals ================= */
 const enemyMeshes=new Map(),towerMeshes=new Map(),dying=[];
+let bannerTimer=null,lastBossKey='',lastWaveShown=0,lastDungeonEventKey='',lastArmorKey='';
+const MODE_LABEL={normal:'通常',story:'ストーリー',endless:'エンドレス',bossrush:'ボスRush',challenge:'デイリー',raid:'レイド',pvp:'ランク対戦',legacy:'レガシー',dungeon:'協力ダンジョン'};
+function showBattleBanner(main,sub,cls,ms){
+  const b=$('battleBanner');if(!b)return;
+  b.className=cls||'';
+  b.querySelector('.bbMain').textContent=main;
+  b.querySelector('.bbSub').textContent=sub||'';
+  b.classList.remove('hidden');
+  b.classList.remove('bbIn');void b.offsetWidth;b.classList.add('bbIn');
+  clearTimeout(bannerTimer);
+  bannerTimer=setTimeout(()=>b.classList.add('hidden'),ms||2200);
+}
 let ghost=null,ghostPos=null,ghostValid=false;
 function clearBattleEntities(){
   enemyMeshes.forEach(e=>entityLayer.remove(e.mesh));enemyMeshes.clear();
@@ -12,21 +24,55 @@ function syncBattle(state){
   const pathKey=JSON.stringify(state.path||[])+'|'+state.stage+'|'+(state.islandId||'');
   if(pathKey!==battlePathKey)buildBattleArena(state.path,state.stage,state.islandId);
   /* HUD */
-  $('bWave').textContent=(state.wave||0)+(state.finalWave?'/'+state.finalWave:'')+(state.mode&&state.mode!=='normal'?' '+state.mode:'');
+  $('bWave').textContent=(state.wave||0)+(state.finalWave?'/'+state.finalWave:'')+(state.mode&&state.mode!=='normal'?' '+(MODE_LABEL[state.mode]||state.mode):'');
   $('bLives').textContent=state.lives==null?'-':state.lives;
   $('bMoneyWrap').innerHTML=curHtml('coin',state.myMoney);
   $('bRoom').textContent=(state.islandName?state.islandName+' ':'')+(state.roomCode?('ROOM '+state.roomCode):'');
   if(state.boss&&state.boss.maxHp>0){
     $('bossBar').classList.remove('hidden');
-    $('bossName').textContent='⚠ '+(state.boss.name||'BOSS')+' ⚠';
+    $('bossName').textContent='◆ '+(state.boss.name||'BOSS')+' ◆';
+    if(state.boss.color)$('bossName').style.color=state.boss.color;
+    const bossSub=$('bossSub');
+    if(bossSub)bossSub.textContent=(state.boss.epithet?state.boss.epithet+'　':'')+
+      (state.boss.weakLabel?'弱点: '+state.boss.weakLabel+'（+25%）　':'')+
+      (state.boss.armorBroken?'装甲破壊済み ― 被ダメージ上昇中':'装甲あり ― HP50%で破壊');
     $('bossFill').style.width=clamp(state.boss.hp/state.boss.maxHp*100,0,100)+'%';
-  }else $('bossBar').classList.add('hidden');
+    if(state.boss.color)$('bossFill').style.background='linear-gradient(90deg,'+state.boss.color+',#fb7185)';
+    const armorKey=(state.wave||0)+':'+(state.boss.name||'');
+    if(state.boss.armorBroken&&armorKey!==lastArmorKey){
+      lastArmorKey=armorKey;
+      showBattleBanner('装甲破壊！',(state.boss.name||'BOSS')+' の被ダメージ上昇','clear',1800);
+      SE.boom();screenShake(0.18);
+    }
+    const bossKey=(state.wave||0)+':'+(state.boss.name||'');
+    if(bossKey!==lastBossKey&&String(state.phase||'')==='wave'){
+      lastBossKey=bossKey;
+      showBattleBanner('WARNING',(state.boss.name||'BOSS')+(state.boss.epithet?'（'+state.boss.epithet+'）':'')+' 接近 ― Wave '+(state.wave||'')+(state.boss.weakLabel?' 弱点:'+state.boss.weakLabel:''),'boss',2600);
+      SE.bossWarn();screenShake(0.22);
+    }
+  }else{$('bossBar').classList.add('hidden');if(String(state.phase||'')!=='wave')lastBossKey='';}
   /* phase transitions */
   const phase=String(state.phase||'');
   if(S.prevPhase&&S.prevPhase!==phase){
     if(/wave|battle|fight/i.test(S.prevPhase)&&/clear|build|ready|wait/i.test(phase)&&(state.lives||0)>0){
-      toast('WAVE '+(state.wave||'')+' クリア！','reward');SE.coin();
+      showBattleBanner('WAVE '+(state.wave||'')+' CLEAR!','ボーナス獲得 ― 次のWaveに備えよう','clear',2100);
+      SE.waveClear();
       spawnRing(player.pos.x,player.pos.z,0x34d399,5,0.8);
+      spawnRing(player.pos.x,player.pos.z,0xfbbf24,3.2,0.65,0.16);
+      spawnParticles(player.pos.x,1.6,player.pos.z,0x34d399,26,3.4,0.9,3.4,2.4);
+      spawnParticles(player.pos.x,1.6,player.pos.z,0xfbbf24,18,2.8,0.9,3.8,2.4);
+      flyCurrency('coin',8,{x:innerWidth/2,y:innerHeight*0.42});
+    }
+    if(phase==='wave'&&(state.wave||0)!==lastWaveShown){
+      const isBossWave=(state.wave||0)%10===0||state.mode==='bossrush'||state.mode==='raid'||state.mode==='dungeon'&&(state.wave||0)>=5;
+      const dgEv=state.dungeon&&state.dungeon.event;
+      if(dgEv&&dgEv.id!=='boss'){
+        showBattleBanner(dgEv.id==='trap'?'罠発動！':'隠し部屋発見！',
+          'ダンジョン Wave '+(state.wave||'')+'/'+(state.finalWave||5)+' ― '+dgEv.label,
+          dgEv.id==='trap'?'boss':'clear',2200);
+        if(dgEv.id==='trap')SE.bossWarn();else SE.gachaHigh();
+      }else if(!isBossWave)showBattleBanner('WAVE '+(state.wave||''),'迎撃開始','wave',1300);
+      lastWaveShown=state.wave||0;
     }
     if(/over|lose|defeat/i.test(phase)&&!S.battleOverShown){
       S.battleOverShown=true;showGameOver(!!state.won,state);
@@ -42,16 +88,26 @@ function syncBattle(state){
     seenE.add(en.id);
     let rec=enemyMeshes.get(en.id);
     if(!rec){
-      const mesh=buildEnemyModel(en.kind);
+      const mesh=buildEnemyModel(en.kind,en.bossColor||null);
       mesh.position.set(en.x,0,en.z);
       const bar=hpBar(en.kind&&String(en.kind).toLowerCase().includes('titan')?2.4:1.05);
       bar.position.y=mesh.userData.headY+0.35;mesh.add(bar);
       entityLayer.add(mesh);
       rec={mesh:mesh,bar:bar,tx:en.x,tz:en.z,ang:en.ang||0,hp:en.hp,maxHp:en.maxHp,
-           phase:Math.random()*6,flash:0,slow:0,kind:en.kind};
+           phase:Math.random()*6,flash:0,slow:0,kind:en.kind,bossName:en.bossName||null,knock:0,knockX:0,knockZ:0,squash:0};
+      if(String(en.kind||'').includes('titan')){
+        spawnRing(en.x,en.z,0xf43f5e,3.4,0.8);
+        spawnParticles(en.x,1.4,en.z,0xf43f5e,30,4.2,0.8,3.6);
+      }
+      mesh.userData.baseScale=mesh.scale.x||1;
       enemyMeshes.set(en.id,rec);
     }
-    if(en.hp<rec.hp){rec.flash=1;}
+    if(en.hp<rec.hp){
+      rec.flash=1;rec.squash=1;
+      const dmgFrac=rec.maxHp>0?(rec.hp-en.hp)/rec.maxHp:0;
+      rec.knock=Math.min(1,0.35+dmgFrac*6);
+      rec.knockX=Math.sin(rec.ang);rec.knockZ=Math.cos(rec.ang);
+    }
     rec.tx=en.x;rec.tz=en.z;rec.ang=en.ang||0;rec.hp=en.hp;rec.maxHp=en.maxHp;
     rec.slow=en.slow?1:0;
     setHpBar(rec.bar,en.maxHp>0?en.hp/en.maxHp:0);
@@ -61,7 +117,10 @@ function syncBattle(state){
       enemyMeshes.delete(id);
       if(rec.hp<=0||S.prevPhase){
         dying.push({mesh:rec.mesh,t:0});
-        spawnParticles(rec.mesh.position.x,0.9,rec.mesh.position.z,0xa855f7,16,3.2,0.55,2.2);
+        const isTitan=String(rec.kind||'').includes('titan');
+        impactBurst(rec.mesh.position.x,0.9,rec.mesh.position.z,isTitan?0xf43f5e:0xa855f7,isTitan);
+        if(isTitan){screenShake(0.3);SE.boom();
+          showBattleBanner('BOSS DOWN!',(rec.bossName||'タイタン')+' 撃破 ― 報酬獲得','clear',2000);}
         dmgPopup(rec.mesh.position.x,1.9,rec.mesh.position.z,'撃破!','kill');
         SE.kill();
       }else entityLayer.remove(rec.mesh);
@@ -124,8 +183,29 @@ function applyHitFx(hit,state){
   const u=hit.unitId?unitOf(hit.unitId):null;
   const color=u?unitColor(u):0xfbbf24;
   const y=1.0;
-  if(hit.dmg&&S.settings.dmgNumbers!==false)dmgPopup(hit.x,y+0.7,hit.z,String(Math.round(hit.dmg)),
-    kind.includes('aoe')?'aoe':kind.includes('slow')?'slow':kind.includes('chain')?'chain':'');
+  /* Stage 4 rare drop: server-decided bonus battle money */
+  if(kind==='drop'){
+    dmgPopup(hit.x,2.3,hit.z,'RARE DROP +'+fmt(hit.dmg),'drop');
+    spawnParticles(hit.x,1.3,hit.z,0xfbbf24,30,3.4,0.9,4.2,2.2);
+    spawnRing(hit.x,hit.z,0xfbbf24,2.0,0.65);
+    SE.drop();
+    return;
+  }
+  if(kind==='armorbreak'){
+    dmgPopup(hit.x,2.6,hit.z,'装甲破壊！','crit');
+    impactBurst(hit.x,1.4,hit.z,0xfbbf24,true);
+    spawnRing(hit.x,hit.z,0xfbbf24,3.0,0.7);
+  }
+  if(hit.dmg&&S.settings.dmgNumbers!==false){
+    if(hit.crit)dmgPopup(hit.x,y+0.95,hit.z,'CRIT '+fmt(hit.dmg),'crit');
+    else dmgPopup(hit.x,y+0.7,hit.z,String(Math.round(hit.dmg)),
+      kind.includes('aoe')?'aoe':kind.includes('slow')?'slow':kind.includes('chain')?'chain':'');
+  }
+  if(hit.crit){
+    impactBurst(hit.x,y+0.2,hit.z,0xfde047,false);
+    spawnParticles(hit.x,y+0.3,hit.z,0xffffff,10,3.6,0.4,2.6,3);
+    SE.crit();screenShake(0.07);
+  }
   /* find attacking tower for tracer + recoil */
   let best=null,bestD=1e9;
   towerMeshes.forEach(rec=>{
@@ -147,31 +227,35 @@ function applyHitFx(hit,state){
       }
       pts.push(to);
       spawnLine(pts,hit.unitId==='voltina'?0x38bdf8:0xfde047,0.2);
-    }else{
-      spawnLine([from,to],lighten(color,0.35),0.1);
+    }else if(kind.includes('aoe')||kind.includes('bomb')||kind.includes('explos')){
+      spawnProjectile(from,to,0xfb923c,{arc:1.6,big:true,dur:0.3});
+    }else if(!(kind.includes('farm')||kind.includes('coin')||kind.includes('money'))){
+      spawnProjectile(from,to,lighten(color,0.2),{big:!!hit.crit});
+      spawnLine([from,to],lighten(color,0.35),0.07);
     }
     best.mesh.rotation.y=Math.atan2(hit.x-best.data.x,hit.z-best.data.z);
   }
   if(kind.includes('aoe')||kind.includes('bomb')||kind.includes('explos')){
-    spawnParticles(hit.x,0.6,hit.z,0xfb923c,26,4.6,0.6,3.4);
+    impactBurst(hit.x,0.6,hit.z,0xfb923c,true);
     spawnRing(hit.x,hit.z,0xfb923c,(u&&u.aoe)||2.2,0.5);
     SE.boom();screenShake(0.14);
   }else if(kind.includes('slow')||kind.includes('ice')||kind.includes('frost')){
-    spawnParticles(hit.x,0.8,hit.z,0x7dd3fc,16,2.2,0.7,2.4);
+    spawnParticles(hit.x,0.8,hit.z,0x7dd3fc,18,2.4,0.75,2.6);
+    spawnParticles(hit.x,0.5,hit.z,0xe0f2fe,8,1.4,0.6,1.6,1.5);
     spawnRing(hit.x,hit.z,0x7dd3fc,1.5,0.55);
     SE.shoot();
   }else if(kind.includes('chain')||kind.includes('lightning')||kind.includes('thunder')){
     const boltC=hit.unitId==='voltina'?0x38bdf8:0xfde047;
     spawnLightning(hit.x,hit.z,boltC,4.2);
-    spawnParticles(hit.x,0.9,hit.z,boltC,14,3,0.4,2);
+    spawnParticles(hit.x,0.9,hit.z,boltC,16,3.2,0.45,2.2);
     SE.shoot();
   }else if(kind.includes('farm')||kind.includes('coin')||kind.includes('money')){
-    spawnParticles(hit.x,1.2,hit.z,0xfbbf24,12,1.6,0.8,3.2,2);
+    spawnParticles(hit.x,1.2,hit.z,0xfbbf24,14,1.6,0.85,3.4,2);
     if(hit.dmg==null||hit.dmg===0)dmgPopup(hit.x,2.1,hit.z,'+●','');
     SE.coin();
   }else{
-    spawnParticles(hit.x,y,hit.z,lighten(color,0.3),9,2.6,0.4,1.6);
-    SE.shoot();
+    impactBurst(hit.x,y,hit.z,lighten(color,0.3),false);
+    SE.hit();
   }
 }
 function updateBattleVisuals(dt,t){
@@ -181,8 +265,14 @@ function updateBattleVisuals(dt,t){
   enemyMeshes.forEach(rec=>{
     const m=rec.mesh,k=1-Math.exp(-12*dt);
     const px=m.position.x,pz=m.position.z;
-    m.position.x=lerp(m.position.x,rec.tx,k);
-    m.position.z=lerp(m.position.z,rec.tz,k);
+    rec.knock=Math.max(0,(rec.knock||0)-dt*5.5);
+    rec.squash=Math.max(0,(rec.squash||0)-dt*7);
+    const kb=Math.sin(Math.min(1,rec.knock)*Math.PI)*0.34;
+    m.position.x=lerp(m.position.x,rec.tx-(rec.knockX||0)*kb,k);
+    m.position.z=lerp(m.position.z,rec.tz-(rec.knockZ||0)*kb,k);
+    const sq=1-Math.sin(Math.min(1,rec.squash)*Math.PI)*0.13;
+    const baseSc=m.userData.baseScale||1;
+    m.scale.set(baseSc*(2-sq)*0.5+baseSc*0.5,baseSc*sq,baseSc*(2-sq)*0.5+baseSc*0.5);
     const speed=Math.hypot(m.position.x-px,m.position.z-pz)/Math.max(dt,0.001);
     m.rotation.y=angLerp(m.rotation.y,rec.ang,k);
     const hips=m.userData.hips;
@@ -191,7 +281,8 @@ function updateBattleVisuals(dt,t){
         String(rec.kind||'').toLowerCase().includes('titan')?1.5:
         String(rec.kind||'').toLowerCase().includes('raptor')?0.85:1.0;
       hips.position.y=baseY+Math.sin(t*(speed>0.3?9:2.4)+rec.phase)*(speed>0.3?0.07:0.05);
-      hips.rotation.z=rec.flash>0?Math.sin(rec.flash*Math.PI)*-0.14:0;
+      hips.rotation.z=rec.flash>0?Math.sin(rec.flash*Math.PI)*-0.22:0;
+      hips.rotation.x=rec.flash>0?Math.sin(rec.flash*Math.PI)*-0.18:0;
     }
     if(m.userData.legs)m.userData.legs.forEach((leg,i)=>{
       leg.rotation.x=Math.sin(t*9+rec.phase+(i?Math.PI:0))*(speed>0.3?0.6:0.05);
@@ -308,10 +399,12 @@ function updateGhost(clientX,clientY){
 function placementValid(x,z){
   if(x<bounds.minX+0.5||x>bounds.maxX-0.5||z<bounds.minZ+0.5||z>bounds.maxZ-0.5)return false;
   const path=(S.battle&&S.battle.path)||[];
-  if(path.length>1&&distToPath(x,z,path)<1.25)return false;
+  /* match server onPath (<3.2) and tower spacing (<3) so the ghost
+     never shows green where the server will reject placement */
+  if(path.length>1&&distToPath(x,z,path)<3.2)return false;
   let ok=true;
   towerMeshes.forEach(rec=>{
-    if(Math.hypot(rec.data.x-x,rec.data.z-z)<1.1)ok=false;
+    if(Math.hypot(rec.data.x-x,rec.data.z-z)<3)ok=false;
   });
   const u=unitOf(S.placing);
   if(u&&S.battle&&(S.battle.myMoney||0)<(u.cost||0))ok=false;
@@ -356,11 +449,11 @@ function renderTowerPanel(){
     '<div class="small" style="margin:7px 0;line-height:1.7">攻撃 '+fmt(tw.atk)+
     '　HP '+fmt(tw.hp)+'/'+fmt(tw.maxHp)+'<br>射程 '+esc(tw.range||'-')+
     (tw.aoe?'　AoE '+esc(tw.aoe):'')+(tw.farm?'<br>生成 '+curHtml('coin',tw.farm)+'/Wave':'')+
-    ((tw.equip&&tw.equip.length)?'<br>装備: '+tw.equip.map(e=>esc(e.icon||'')+esc(e.name)+' Lv'+esc(e.lv)).join(' / '):'')+'</div>'+
+    ((tw.equip&&tw.equip.length)?'<br>装備: '+tw.equip.map(e=>iconHtml(e.icon,e.color,16)+esc(e.name)+' Lv'+esc(e.lv)).join(' / '):'')+'</div>'+
     (mine
       ?'<div class="row"><button class="btn primary small" data-branch="power">◆攻撃強化</button>'+
        '<button class="btn small" data-branch="range">◎射程強化</button>'+
-       '<button class="btn small" data-branch="speed">⚡速度強化</button></div>'+
+       '<button class="btn small" data-branch="speed">»速度強化</button></div>'+
        '<div class="row" style="margin-top:6px">'+
        '<button class="btn danger small" id="twSell">売却</button>'+
        '<button class="btn small" id="twClose">閉じる</button></div>'
@@ -399,7 +492,7 @@ function renderPlaceBar(){
     const placed=((S.battle&&S.battle.towers)||[]).filter(t=>t.unitId===id&&t.ownerSid===S.mySid).length;
     const cap=u.placeLimit||4;
     const cost=Math.round((u.cost||0)*(1+0.15*placed));
-        const eqIcons=equipBonusOf(id).list.map(e=>e.icon||'').join('');
+        const eqIcons=equipBonusOf(id).list.map(e=>iconHtml(e.icon,e.color,14)).join('');
     html+='<button class="placeCard'+(S.placing===id?' sel':'')+'" data-place="'+esc(id)+'"'+
       ' style="'+rarityBorderStyle(u.rarity)+'"'+
       ((money<cost||placed>=cap)?' disabled':'')+'>'+

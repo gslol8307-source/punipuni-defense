@@ -11,7 +11,7 @@
 <body class="loginMode">
 <div id="gl"></div>
 
-<button id="fsBtn" title="全画面切替">⛶ 全画面</button>
+<button id="fsBtn" title="全画面切替">全画面</button>
 <div id="modeLabel" class="hudEl hidden">NEON DEFENSE<span class="sub" id="modeSub">ロビー</span></div>
 
 <div id="topBar" class="hudEl hidden">
@@ -35,7 +35,7 @@
   <span class="bstat"><span class="curAmt coin" id="bMoneyWrap"></span></span>
   <span class="bstat small" id="bRoom"></span>
 </div>
-<div id="bossBar" class="hudEl hidden"><div id="bossName"></div><div id="bossTrack"><div id="bossFill" style="width:100%"></div></div></div>
+<div id="bossBar" class="hudEl hidden"><div id="bossName"></div><div id="bossSub"></div><div id="bossTrack"><div id="bossFill" style="width:100%"></div></div></div>
 <button id="camBtn" class="btn small hudEl hidden">カメラ: 追従</button>
 <button id="leaveBtn" class="btn small danger hudEl hidden">ロビーへ戻る</button>
 <div id="placeBar" class="hudEl hidden"></div>
@@ -51,6 +51,8 @@
 <div id="stickBase" class="hudEl"><div id="stickKnob"></div></div>
 <button id="jumpBtn" class="touchBtn hudEl">JUMP</button>
 <button id="interactBtn" class="touchBtn hudEl">開く</button>
+<button id="dashBtn" class="touchBtn hudEl">ダッシュ</button>
+<button id="shiftBtn" class="touchBtn hudEl">視点固定</button>
 
 <div id="panelWrap" class="hidden">
   <div id="panel">
@@ -62,6 +64,7 @@
 
 <div id="modalWrap"></div>
 <div id="announce" class="hidden"></div>
+<div id="battleBanner" class="hidden"><div class="bbMain"></div><div class="bbSub"></div></div>
 <div id="toasts"></div>
 <div id="dmgLayer"></div>
 

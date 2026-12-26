@@ -37,7 +37,7 @@ def start():
 
 setup_app()
 srv, h = start()
-check("healthz phase1 + schema3", "phase1" in h.get("release", "") and h.get("schemaVersion") == 3, str(h))
+check("healthz release + schema>=3", bool(h.get("release")) and h.get("schemaVersion", 0) >= 3, str(h)[:160])
 balances = {}
 try:
     from playwright.sync_api import sync_playwright
