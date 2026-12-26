@@ -21,7 +21,7 @@
   "apps-script/index.html"
  ],
  "protocolVersion": 1,
- "release": "2026.12.26-stage14",
+ "release": "2026.12.26-camfix",
  "schemaVersion": 10,
  "serverFiles": [
   "server.js",

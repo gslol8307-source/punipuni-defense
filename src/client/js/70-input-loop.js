@@ -27,19 +27,22 @@ addEventListener('blur',()=>{Object.keys(keys).forEach(k=>keys[k]=false);});
 
 /* camera drag (mouse anywhere on canvas; touch right half) + click detection */
 let dragId=null,dragX=0,dragY=0,downX=0,downY=0,downT=0,downBtn=0;
+const pinchPts=new Map(); // touchId -> {x,y}; camera-zone fingers only, never the stick finger
 const cnv=renderer.domElement;
 cnv.addEventListener('pointerdown',e=>{
   if(S.mode==='login')return;
   if(e.pointerType==='touch'&&e.clientX<innerWidth*0.42)return; // left = stick zone
+  if(dragId!==null)return; // second finger never steals the camera drag (pinch handles it)
   dragId=e.pointerId;dragX=downX=e.clientX;dragY=downY=e.clientY;
   downT=now();downBtn=e.button;
-  cnv.setPointerCapture(e.pointerId);
+  try{cnv.setPointerCapture(e.pointerId);}catch(_){}
 });
 cnv.addEventListener('pointermove',e=>{
   updateGhost(e.clientX,e.clientY);
   if(dragId!==e.pointerId)return;
   const dx=e.clientX-dragX,dy=e.clientY-dragY;
   dragX=e.clientX;dragY=e.clientY;
+  if(pinchPts.size>=2)return; // pinching: zoom only, no rotation jump
   const sens=0.0052*S.settings.sens;
   cam.yaw-=dx*sens;
   cam.pitch=clamp(cam.pitch+dy*sens*0.8,-0.12,1.25);
@@ -100,17 +103,38 @@ function stickEnd(e){
 }
 addEventListener('touchend',stickEnd);
 addEventListener('touchcancel',stickEnd);
-/* pinch zoom (two-finger) */
+/* pinch zoom: only two fingers that started on the canvas in the camera
+   zone (right side). The stick finger and UI-button fingers are excluded,
+   so moving with the stick while dragging the camera never zooms. */
 let pinchD=0;
+addEventListener('touchstart',e=>{
+  if(S.mode==='login'||S.panel)return;
+  for(const t of e.changedTouches){
+    if(t.identifier===stickId)continue; // stick finger: never a pinch finger
+    if(e.target!==cnv)continue; // buttons/panels: not camera fingers
+    if(t.clientX<innerWidth*0.42)continue; // stick zone
+    pinchPts.set(t.identifier,{x:t.clientX,y:t.clientY});
+  }
+  pinchD=0; // re-baseline whenever the finger set changes
+},{passive:true});
 addEventListener('touchmove',e=>{
-  if(e.touches.length===2){
-    const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,
-      e.touches[0].clientY-e.touches[1].clientY);
+  for(const t of e.changedTouches){
+    const p=pinchPts.get(t.identifier);
+    if(p){p.x=t.clientX;p.y=t.clientY;}
+  }
+  if(pinchPts.size===2){
+    const [a,b]=[...pinchPts.values()];
+    const d=Math.hypot(a.x-b.x,a.y-b.y);
     if(pinchD>0)cam.dist=clamp(cam.dist-(d-pinchD)*0.045,4.5,19);
     pinchD=d;
-  }
+  }else pinchD=0;
 },{passive:true});
-addEventListener('touchend',e=>{if(e.touches.length<2)pinchD=0;});
+function pinchEnd(e){
+  for(const t of e.changedTouches)pinchPts.delete(t.identifier);
+  pinchD=0;
+}
+addEventListener('touchend',pinchEnd);
+addEventListener('touchcancel',pinchEnd);
 function bindHold(id,down,up){
   const el=$(id);if(!el)return;
   el.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();el.classList.add('held');down();},{passive:false});
