@@ -285,11 +285,11 @@ function buildLobby(){
   building(32,-14,10,7.5,8.5,0x14304d,'ショップ','#fbbf24',-Math.PI/2,'ボックス / スキン');
   facilities.push({x:27.2,z:-14,r:4.8,label:'ショップ',action:'shop'});
   /* HQ / quests (northwest) */
-  const hq=building(-27,-27,9,8,15,0x16283f,'司令部','#38bdf8',Math.PI/4,'クエスト');
+  const hq=building(-28,-28,9,8,15,0x16283f,'司令部','#38bdf8',Math.PI/4,'クエスト');
   addCyl(hq,0.07,0.07,5,0,17.5,0,mat(0x64748b),6);
   const beacon=addSph(hq,0.3,0,20.1,0,glowMat(0xf43f5e));
   worldAnims.push(t=>{beacon.material=glowMat(Math.sin(t*4)>0?0xf43f5e:0x7f1d2d);});
-  facilities.push({x:-22.4,z:-22.4,r:4.8,label:'司令部（クエスト）',action:'quests'});
+  facilities.push({x:-23,z:-23,r:4.8,label:'司令部（クエスト）',action:'quests'});
   /* ranking hologram tower (northeast) */
   const rt=new THREE.Group();rt.position.set(27,0,-27);world.add(rt);
   addCyl(rt,2.6,3.4,9,0,4.5,0,mat(0x1c2f4d),10);
@@ -321,10 +321,10 @@ function buildLobby(){
   colliders.push({x:23.4,z:16.6,r:0.7},{x:30.6,z:16.6,r:0.7});
   facilities.push({x:27,z:20,r:5.2,label:'トレード広場（オンライン一覧）',action:'online'});
   /* xmas tree / event (southwest) */
-  neonTree(-27,20,xmas?1.55:1.05,xmas);
-  addSign(world,xmas?'クリスマスイベント':'イベント',xmas?'#f43f5e':'#fbbf24',6.6,-27,xmas?11.4:8.2,20.4,Math.PI/5,
+  neonTree(-24,15,xmas?1.55:1.05,xmas);
+  addSign(world,xmas?'クリスマスイベント':'イベント',xmas?'#f43f5e':'#fbbf24',6.6,-24,xmas?11.4:8.2,15.4,Math.PI/5,
     xmas?'限定ボックス開催中':'');
-  facilities.push({x:-23,z:17,r:5,label:xmas?'クリスマスイベント':'イベント',action:'event'});
+  facilities.push({x:-20.5,z:14,r:5,label:xmas?'クリスマスイベント':'イベント',action:'event'});
   /* loadout / armory (south) */
   building(15,32,10,7.5,7,0x1d2b4d,'編成庫','#22d3ee',Math.PI,'ユニット編成');
   facilities.push({x:15,z:27.4,r:4.8,label:'編成庫（編成）',action:'loadout'});
@@ -543,14 +543,14 @@ function buildTown(xmas){
   /* --- new facility buildings (walk-in entrances) --- */
   townHouse(-32,13,Math.PI/2,10,9,0x1d2b4d,'クラン会館','#34d399');
   facilities.push({x:-27.2,z:13,r:4.8,label:'クラン会館',action:'clan'});
-  townHouse(32,1,-Math.PI/2,10,8,0x2b2140,'マーケット','#fbbf24');
-  facilities.push({x:27.2,z:1,r:4.8,label:'マーケット',action:'market'});
+  townHouse(32,-1,-Math.PI/2,10,8,0x2b2140,'マーケット','#fbbf24');
+  facilities.push({x:27.2,z:-1,r:4.8,label:'マーケット',action:'market'});
   townHouse(-14,-32,0,9,7.5,0x14304d,'郵便局','#38bdf8');
   facilities.push({x:-14,z:-27.4,r:4.8,label:'郵便局（郵便）',action:'mail'});
   townHouse(14,-32,0,9,8.5,0x241d42,'図鑑ホール','#a855f7');
   facilities.push({x:14,z:-27.4,r:4.8,label:'図鑑ホール（図鑑）',action:'collection'});
-  townHouse(-32,-16,Math.PI/2,9,7,0x2b2a1c,'装備工房','#f59e0b');
-  facilities.push({x:-27.2,z:-16,r:4.8,label:'装備工房（装備）',action:'equipment'});
+  townHouse(-33,-12,Math.PI/2,9,7,0x2b2a1c,'装備工房','#f59e0b');
+  facilities.push({x:-28,z:-12,r:4.8,label:'装備工房（装備）',action:'equipment'});
 
   /* --- arena entrance (Stage 10: アリーナパネルへ。出撃導線はワールドゲートで維持) --- */
   const arena=new THREE.Group();arena.position.set(0,0,34);world.add(arena);
@@ -577,24 +577,24 @@ function buildTown(xmas){
   facilities.push({x:-29,z:29,r:4.2,label:'ミニゲーム広場',action:'minigame'});
 
   /* Stage 12: マイホーム入口（東通り。既存施設と重ならない位置） */
-  townHouse(34,12,-Math.PI/2,8,7,0x2b2140,'マイホーム','#f9a8d4');
-  facilities.push({x:30,z:11,r:3.4,label:'マイホーム（ホーム/ペット）',action:'home'});
+  townHouse(34,9,-Math.PI/2,8,7,0x2b2140,'マイホーム','#f9a8d4');
+  facilities.push({x:30,z:8.5,r:3.4,label:'マイホーム（ホーム/ペット）',action:'home'});
 
   /* --- street houses (deterministic row, no random layout) --- */
   const houses=[
-    [-18,-18,Math.PI/4,'ネオン横丁','#22d3ee',0x16283f,6],
-    [18,-18,-Math.PI/4,'武器屋','#f59e0b',0x2b2a1c,6.5],
-    [-18,26,Math.PI/2,'カフェ・ルナ','#f9a8d4',0x2b2140,5.5],
+    [-19,-19,Math.PI/4,'ネオン横丁','#22d3ee',0x16283f,6],
+    [19,-19,-Math.PI/4,'武器屋','#f59e0b',0x2b2a1c,6.5],
+    [-20,22,Math.PI/2,'カフェ・ルナ','#f9a8d4',0x2b2140,5.5],
     [26,32,Math.PI,'道具屋','#34d399',0x14304d,6],
   ];
   houses.slice(0,low?2:4).forEach(([x,z,ry,sign,col,body,h])=>
     townHouse(x,z,ry,6.5,h,body,sign,col));
 
   /* --- market stalls flanking the south street --- */
-  townStall(-7,17.5,Math.PI/2,0xf43f5e,'屋台');
-  townStall(7,17.5,-Math.PI/2,0x0ea5e9,'屋台');
-  townStall(-7,23.5,Math.PI/2,0x34d399,'露店');
-  townStall(7,23.5,-Math.PI/2,0x38bdf8,'露店');
+  townStall(-9.6,16.5,Math.PI/2,0xf43f5e,'屋台');
+  townStall(9.6,16.5,-Math.PI/2,0x0ea5e9,'屋台');
+  townStall(-9.6,22.5,Math.PI/2,0x34d399,'露店');
+  townStall(9.6,22.5,-Math.PI/2,0x38bdf8,'露店');
 
   /* --- string lights across the south street --- */
   if(!low){
@@ -611,12 +611,12 @@ function buildTown(xmas){
   townNpc(-4.6,15.6,Math.PI/2,0xdb2777,0xf9a8d4,'案内係ミオ');
   townNpc(4.8,20.4,-Math.PI/2,0x0369a1,0x38bdf8,'屋台のケン');
   townNpc(-25.8,10.4,Math.PI/2,0x047857,0x34d399,'クラン受付');
-  townNpc(25.8,-1.6,-Math.PI/2,0xb45309,0xfbbf24,'商人ゴルド');
+  townNpc(25.8,-3.4,-Math.PI/2,0xb45309,0xfbbf24,'商人ゴルド');
   townNpc(0,0,0,0x6d28d9,0xa855f7,'巡回ロボ',[-14,-6.2,14,-6.2]);
   townNpc(0,0,0,0x0f766e,0x2dd4bf,'配達員リン',[6.2,-16,6.2,10]);
 
   /* --- billboard with live ranking --- */
-  townBillboard(21,6,-Math.PI/3,xmas).scale.setScalar(0.78);
+  townBillboard(22,-10,-Math.PI/4,xmas).scale.setScalar(0.6);
 
   /* --- crosswalk stripes on the four roads --- */
   [[0,-12.5,0],[0,12.5,0],[-12.5,0,1],[12.5,0,1]].forEach(([x,z,side])=>{
