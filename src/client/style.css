@@ -917,3 +917,11 @@ body.bossWarnEdge{box-shadow:inset 0 0 90px rgba(244,63,94,.55)}
  #panelWrap:not(.hidden) #panel,.sheet,.toast{animation:none}
  .btn,.card,.ucard{transition:none}}
 body.lowFx #panel,body.lowFx .sheet,body.lowFx #chatBox{backdrop-filter:none;-webkit-backdrop-filter:none}
+
+/* Stage C visual QA fixes: no HUD/panel or placement-bar overlap */
+body:has(#panelWrap:not(.hidden)) #settingsBtn{display:none!important}
+#panelNav button.on,#panelNav button.sel{background:var(--grad);color:#fff;border-color:rgba(165,243,252,.65);box-shadow:0 0 14px rgba(99,102,241,.5)}
+#placeConfirm{top:252px;bottom:auto}
+#battleHud{width:max-content;max-width:min(680px,94vw);padding:8px 12px;border-radius:22px}
+#battleHud .bstat{background:rgba(8,15,34,.72);border-color:var(--edge-soft);border-radius:999px}
+@media (max-height:540px){#placeConfirm{top:218px}#battleHud{top:104px}}
