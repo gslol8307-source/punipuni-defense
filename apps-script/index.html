@@ -5374,6 +5374,8 @@ function connect(forcePolling){
     if(S.panel==='online')renderPanel('online');
   });
   sk.on('battleState',state=>{
+    /* ロビー帰還直後に遅れて届いた旧ルームの状態でバトル画面に戻らない */
+    if(S.mode!=='battle'&&S.leftBattleAt&&Date.now()-S.leftBattleAt<3000)return;
     if(S.mode!=='battle')enterBattleMode(state);
     syncBattle(state);
   });
@@ -5521,7 +5523,7 @@ function enterBattleMode(state){
 }
 function leaveBattle(){
   if(S.socket)S.socket.emit('leaveBattle');
-  S.mode='lobby';S.battle=null;S.prevPhase=null;
+  S.mode='lobby';S.battle=null;S.prevPhase=null;S.leftBattleAt=Date.now();
   document.body.classList.remove('battleMode');
   closeModal();clearRemotes();clearBattleEntities();
   buildLobby();

@@ -315,3 +315,11 @@ JSサイズだけ見ない。各フェーズで以下を実測し、基準を下
 - 未承認目玉キャラ（Voltina/FrostQueen/Aegis Prime/Chronos）＋Santa Farmの見た目は不変更（30-characters.js差分なしを確認）。絵文字0件維持。課金前提なし（全てゲーム内通貨）。初心者導線・ブレインロット風ユニット化なし。P2Pなし。
 - テスト: node tools/build-client.js 成功（public 457,651 bytes、gzip約132KB）、node tests/unit.test.js 36件PASS（新規: 交換価格/限定BOX週替わり/ピックアップ確率、家具配置検証/ホームコード、ペット支援段階、ミニゲーム検証/上限/クイズ秘匿、v9→v10マイグレーション＋opId対象＋YouTubeリンク）、tests/e2e.py 45/45 PASS（交換所/限定BOX/家具二重購入/配置/展示/ペット/クイズ実プレイ/YouTubeリンク追加、JSエラー0）、tests/fault-injection-life.py 36/36 PASS（交換・限定BOX・家具・ペット・ミニゲームの同一opId二重実行、セッション再送拒否、連打拒否、日次上限、台帳理由/opId/突合/マイナスなし、再起動保持、フラグOFF停止）、回帰 fault-injection 17/17・auction 44/44・versus 22/22 PASS。スマホ横画面1040×585スクショ目視 docs/stage11-shots/（01交換所、02限定BOX、03ホーム、04ペット、05ペット追従、06ミニゲーム、07的当て、08イベントYouTube、facility-audit.json）。目視欠陥（交換所の名前折り返し、家具ラベル視認性）は修正済み。
 - 未確認: 実機（スマホ/学校PC）での見え方・FPS・音、複数人でのホーム招待/ペット追従の実機確認（隔離サーバー2アカウントでは確認済み）、本番Neonでのv10マイグレーション（未公開のため）、週替わり境界の実時刻到達（純関数テストで代替）。
+
+## Stage 2〜14 公開記録（2026-12-26）
+- ユーザー承認（2026-12-26 16:29 JST「全部公開して」）により GitHub main へ push（commit 06017f23a9e9c11b698dec16633a7a10b2aad92f、37ファイル）。Railway 自動デプロイ完了、本番 /healthz が release 2026.12.26-stage14 / schemaVersion 10 / 全フラグON（story/dungeon/islandBoss/growth/season/eventCalendar/titles/habits/auction/clanWar/arena/gachaExchange/limitedBox/home/pet/minigame/shortsLink）。
+- 公開前再検証: build-client 成功（public 457,651 bytes、MD5 0ec6b708…）、unit 36件PASS、e2e 45/45 PASS（JSエラー0）。
+- 本番確認: 配信HTML MD5がローカルと一致、Apps Script取得ファイル（GitHub raw apps-script/index.html）もMD5一致で stage14 反映。未承認目玉キャラ＋Santa Farm見た目は不変更（30-characters.js差分なしの既存確認を維持）。
+- 本番実プレイ確認（スマホ横画面1040x585、polling）: ゲスト→街ロビー、ダイナミックスティック（タッチ位置に出現し移動）、施設プロンプト「ショップを開く」→パネル、出撃（新規ルーム作成）→ネオン草原島バトル遷移、Wave1進行、JSエラー0。公開版の出撃バグ（catalog.js STORY_MAP未exportで「応答なし」）は本番で出撃できることを確認。
+- 追加修正: ロビー帰還直後に遅れて届く battleState でバトル画面に戻る競合を、帰還後3秒間は旧状態を無視するガードで修正し再公開。
+- 未確認: ユーザー実機（スマホ/学校PC）での見え方・FPS・音、学校PC接続、複数人協力の実機確認。
