@@ -26,20 +26,20 @@ const DUP_SHARDS = { common: 2, uncommon: 5, rare: 10, epic: 20, legend: 40, myt
 const UNIT_ROWS = [
   ['vector','ヴェクター','common','single',10,100,12,0.8,'#42a5f5',1,'バランス型の単体攻撃',{}],
   ['bolt','ボルト','common','single',12,120,11,0.7,'#ffee58',1,'速射の電撃ボルト',{}],
-  ['pico','ピコ','common','farm',0,150,10,1,'#aed581',0.9,'Wave開始時にコイン+5',{farm:5}],
+  ['pico','ピコ','common','farm',0,150,10,1,'#aed581',0.9,'Wave開始時にコイン+15',{farm:15}],
   ['snipe_jr','スナイプJr','common','single',18,180,20,1.4,'#90a4ae',1,'射程の長い狙撃',{}],
-  ['guard','ガード','common','single',8,100,10,1,'#78909c',1.2,'HPの高い守護者',{hp:450}],
+  ['guard','ガード','common','single',15,100,10,1,'#78909c',1.2,'HPの高い守護者',{hp:450}],
   ['stinger','スティンガー','uncommon','single',25,250,12,0.8,'#ffb300',1,'鋭い一撃を叩き込む',{}],
   ['blast','ブラスト','uncommon','aoe',18,200,12,1.1,'#ab47bc',1,'範囲爆撃で群れを薙ぐ',{aoe:4.5}],
   ['frosty','フロスティ','uncommon','slow',10,180,13,1,'#4dd0e1',1,'敵を冷やして減速させる',{slow:0.65,slowDur:1.2}],
-  ['coinbot','コインボット','uncommon','farm',0,300,10,1,'#ffd54f',1,'Wave開始時にコイン+12',{farm:12}],
+  ['coinbot','コインボット','uncommon','farm',0,300,10,1,'#ffd54f',1,'Wave開始時にコイン+30',{farm:30}],
   ['ranger','レンジャー','uncommon','single',30,300,16,1,'#66bb6a',1,'中距離の安定火力',{}],
   ['phantom','ファントム','rare','single',55,500,13,0.7,'#00e5ff',1,'影から放つ高速連射',{}],
   ['nova','ノヴァ','rare','aoe',40,450,13,1.1,'#ff40a0',1,'超新星ブラスト',{aoe:5.5}],
   ['cryo','クライオ','rare','slow',35,400,15,1.1,'#26c6da',1,'凍結減速の高火力砲',{slow:0.55,slowDur:1.4}],
   ['quake','クエイク','epic','aoe',90,800,13,1.3,'#ef5350',1.1,'大地を揺らす広範囲砲撃',{aoe:6}],
   ['blizzard','ブリザード','epic','slow',70,700,16,1.1,'#80deea',1,'吹雪で敵群を鈍らせる',{aoe:4,slow:0.5,slowDur:1.6}],
-  ['vault','ヴォールト','epic','farm',0,600,10,1,'#ffca28',1.1,'Wave開始時にコイン+30',{farm:30}],
+  ['vault','ヴォールト','epic','farm',0,600,10,1,'#ffca28',1.1,'Wave開始時にコイン+70',{farm:70}],
   ['railgun_ace','レールガン・エース','legend','single',180,1200,18,1.2,'#ffd600',1,'超高速レールガンの一撃',{}],
   ['galaxia','ギャラクシア','legend','aoe',140,1100,15,1.2,'#aa00ff',1.1,'銀河級の衝撃波',{aoe:7}],
   ['arctica','アークティカ','legend','slow',120,1000,17,1.1,'#7c4dff',1,'絶対零度の範囲凍結',{aoe:4.5,slow:0.4,slowDur:1.8}],
@@ -47,7 +47,7 @@ const UNIT_ROWS = [
   ['void_reaper','ヴォイドリーパー','mythic','single',380,2400,14,1,'#651fff',1.1,'虚空の大鎌で刈り取る',{}],
   ['tempest','テンペスト','mythic','aoe',280,2100,15,1.2,'#00bfa5',1.1,'嵐の渦で敵群を粉砕',{aoe:6.5}],
   ['glacier','グレイシャー','mythic','slow',260,2000,17,1.2,'#40c4ff',1.2,'氷河の冷気で凍てつかせる',{aoe:5,slow:0.35,slowDur:2}],
-  ['midas','ミダス','mythic','farm',0,1200,10,1,'#ffc400',1.1,'Wave開始時にコイン+80',{farm:80}],
+  ['midas','ミダス','mythic','farm',0,1200,10,1,'#ffc400',1.1,'Wave開始時にコイン+120',{farm:120}],
   ['seraph','セラフ','mythic','single',400,2500,17,1.1,'#fff59d',1,'聖なる光の裁き',{}],
   ['nebula','ネビュラ','mythic','aoe',320,2300,16,1.3,'#7e57c2',1.1,'星雲爆発の範囲攻撃',{aoe:7}],
   ['aegis_prime','イージス・プライム','godly','single',800,4000,18,1.2,'#1565ff',1.3,'神の盾と矛を併せ持つ',{hp:3000}],
@@ -55,13 +55,13 @@ const UNIT_ROWS = [
   ['voltina','ヴォルティーナ','exclusive','single',500,2500,16,1,'#ce93d8',1,'雷を纏う少女。電撃が3体へ連鎖',{chain:3,featured:true,girl:true}],
   ['juggerbolt','ジャガーボルト','exclusive','aoe',300,2000,13,1.4,'#ba68c8',1.8,'巨大な雷撃要塞',{aoe:6,hp:3000}],
   ['spark','スパーク','exclusive','single',40,300,12,0.6,'#ea80fc',0.9,'小柄な電撃ユニット',{}],
-  ['amp','アンプ','exclusive','farm',0,350,10,1,'#f48fb1',1,'Wave開始時にコイン+20',{farm:20}],
+  ['amp','アンプ','exclusive','farm',0,350,10,1,'#f48fb1',1,'Wave開始時にコイン+35',{farm:35}],
   ['frostqueen','フロストクイーン','christmas','aoe',700,3500,18,1.3,'#e53935',1.1,'氷雪の女王。範囲凍結の最強格',{aoe:7,slow:0.35,slowDur:2.2,featured:true,girl:true}],
   ['noelle','ノエル','christmas','single',420,2000,16,1,'#43a047',1,'聖夜の少女の祝福射撃',{girl:true}],
   ['santa_titan','サンタ・タイタン','christmas','aoe',260,1800,14,1.4,'#c62828',1.8,'巨大サンタのプレゼント爆撃',{aoe:6.5,hp:2400}],
-  ['ginger','ジンジャー','christmas','farm',0,400,10,1,'#a1887f',0.9,'Wave開始時にコイン+25',{farm:25}],
+  ['ginger','ジンジャー','christmas','farm',0,400,10,1,'#a1887f',0.9,'Wave開始時にコイン+40',{farm:40}],
   ['snowball','スノーボール','christmas','slow',30,250,13,0.9,'#eceff1',0.9,'雪玉で敵を減速させる',{slow:0.6,slowDur:1.3}],
-  ['santa_farm','Santa Farm','christmas','farm',0,300,10,1,'#d32f2f',1.4,'限定ファーム。Waveごとにコイン+150、強化5回で+2000。最大3個まで',{farm:150,hp:1800,featured:true,placeLimit:3}],
+  ['santa_farm','Santa Farm','christmas','farm',0,300,10,1,'#d32f2f',1.4,'限定ファーム。Waveごとにコイン+90、強化5回で+1200。最大3個まで',{farm:90,hp:1800,featured:true,placeLimit:3}],
 ];
 const PLACE_LIMITS={vector:6,bolt:6,pico:5,snipe_jr:4,guard:5,stinger:5,blast:4,frosty:4,coinbot:4,ranger:5,phantom:4,nova:4,cryo:4,quake:3,blizzard:3,vault:3,railgun_ace:3,galaxia:3,arctica:3,zero_kaiser:2,void_reaper:2,tempest:2,glacier:2,midas:2,seraph:2,nebula:2,aegis_prime:1,chronos:1,voltina:1,juggerbolt:2,spark:5,amp:3,frostqueen:1,noelle:2,santa_titan:2,ginger:3,snowball:5,santa_farm:3};
 const UNITS = {};
@@ -224,8 +224,8 @@ const STORY_MAP = Object.fromEntries(STORY_CHAPTERS.map(c => [c.id, c]));
 const DIFFICULTIES = [
   { id: 'easy', name: 'Easy', hpMul: 0.6, rewardMul: 1, waves: 15 },
   { id: 'medium', name: 'Medium', hpMul: 1.4, rewardMul: 1.8, waves: 25 },
-  { id: 'hard', name: 'Hard', hpMul: 3.2, rewardMul: 3.5, waves: 35 },
-  { id: 'nightmare', name: 'Nightmare', hpMul: 7, rewardMul: 6, waves: 50 },
+  { id: 'hard', name: 'Hard', hpMul: 3.2, rewardMul: 4.2, waves: 35 },
+  { id: 'nightmare', name: 'Nightmare', hpMul: 7, rewardMul: 9, waves: 50 },
 ];
 const DIFF_MAP = Object.fromEntries(DIFFICULTIES.map(d => [d.id, d]));
 const LOGIN_BONUS_TABLE = [

@@ -205,7 +205,8 @@ function loop(){
     if(S.socket&&S.profile&&(S.mode==='lobby'||S.mode==='battle')){
       const payload={x:+player.pos.x.toFixed(2),z:+player.pos.z.toFixed(2),
         ry:+player.ry.toFixed(3),anim:player.anim};
-      S.socket.emit(S.mode==='lobby'?'lobbyMove':'battleMove',payload);
+      const sig=payload.x+','+payload.z+','+payload.ry+','+payload.anim;
+      if(sig!==window.__lastMoveSig||now()-(window.__lastMoveAt||0)>=1){window.__lastMoveSig=sig;window.__lastMoveAt=now();S.socket.emit(S.mode==='lobby'?'lobbyMove':'battleMove',payload);}
     }
   }
   renderer.render(scene,camera);

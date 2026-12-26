@@ -918,7 +918,7 @@ body:not(.battleMode) #chatBox{top:58px;width:min(318px,37vw)}
     <button id="loginGo" class="btn primary big">ログイン</button>
     <button id="guestGo" class="btn big">ゲストでプレイ</button>
     <div id="connState">サーバーに接続中…</div>
-    <div id="releaseTag">v2026.12.27-townfix2</div>
+    <div id="releaseTag">v2026.12.27-balance1</div>
   </div>
 </div>
 
@@ -937,7 +937,7 @@ function angLerp(a,b,t){let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.floor(Number(n)||0).toLocaleString('ja-JP');
 /* ===== Phase 0 基盤: リリース/プロトコル/機能フラグ/性能計測/遅延読み込み ===== */
-const RELEASE='2026.12.27-townfix2';
+const RELEASE='2026.12.27-balance1';
 const PROTOCOL_VERSION=1;
 const FLAGS={perfOverlay:false,lazyModels:true,townLobby:true,worldMap:true,story:true,dungeon:true,islandBoss:true,growth:true,season:true,eventCalendar:true,titles:true,habits:true,auction:true,clanWar:true,arena:true,gachaExchange:true,limitedBox:true,home:true,pet:true,minigame:true,shortsLink:true};
 function flagOn(name){return !!FLAGS[name];}
@@ -4626,7 +4626,8 @@ function loop(){
     if(S.socket&&S.profile&&(S.mode==='lobby'||S.mode==='battle')){
       const payload={x:+player.pos.x.toFixed(2),z:+player.pos.z.toFixed(2),
         ry:+player.ry.toFixed(3),anim:player.anim};
-      S.socket.emit(S.mode==='lobby'?'lobbyMove':'battleMove',payload);
+      const sig=payload.x+','+payload.z+','+payload.ry+','+payload.anim;
+      if(sig!==window.__lastMoveSig||now()-(window.__lastMoveAt||0)>=1){window.__lastMoveSig=sig;window.__lastMoveAt=now();S.socket.emit(S.mode==='lobby'?'lobbyMove':'battleMove',payload);}
     }
   }
   renderer.render(scene,camera);
@@ -6623,8 +6624,8 @@ PANEL_RENDER.profile=function(body){
     '<div class="contentsList">'+
       '<div>レベル <b>Lv'+esc(p.level||1)+'</b>　XP <b>'+fmt(p.xp)+'</b></div>'+
       '<div>最高到達WAVE <b>'+esc(p.bestWave||0)+'</b></div>'+
-      (p.games!=null?'<div>プレイ回数 <b>'+fmt(p.games)+'</b></div>':'')+
-      (p.kills!=null?'<div>撃破数 <b>'+fmt(p.kills)+'</b></div>':'')+
+      (p.gamesPlayed!=null?'<div>プレイ回数 <b>'+fmt(p.gamesPlayed)+'</b></div>':'')+
+      (p.totalKills!=null?'<div>撃破数 <b>'+fmt(p.totalKills)+'</b></div>':'')+
       '<div>所持ユニット <b>'+Object.keys(p.units||{}).length+'</b> 種'+
       (p.collection?'（図鑑コンプ率 <b>'+esc(p.collection.pct)+'%</b>・あと'+esc(p.collection.remaining)+'体）':'')+'</div>'+
       (p.season?'<div>シーズン'+esc(p.season.no)+'「'+esc(p.season.name)+'」 <b>'+fmt(p.season.points)+' pt</b>（残り'+esc(p.season.daysLeft)+'日）</div>':'')+

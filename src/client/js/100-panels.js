@@ -1030,8 +1030,8 @@ PANEL_RENDER.profile=function(body){
     '<div class="contentsList">'+
       '<div>レベル <b>Lv'+esc(p.level||1)+'</b>　XP <b>'+fmt(p.xp)+'</b></div>'+
       '<div>最高到達WAVE <b>'+esc(p.bestWave||0)+'</b></div>'+
-      (p.games!=null?'<div>プレイ回数 <b>'+fmt(p.games)+'</b></div>':'')+
-      (p.kills!=null?'<div>撃破数 <b>'+fmt(p.kills)+'</b></div>':'')+
+      (p.gamesPlayed!=null?'<div>プレイ回数 <b>'+fmt(p.gamesPlayed)+'</b></div>':'')+
+      (p.totalKills!=null?'<div>撃破数 <b>'+fmt(p.totalKills)+'</b></div>':'')+
       '<div>所持ユニット <b>'+Object.keys(p.units||{}).length+'</b> 種'+
       (p.collection?'（図鑑コンプ率 <b>'+esc(p.collection.pct)+'%</b>・あと'+esc(p.collection.remaining)+'体）':'')+'</div>'+
       (p.season?'<div>シーズン'+esc(p.season.no)+'「'+esc(p.season.name)+'」 <b>'+fmt(p.season.points)+' pt</b>（残り'+esc(p.season.daysLeft)+'日）</div>':'')+

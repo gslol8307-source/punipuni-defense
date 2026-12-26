@@ -155,7 +155,7 @@ async function saveAccountsToDb() {
     if (dbSaveQueued) { dbSaveQueued = false; saveAccountsToDb(); }
   }
 }
-setInterval(() => { if (dbRetryNeeded) saveAccountsToDb(); }, 5000);
+setInterval(() => { if (dbRetryNeeded && dbReady) saveAccountsToDb(); }, 5000);
 function saveAccounts() {
   if (pgPool && dbReady) saveAccountsToDb();
   else if (pgPool) dbRetryNeeded = true;
@@ -359,10 +359,13 @@ const io = new Server(server, {
   pingTimeout: 45000,
   /* 短時間の切断ならセッション/ルームを復元する */
   connectionStateRecovery: { maxDisconnectionDuration: 5 * 60 * 1000, skipMiddlewares: true },
+  perMessageDeflate: { threshold: 1024 },
 });
 /* 想定外の例外で全員切断にならないよう、落とさず記録する */
 process.on('uncaughtException', (e) => console.error('uncaughtException', e));
 process.on('unhandledRejection', (e) => console.error('unhandledRejection', e));
+let shuttingDown=false;
+for(const sig of ['SIGTERM','SIGINT'])process.on(sig,()=>{if(shuttingDown)return;shuttingDown=true;try{saveAccounts();}catch(e){console.error('shutdown save failed',e);}setTimeout(()=>process.exit(0),900);});
 const PORT = process.env.PORT || 3000;
 
 /* ===== Stage 8: オークション（マーケット拡張）=====
@@ -782,7 +785,8 @@ function waveComp(wave, mode, islandId) {
     else q.push('drone');
   }
   if (wave % 10 === 0) for (let i = 0; i < 1 + Math.floor(wave / 30); i++) q.push(wave>=30?'megatitan':'titan');
-  if (wave % 5 === 0 && wave % 10 !== 0) q.push('brute','brute');
+  if (wave === 6) q.push('brute','brute');
+  else if (wave % 5 === 0 && wave % 10 !== 0 && wave > 5) q.push('brute','brute');
   /* Phase 3: 島ごとの敵傾向（既存敵の組み合わせで個性を出す） */
   const isl = ISLAND_MAP[islandId];
   if (isl && isl.bias && wave >= 2) {
@@ -796,7 +800,8 @@ function waveComp(wave, mode, islandId) {
 function makeEnemy(room, kind) {
   const def = ENEMY_DEFS[kind];
   const diff = DIFF_MAP[room.difficulty] || DIFFICULTIES[0];
-  const waveMul = (1 + 0.18 * (room.wave - 1)) * Math.pow(1.1, room.wave - 1);
+  const waveMul = (1 + 0.12 * (room.wave - 1)) * Math.pow(1.06, room.wave - 1);
+  const coopHp = 1 + 0.6 * Math.max(0, room.players.size - 1);
   let modeHp=1,modeSpeed=1,modeReward=1;
   if(room.mode==='endless'){modeHp=Math.pow(1.06,Math.max(0,room.wave-10));modeReward=1.2;}
   if(room.mode==='bossrush'){modeHp=0.55;modeReward=1.6;}
@@ -810,17 +815,19 @@ function makeEnemy(room, kind) {
   /* Stage 5: 島専用ボス（タイタン系を土台に名前・色・倍率・弱点を付与） */
   const bossDef = (flagOn('islandBoss') && kind.includes('titan')) ? islandBoss(room.islandId) : null;
   const trapMul = (room.mode==='dungeon' && room.wave===DUNGEON.trapWave) ? DUNGEON.trapSpeedMul : 1;
-  const hp = Math.round(def.hp * waveMul * diff.hpMul * modeHp * (isl ? isl.hpMul : 1) * (bossDef ? bossDef.hpMul : 1));
+  const hp = Math.round(def.hp * waveMul * diff.hpMul * modeHp * coopHp * (isl ? isl.hpMul : 1) * (bossDef ? bossDef.hpMul : 1));
   const p = posAt(0);
   return {
     id: room.nextEnemyId++, kind, dist: 0, x: p.x, z: p.z, ang: p.ang,
     hp, maxHp: hp,
     speed: def.speed*modeSpeed*(isl ? isl.speedMul : 1)*(bossDef ? bossDef.speedMul : 1)*trapMul,
-    reward: Math.round(def.reward * diff.rewardMul * modeReward * (isl ? isl.rewardMul : 1) * (bossDef ? bossDef.rewardMul : 1)),
+    reward: Math.round(def.reward * (0.7 + 0.3 * Math.sqrt(waveMul)) * diff.rewardMul * modeReward * (isl ? isl.rewardMul : 1) * (bossDef ? bossDef.rewardMul : 1)),
     slowUntil: 0, slowFactor: 1,
     boss: bossDef ? { name: bossDef.name, epithet: bossDef.epithet, color: bossDef.color,
       weakRole: bossDef.weakRole, weakLabel: bossDef.weakLabel, islandId: bossDef.islandId } : null,
     armorBroken: false,
+    mod: (kind === 'drone' && room.wave >= 13 && room.nextEnemyId % 4 === 0) ? 'shield' : (kind === 'speeder' && room.wave >= 16) ? 'slowImmune' : (kind === 'swarm' && room.wave >= 18) ? 'splitter' : (kind === 'raptor' && room.wave >= 20) ? 'aoeResist' : null,
+    shieldUp: kind === 'drone' && room.wave >= 13 && room.nextEnemyId % 4 === 0,
   };
 }
 const WAVE_PREP_MS = 10000;
@@ -848,7 +855,7 @@ function startWave(room) {
   for (const t of room.towers.values()) {
     if (!t.farm) continue;
     const owner = room.players.get(t.ownerSid);
-    if (owner) { owner.money += t.farm; io.to(owner.sid).emit('notice', { msg: `${UNITS[t.unitId].name} 収入 +${t.farm}` }); }
+    if (owner) { const gain = Math.round(t.farm * Math.sqrt((DIFF_MAP[room.difficulty]||DIFFICULTIES[0]).rewardMul * ((ISLAND_MAP[room.islandId]||{}).rewardMul || 1))); owner.money += gain; io.to(owner.sid).emit('notice', { msg: `${UNITS[t.unitId].name} 収入 +${gain}` }); }
   }
   const isBoss = room.spawnQueue.some(k=>k.includes('titan'));
   const bossDef = isBoss && flagOn('islandBoss') ? islandBoss(room.islandId) : null;
@@ -974,6 +981,8 @@ const CRIT_RATE = 0.10, CRIT_MUL = 1.8;
 const CRIT_BASE_SCALE = 1 / (1 + CRIT_RATE * (CRIT_MUL - 1));
 function damageEnemy(room, tower, e, dmg, kind, now) {
   if (!room.enemies.has(e.id)) return;
+  if (e.shieldUp) { e.shieldUp = false; room.hits.push({ x: Math.round(e.x*10)/10, z: Math.round(e.z*10)/10, dmg: 0, kind: 'shield', unitId: tower.unitId }); return; }
+  if (e.mod === 'aoeResist' && kind === 'aoe') dmg *= 0.4;
   const def=ENEMY_DEFS[e.kind]||{}; if(def.resist)dmg*= (1-def.resist);
   /* Stage 5: 島ボス弱点（ロール一致+25%）と装甲（破壊前-20%→HP50%で破壊、以後+20%） */
   let armorJustBroke=false;
@@ -990,9 +999,10 @@ function damageEnemy(room, tower, e, dmg, kind, now) {
   }
   const killed = e.hp <= 0;
   room.hits.push({ x: Math.round(e.x * 10) / 10, z: Math.round(e.z * 10) / 10, dmg: Math.round(dmg), kind: armorJustBroke ? 'armorBreak' : kind, unitId: tower.unitId, crit: crit || undefined, killed: killed || undefined, bossName: e.boss ? e.boss.name : undefined });
-  if (tower.slow) { e.slowUntil = now + tower.slowDur; e.slowFactor = tower.slow; }
+  if (tower.slow && e.mod !== 'slowImmune') { e.slowUntil = now + tower.slowDur; e.slowFactor = (e.kind.includes('titan') || e.kind === 'armored') ? Math.max(0.75, tower.slow) : tower.slow; }
   if (e.hp <= 0) {
     room.enemies.delete(e.id);
+    if (e.mod === 'splitter') for (let i = 0; i < 2; i++) { const c = makeEnemy(room, 'swarm'); c.dist = Math.max(0, e.dist - 0.6 - i * 0.6); const pp = posAt(c.dist); if (pp) { c.x = pp.x; c.z = pp.z; c.ang = pp.ang; } c.hp = c.maxHp = Math.max(1, Math.round(e.maxHp * 0.35)); c.reward = 0; c.mod = null; room.enemies.set(c.id, c); }
     const owner = room.players.get(tower.ownerSid);
     if (owner) {
       owner.money += Math.round(e.reward*(tower.rewardMul||((TRAIT_MAP[(owner.data.units[tower.unitId]||{}).trait]||{}).reward||1))); owner.kills = (owner.kills || 0) + 1;
@@ -1026,7 +1036,7 @@ function tickRoom(room) {
     room.spawnTimer -= TICK;
     if (room.spawnTimer <= 0) {
       const e = makeEnemy(room, room.spawnQueue.shift());
-      room.enemies.set(e.id, e); room.spawnTimer = 0.8;
+      room.enemies.set(e.id, e); room.spawnTimer = Math.max(0.35, 0.8 - 0.01 * room.wave);
     }
   }
   const now = Date.now() / 1000;
@@ -1043,11 +1053,11 @@ function tickRoom(room) {
       }
     } else { e.x = p.x; e.z = p.z; e.ang = p.ang; }
   }
-  for (const e of room.enemies.values()) {
-    const def=ENEMY_DEFS[e.kind];
-    if(def&&def.heal) for(const o of room.enemies.values())
-      if(o!==e&&Math.hypot(o.x-e.x,o.z-e.z)<=6&&o.hp>0)o.hp=Math.min(o.maxHp,o.hp+o.maxHp*def.heal*TICK);
-  }
+  { const healers=[...room.enemies.values()].filter(e=>ENEMY_DEFS[e.kind]&&ENEMY_DEFS[e.kind].heal);
+    if (healers.length) for (const o of room.enemies.values()) {
+      if (o.boss || o.kind.includes('titan') || o.hp<=0) continue;
+      if (healers.some(h=>h!==o&&Math.hypot(o.x-h.x,o.z-h.z)<=6)) o.hp=Math.min(o.maxHp,o.hp+o.maxHp*0.02*TICK);
+    } }
   for (const t of room.towers.values()) {
     t.cool = Math.max(0, t.cool - TICK);
     if (t.farm || t.atk <= 0) continue;
@@ -1057,8 +1067,8 @@ function tickRoom(room) {
     if (!best || t.cool > 0) continue;
     t.cool = t.rate;
     if (t.aoe) {
-      const targets = [...room.enemies.values()].filter(e => Math.hypot(e.x - best.x, e.z - best.z) <= t.aoe);
-      for (const e of targets) damageEnemy(room, t, e, t.atk, t.slow ? 'slow' : 'aoe', now);
+      const targets = [...room.enemies.values()].filter(e => Math.hypot(e.x - best.x, e.z - best.z) <= t.aoe).sort((a2,b2)=>Math.hypot(a2.x-best.x,a2.z-best.z)-Math.hypot(b2.x-best.x,b2.z-best.z));
+      targets.forEach((e,i)=>damageEnemy(room, t, e, t.atk * (i===0?1:i===1?0.6:0.4), t.slow ? 'slow' : 'aoe', now));
     } else {
       damageEnemy(room, t, best, t.atk, t.slow ? 'slow' : 'single', now);
       if (t.chain) {
@@ -1116,11 +1126,12 @@ function battleSnapshot(room, forSid) {
     nextWave: room.phase==='build'?waveComp(room.wave+1,room.mode,room.islandId).reduce((m,k)=>(m[k]=(m[k]||0)+1,m),{}):null,
     myMoney: me ? me.money : 0,
     enemies: [...room.enemies.values()].map(e => ({
-      id: e.id, kind: e.kind, x: e.x, z: e.z, ang: e.ang,
+      id: e.id, kind: e.kind, x: Math.round(e.x*100)/100, z: Math.round(e.z*100)/100, ang: Math.round(e.ang*100)/100,
       hp: Math.max(0, Math.round(e.hp)), maxHp: e.maxHp,
-      slow: now < e.slowUntil, slowFactor: now < e.slowUntil ? e.slowFactor : 1,
-      bossName: e.boss ? e.boss.name : null, bossColor: e.boss ? e.boss.color : null,
-      armorBroken: !!e.armorBroken,
+      ...(now < e.slowUntil ? { slow: true, slowFactor: e.slowFactor } : {}),
+      ...(e.boss ? { bossName: e.boss.name, bossColor: e.boss.color } : {}),
+      ...(e.armorBroken ? { armorBroken: true } : {}),
+      ...(e.mod ? { mod: e.mod } : {}),
     })),
     towers: [...room.towers.values()].map(t => ({
       id: t.id, unitId: t.unitId, ownerSid: t.ownerSid, ownerName: t.ownerName,
@@ -1129,7 +1140,7 @@ function battleSnapshot(room, forSid) {
       rate: t.rate, cost: t.cost, spent: t.spent, farm:t.farm||0, maxLv:t.unitId==='santa_farm'?6:5, equip:t.equip||[],
     })),
     players: [...room.players.values()].map(p => ({
-      sid: p.sid, displayName: p.displayName, title: p.title || '', x: p.x, z: p.z, ry: p.ry,
+      sid: p.sid, displayName: p.displayName, title: p.title || '', x: Math.round(p.x*100)/100, z: Math.round(p.z*100)/100, ry: Math.round(p.ry*1000)/1000,
       anim: p.anim, color: p.color, skin: p.skin,
     })),
     hits: room.hits,
@@ -1144,7 +1155,7 @@ setInterval(() => {
   try {
   for (const room of [...rooms.values()]) {
     if (room.players.size === 0) {
-      if (room.emptySince && Date.now() - room.emptySince > 10 * 60 * 1000) rooms.delete(room.code);
+      if (room.emptySince && Date.now() - room.emptySince > 30 * 60 * 1000) rooms.delete(room.code);
       continue;
     }
     for (const p of room.players.values()) io.to(p.sid).emit('battleState', battleSnapshot(room, p.sid));
@@ -1180,6 +1191,9 @@ function leaveLobby(socket) { lobbyPlayers.delete(socket.id); socket.leave('LOBB
 setInterval(() => {
   try {
   if (!lobbyPlayers.size) return;
+  const lobbySig=[...lobbyPlayers.values()].map(p=>[p.sid,Math.round(p.x*20),Math.round(p.z*20),Math.round(p.ry*50),p.anim].join(':')).join('|');
+  if(lobbySig===global.__lastLobbySig)return;
+  global.__lastLobbySig=lobbySig;
   io.to('LOBBY').emit('lobbyState', {
     players: [...lobbyPlayers.values()].map(p => ({
       sid: p.sid, id: p.id, displayName: p.displayName, title: p.title || '', x: p.x, z: p.z, ry: p.ry,
@@ -1538,7 +1552,7 @@ io.on('connection', (socket) => {
     return true;
   }
   function authReply(ack, a, token, loginBonus) {
-    cb(ack, { ok: true, profile: publicProfile(a), token: token || undefined, loginBonus: loginBonus || null, catalog: catalogPayload() });
+    cb(ack, { ok: true, profile: publicProfile(a), token: token || undefined, loginBonus: loginBonus || null });
   }
 
   socket.on('register', (payload, ack) => {
@@ -2349,10 +2363,11 @@ io.on('connection', (socket) => {
     a.auctionFavorites=fav?[...new Set([...a.auctionFavorites,id])].slice(0,100)
       :a.auctionFavorites.filter(x=>x!==id);
     persist(a);done(ack,a,{favorites:[...a.auctionFavorites]});});
-  socket.on('claimRankingReward',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;
+  socket.on('claimRankingReward',(payload,ack)=>{const a=requireAuth(ack);if(!a)return;if(a.isGuest)return fail(ack,'ゲストはランキング報酬を受け取れない',a);
     const wk=weekKeyJST();if(a.weeklyRankClaimed===wk)return fail(ack,'今週は受取済みだ',a);
     const sorted=Object.values(accounts).sort((x,y)=>(y.bestWave||0)-(x.bestWave||0));
-    const rank=sorted.indexOf(a)+1;const gems=rank===1?100:rank<=3?50:rank<=10?20:5;
+    const rank=sorted.indexOf(a)+1;const gems=(a.bestWave||0)<=0?0:rank===1?100:rank<=3?50:rank<=10?20:5;
+    if(!gems)return fail(ack,'まだランキング実績がない（Waveを進めよう）',a);
     a.weeklyRankClaimed=wk;a.gems+=gems;addSeasonPoints(a,20);persist(a);done(ack,a,{rank,gems});});
   socket.on('redeemInvite',(payload,ack)=>{const a=requireAuth(ack);if(!a||a.isGuest)return fail(ack,'ゲストは使えない',a);
     const key=String((payload&&payload.inviterId)||'').trim().toLowerCase();const inv=accounts[key];
@@ -2438,7 +2453,7 @@ io.on('connection', (socket) => {
     const anim = typeof kind === 'number' ? 'emote' + kind : String(kind || '');
     const p = lobbyPlayers.get(socket.id);
     if (p && ANIMS.includes(anim)) p.anim = anim;
-    io.to('LOBBY').emit('emoteMsg', { sid: socket.id, kind });
+    io.to('LOBBY').emit('emote', { sid: socket.id, kind: anim });
   });
   socket.on('inviteFriend', (payload) => {
     const a = myData(); if (!a || !payload) return;
@@ -2669,14 +2684,14 @@ io.on('connection', (socket) => {
       socket.emit('battleState',battleSnapshot(room,socket.id));return;
     }
     // 再接続復帰
-    const stashKey = socket.data.accountKey ? 'acc:' + socket.data.accountKey : 'guest:' + a.displayName;
+    const stashKey = socket.data.accountKey ? 'acc:' + socket.data.accountKey : null;
     let restored = null;
     const stillHere = socket.data.accountKey
       ? [...room.players.values()].find(p => p.accountKey === socket.data.accountKey && p.sid !== socket.id) : null;
     if (stillHere) {
       restored = { oldSid: stillHere.sid, money: stillHere.money, kills: stillHere.kills, color: stillHere.color, statsRecorded: stillHere.statsRecorded };
       room.players.delete(stillHere.sid);
-    } else if (room.disconnected.has(stashKey)) {
+    } else if (stashKey && room.disconnected.has(stashKey)) {
       const s = room.disconnected.get(stashKey);
       if (Date.now() - s.leftAt < 30 * 60 * 1000) restored = s;
       room.disconnected.delete(stashKey);
@@ -2737,7 +2752,8 @@ io.on('connection', (socket) => {
     const u = a.units[unitId];
     const stats = unitStats(def, u.lv, u.evo); const trait=TRAIT_MAP[u.trait]||{atk:1,rate:1,range:1}; const shinyMul=u.shiny?1.2:1;
     const eq=equipBonus(a,unitId);
-    const eqAtk=stats.atk*trait.atk*shinyMul*(1+eq.atk);
+    let eqAtk=stats.atk*trait.atk*shinyMul*(1+eq.atk);
+    if (def.atk > 0) { const mul = eqAtk / def.atk; if (mul > 8) eqAtk = def.atk * (8 + Math.sqrt(mul - 8) * 2); }
     const eqHp=Math.round(stats.hp*(1+eq.hp));
     const tower = {
       id: room.nextTowerId++, unitId, ownerSid: socket.id, ownerName: a.displayName,
@@ -2766,9 +2782,9 @@ io.on('connection', (socket) => {
     const branch=['power','range','speed'].includes(payload&&payload.branch)?payload.branch:'power';
     p.money -= cost; t.spent += cost; t.lv++; t.branch=branch;
     if(branch==='power')t.baseAtk*=1.25;
-    if(branch==='range')t.range*=1.15;
-    if(branch==='speed')t.rate*=0.85;
-    if(t.unitId==='santa_farm')t.farm=Math.round([150,300,550,950,1500,2000][t.lv-1]*(t.farmMul||1));
+    if(branch==='range')t.range*=1.22;
+    if(branch==='speed')t.rate*=0.80;
+    if(t.unitId==='santa_farm')t.farm=Math.round([90,180,320,550,850,1200][t.lv-1]*(t.farmMul||1));
     else if(t.farm)t.farm=Math.round(t.farm*1.5);
     t.atk = t.baseAtk * (1 + 0.4 * (t.lv - 1));
     cb(ack, { ok: true, towerId: t.id, lv: t.lv, myMoney: p.money });
