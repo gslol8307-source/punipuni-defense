@@ -65,17 +65,82 @@ const S={
   selectedUnit:null, placing:null, selectedTower:null,
   playSel:{stage:null,islandId:null,storyChapter:null,difficulty:null,roomCode:'',mode:'normal'},
   trade:null, panel:null, camMode:'follow',
-  settings:(()=>{const d={quality:'high',volume:0.7,bgm:true,se:true,sens:1,effects:1,dmgNumbers:true,stickSize:1,shiftLock:false};
+  settings:(()=>{const d={quality:'high',volume:0.7,bgmVolume:1,seVolume:1,bgm:true,se:true,sens:1,effects:1,dmgNumbers:true,stickSize:1,shiftLock:false};
     let saved={};try{saved=JSON.parse(localStorage.getItem('neonSettings')||'{}')||{};}catch(e){saved={};}
     if(!saved.quality){const mob=/Android|iPhone|iPad/i.test(navigator.userAgent);
       d.quality=(mob&&(navigator.hardwareConcurrency||8)<=4)?'low':mob?'mid':'high';}
     const s=Object.assign(d,saved);
     if(!['low','mid','high'].includes(s.quality))s.quality='mid';
     s.volume=clamp(Number(s.volume)||0,0,1);s.effects=clamp(Number(s.effects==null?1:s.effects),0,1);
+    /* bgmVolume/seVolume: 全体音量(volume)に対する個別倍率。既定1で従来の音量と完全互換 */
+    s.bgmVolume=clamp(s.bgmVolume==null?1:Number(s.bgmVolume),0,1);
+    s.seVolume=clamp(s.seVolume==null?1:Number(s.seVolume),0,1);
+    if(isNaN(s.bgmVolume))s.bgmVolume=1;
+    if(isNaN(s.seVolume))s.seVolume=1;
     s.sens=clamp(Number(s.sens)||1,0.3,2.5);s.stickSize=clamp(Number(s.stickSize)||1,0.6,1.6);
     return s;})(),
 };
 function saveSettings(){localStorage.setItem('neonSettings',JSON.stringify(S.settings));}
+/* ===== UI操作感: モーション削減判定 / 押下フィードバック / スライダー塗り =====
+   reduced-motion・低画質・エフェクト0ではアニメーションを削減する。
+   body.reducedMotion / body.lowFx はCSS側の削減スイッチ。 */
+const _reducedMotionMq=window.matchMedia?matchMedia('(prefers-reduced-motion: reduce)'):null;
+function uiMotionReduced(){
+  return !!((_reducedMotionMq&&_reducedMotionMq.matches)
+    ||S.settings.quality==='low'||S.settings.effects===0);
+}
+function applyUiMotion(){
+  const b=document.body;if(!b)return;
+  b.classList.toggle('reducedMotion',uiMotionReduced());
+  b.classList.toggle('lowFx',S.settings.quality==='low'||uiMotionReduced());
+}
+if(_reducedMotionMq&&_reducedMotionMq.addEventListener)_reducedMotionMq.addEventListener('change',applyUiMotion);
+document.addEventListener('DOMContentLoaded',applyUiMotion);
+/* rangeスライダーの塗り割合(--p)をCSSへ渡す */
+function setRangeFill(el){
+  if(!el||el.type!=='range')return;
+  const min=Number(el.min)||0,max=Number(el.max)||100;
+  const p=max>min?clamp((Number(el.value)-min)/(max-min)*100,0,100):0;
+  el.style.setProperty('--p',p+'%');
+}
+document.addEventListener('input',e=>{if(e.target&&e.target.type==='range')setRangeFill(e.target);},true);
+/* ボタン押下反応の共通委譲: 縮小+発光(.pressed)とクリック音。
+   既存ハンドラがSE.click()を鳴らした直後は二重に鳴らさない。 */
+let _lastClickSeAt=0,_clickSeWrapped=false;
+function _wrapClickSe(){
+  if(_clickSeWrapped||typeof SE==='undefined'||!SE||typeof SE.click!=='function')return;
+  const orig=SE.click;
+  SE.click=function(){_lastClickSeAt=performance.now();return orig.apply(SE,arguments);};
+  _clickSeWrapped=true;
+}
+const PRESS_SEL='button,.btn,.railBtn,.ucard,.placeCard,.diffBtn,.slot,.stageCard,.islNode,[role="button"]';
+function _pressTarget(e){
+  const t=e.target;
+  if(!t||!t.closest)return null;
+  const el=t.closest(PRESS_SEL);
+  if(!el||el.disabled||el.classList.contains('hidden'))return null;
+  if(el.closest('#stickBase')||el.classList.contains('touchBtn'))return null; /* ゲーム操作ボタンは既存演出のまま */
+  return el;
+}
+document.addEventListener('pointerdown',e=>{
+  _wrapClickSe();
+  const el=_pressTarget(e);if(!el)return;
+  el.classList.add('pressed');
+  const clear=()=>{el.classList.remove('pressed');
+    el.removeEventListener('pointerup',clear);el.removeEventListener('pointercancel',clear);
+    el.removeEventListener('pointerleave',clear);};
+  el.addEventListener('pointerup',clear);
+  el.addEventListener('pointercancel',clear);
+  el.addEventListener('pointerleave',clear);
+  setTimeout(clear,450);
+},true);
+document.addEventListener('click',e=>{
+  const el=_pressTarget(e);if(!el)return;
+  if(el.dataset&&el.dataset.noClickSound!=null)return;
+  /* 既存ハンドラ側で鳴った場合は委譲側では鳴らさない（同一クリックの二重音防止） */
+  if(performance.now()-_lastClickSeAt<150)return;
+  if(typeof SE!=='undefined'&&SE&&typeof SE.click==='function')SE.click();
+});
 /* Stage 7: サーバー時刻との差を保持し、残り時間表示をサーバー判定に合わせる */
 S.serverNowOffset=0;
 function serverNowMs(){return Date.now()+(S.serverNowOffset||0);}
@@ -233,20 +298,21 @@ function skinList(){
 }
 
 /* ---------- toast / announce / chat ---------- */
+function _toastExit(d,holdMs){
+  setTimeout(()=>d.classList.add('toastOut'),holdMs);
+  setTimeout(()=>d.remove(),holdMs+420);
+  while($('toasts').children.length>4)$('toasts').firstChild.remove();
+}
 function toast(msg,cls){
   const d=document.createElement('div');d.className='toast '+(cls||'');d.textContent=msg;
   $('toasts').appendChild(d);
-  setTimeout(()=>{d.style.opacity='0';d.style.transition='opacity .4s';},2600);
-  setTimeout(()=>d.remove(),3100);
-  while($('toasts').children.length>4)$('toasts').firstChild.remove();
+  _toastExit(d,2600);
 }
 /* 通貨アイコン(SVG)入りトースト用。呼び出し側でユーザー由来文字列はesc()すること */
 function toastHtml(html,cls){
   const d=document.createElement('div');d.className='toast '+(cls||'');d.innerHTML=html;
   $('toasts').appendChild(d);
-  setTimeout(()=>{d.style.opacity='0';d.style.transition='opacity .4s';},2600);
-  setTimeout(()=>d.remove(),3100);
-  while($('toasts').children.length>4)$('toasts').firstChild.remove();
+  _toastExit(d,2600);
 }
 
 /* ===== Stage 4: drawn SVG icons (catalog icon keys, no emoji) ===== */
@@ -289,7 +355,7 @@ function iconHtml(key,color,size){
     '<svg viewBox="0 0 48 48" width="'+sz+'" height="'+sz+'">'+path+'</svg></span>';
 }
 /* ===== Stage 4: shared reward FX (count-up + currency fly-to-bar) ===== */
-function fxOn(){return !S.settings||S.settings.effects==null||S.settings.effects>0;}
+function fxOn(){return (!S.settings||S.settings.effects==null||S.settings.effects>0)&&!uiMotionReduced();}
 function fxScale(){return clamp(S.settings&&S.settings.effects!=null?S.settings.effects:1,0,1);}
 function countUp(el,to,dur,prefix){
   if(!el)return;
@@ -344,10 +410,24 @@ function rewardToast(reason,amounts){
   const main=kinds.find(([k])=>k!=='xp');
   if(main)flyCurrency(main[0],Math.min(12,4+Math.log10(Math.max(10,amounts[main[0]]))*3),
     {x:innerWidth/2,y:innerHeight-190});
-  setTimeout(()=>{d.style.opacity='0';d.style.transition='opacity .4s';},3000);
-  setTimeout(()=>d.remove(),3500);
-  while($('toasts').children.length>4)$('toasts').firstChild.remove();
+  _toastExit(d,3000);
   return d;
+}
+/* レベルアップ演出（中央バナー+リング）。レベル変化を検知した側から呼ぶ */
+let _levelUpTimer=null;
+function showLevelUp(level){
+  let el=$('levelUpBanner');
+  if(!el){el=document.createElement('div');el.id='levelUpBanner';document.body.appendChild(el);}
+  el.innerHTML='<span class="luRing" aria-hidden="true"></span>'+
+    '<span class="luMain">LEVEL UP</span>'+
+    '<span class="luSub">Lv'+esc(level)+'</span>';
+  el.classList.remove('hidden','luOut');
+  el.classList.remove('luIn');void el.offsetWidth;el.classList.add('luIn');
+  clearTimeout(_levelUpTimer);
+  _levelUpTimer=setTimeout(()=>{
+    el.classList.add('luOut');
+    setTimeout(()=>el.classList.add('hidden'),uiMotionReduced()?0:380);
+  },2400);
 }
 
 let announceTimer=null;

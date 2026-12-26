@@ -925,3 +925,240 @@ body:has(#panelWrap:not(.hidden)) #settingsBtn{display:none!important}
 #battleHud{width:max-content;max-width:min(680px,94vw);padding:8px 12px;border-radius:22px}
 #battleHud .bstat{background:rgba(8,15,34,.72);border-color:var(--edge-soft);border-radius:999px}
 @media (max-height:540px){#placeConfirm{top:218px}#battleHud{top:104px}}
+
+/* ===== Quality polish 2026-12-27: tokens / press feedback / transitions =====
+   黒基調+シアン/青/紫ネオン。発光は主役ボタンと報酬だけに絞り、
+   階層は面の明度差と細いエッジで作る。アニメーションはCSS/WAAPIのみ。 */
+:root{
+  --bg0:#04060e;--bg1:#080e20;
+  --glass:rgba(9,14,30,.86);--glass2:rgba(14,21,44,.92);
+  --surface:rgba(20,32,62,.92);--surface2:rgba(12,20,42,.94);
+  --edge:rgba(34,211,238,.5);--edge-soft:rgba(96,165,250,.24);--edge-faint:rgba(96,165,250,.13);
+  --ink:#f2f7ff;--sub:#a9bedd;--faint:#7e97ba;
+  --cyan:#22d3ee;--blue:#38bdf8;--violet:#818cf8;--purple:#a855f7;--pink:#f472b6;
+  --grad:linear-gradient(120deg,#06b6d4,#3b82f6 55%,#8b5cf6);
+  --shadow:0 20px 54px rgba(0,0,0,.6),0 0 0 1px rgba(34,211,238,.07);
+  --glow-cyan:0 0 14px rgba(34,211,238,.32);
+  --r-lg:20px;--r-md:14px;--r-sm:10px;
+  --ease:cubic-bezier(.22,1,.36,1);--ease-spring:cubic-bezier(.2,1.35,.35,1);
+  --dur-fast:.09s;--dur:.22s;--dur-slow:.34s;
+  --tap:44px;
+}
+html,body{font-family:"Segoe UI","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif;
+  text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
+::selection{background:rgba(34,211,238,.35);color:#fff}
+.cur b,.bstat,#profileBtn .lv,.curAmt,.questRow .qMeta{font-variant-numeric:tabular-nums}
+
+/* --- 階層: セクション見出しに左アクセント、補助文字のコントラスト確保 --- */
+.section{display:flex;align-items:center;gap:9px;color:#c9ecff;font-size:14.5px;
+  letter-spacing:.1em;margin:20px 0 10px}
+.section::before{content:"";width:4px;height:16px;border-radius:2px;flex:none;
+  background:var(--grad);box-shadow:0 0 8px rgba(56,189,248,.5)}
+.section::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--edge-faint),transparent)}
+#panel .muted,.muted{color:var(--sub)}
+.chip{color:#cfe2fb;border-color:var(--edge-soft);background:rgba(10,17,36,.85)}
+h2.ptitle{font-size:23px;letter-spacing:.08em}
+
+/* --- ボタン: 形状・余白・押下反応の統一 --- */
+.btn{min-height:var(--tap);padding:10px 18px;border-radius:12px;line-height:1.25;
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;
+  transition:transform var(--dur-fast) var(--ease),box-shadow var(--dur) var(--ease),
+    filter var(--dur) var(--ease),border-color var(--dur) var(--ease)}
+.btn.small{min-height:40px;padding:7px 13px;font-size:12.5px;border-radius:10px}
+@media (pointer:coarse){.btn.small{min-height:var(--tap)}}
+.btn:hover{filter:brightness(1.14);border-color:var(--edge)}
+.btn.primary{box-shadow:var(--glow-cyan),inset 0 1px 0 rgba(255,255,255,.32)}
+.btn.primary:hover{box-shadow:0 0 20px rgba(34,211,238,.45),inset 0 1px 0 rgba(255,255,255,.32)}
+.btn.gold{box-shadow:0 0 12px rgba(245,158,11,.3),inset 0 1px 0 rgba(255,255,255,.3)}
+.btn:active,.btn.pressed{transform:scale(.955);filter:brightness(1.22);
+  box-shadow:0 0 0 2px rgba(165,243,252,.55),0 0 18px rgba(34,211,238,.5)}
+.btn:disabled:active,.btn:disabled.pressed{transform:none;filter:grayscale(.5);box-shadow:none}
+.railBtn,.placeCard,.diffBtn,.slot,.stageCard,.islNode,#panelClose,#fsBtn,#settingsBtn,#profileBtn{
+  transition:transform var(--dur-fast) var(--ease),box-shadow var(--dur) var(--ease),
+    filter var(--dur) var(--ease),border-color var(--dur) var(--ease)}
+.railBtn.pressed,#profileBtn.pressed,#fsBtn.pressed{transform:scale(.93);filter:brightness(1.25);
+  box-shadow:0 0 0 2px rgba(165,243,252,.5),0 0 16px rgba(34,211,238,.45)}
+.placeCard.pressed,.diffBtn.pressed,.stageCard.pressed{transform:scale(.96);filter:brightness(1.2)}
+.ucard{transition:transform var(--dur) var(--ease),border-color var(--dur) var(--ease),
+  box-shadow var(--dur) var(--ease),filter var(--dur-fast) var(--ease)}
+.ucard.pressed{transform:scale(.975);filter:brightness(1.18)}
+.slot.pressed{transform:scale(.97);filter:brightness(1.2)}
+#panelClose.pressed,#settingsBtn.pressed{transform:scale(.9);filter:brightness(1.3)}
+.islNode.pressed .islDot{transform:scale(.9)}
+.islDot{transition:transform var(--dur-fast) var(--ease)}
+.diffBtn{min-height:48px}
+#panelNav button{min-height:var(--tap);padding:8px 13px}
+.colorSwatch{width:44px;height:44px}
+button:focus-visible,.btn:focus-visible,.ucard:focus-visible,.slot:focus-visible,
+.stageCard:focus-visible,.placeCard:focus-visible,input:focus-visible,select:focus-visible,
+[tabindex]:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;
+  box-shadow:0 0 0 4px rgba(34,211,238,.22)}
+
+/* --- パネル開閉・切替 --- */
+#panelWrap{background:rgba(2,5,14,.6);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#panelWrap:not(.hidden){animation:wrapIn var(--dur) var(--ease)}
+@keyframes wrapIn{from{opacity:0}to{opacity:1}}
+#panelWrap:not(.hidden) #panel{animation:panelIn var(--dur-slow) var(--ease-spring)}
+@keyframes panelIn{from{opacity:0;transform:translateY(20px) scale(.982)}to{opacity:1;transform:none}}
+#panelWrap.panelClosing{animation:wrapOut .17s var(--ease) forwards}
+#panelWrap.panelClosing #panel{animation:panelOut .17s var(--ease) forwards}
+@keyframes wrapOut{to{opacity:0}}
+@keyframes panelOut{to{opacity:0;transform:translateY(14px) scale(.985)}}
+#panelBody.panelSwap{animation:panelSwap var(--dur) var(--ease)}
+@keyframes panelSwap{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.sheet{animation:panelIn var(--dur-slow) var(--ease-spring)}
+#panelBody{scrollbar-width:thin;scrollbar-color:rgba(56,189,248,.45) transparent}
+#panelBody::-webkit-scrollbar,#panelNav::-webkit-scrollbar{width:6px;height:6px}
+#panelBody::-webkit-scrollbar-thumb,#panelNav::-webkit-scrollbar-thumb{
+  background:rgba(56,189,248,.4);border-radius:999px}
+#panelBody::-webkit-scrollbar-track,#panelNav::-webkit-scrollbar-track{background:transparent}
+
+/* --- トースト/報酬/レベルアップ --- */
+.toast{animation:toastIn var(--dur) var(--ease-spring);max-width:94vw;
+  transition:opacity .38s var(--ease),transform .38s var(--ease)}
+@keyframes toastIn{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
+.toast.toastOut{opacity:0;transform:translateY(10px) scale(.96)}
+.toast.reward{position:relative;overflow:hidden;border-color:rgba(251,191,36,.65);
+  background:linear-gradient(160deg,rgba(46,32,8,.94),rgba(14,21,44,.94));
+  box-shadow:0 14px 36px rgba(0,0,0,.55),0 0 18px rgba(251,191,36,.28)}
+.toast.reward::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(115deg,transparent 30%,rgba(253,230,138,.28) 50%,transparent 70%);
+  transform:translateX(-110%);animation:rewardShine .9s var(--ease) .12s}
+@keyframes rewardShine{to{transform:translateX(110%)}}
+#announce .txt{animation:annIn .42s var(--ease-spring)}
+#levelUpBanner{position:fixed;top:24%;left:0;right:0;z-index:66;text-align:center;
+  pointer-events:none;padding:0 16px}
+#levelUpBanner .luMain{display:block;font-size:clamp(36px,7vw,64px);font-weight:900;
+  letter-spacing:.16em;line-height:1.05;
+  background:linear-gradient(180deg,#fef9c3,#fbbf24 55%,#d97706);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 20px rgba(251,191,36,.55))}
+#levelUpBanner .luSub{display:inline-block;margin-top:8px;font-size:clamp(17px,3vw,24px);
+  font-weight:900;letter-spacing:.2em;color:#e0faff;padding:4px 20px;border-radius:999px;
+  border:1.5px solid var(--edge);background:rgba(8,14,32,.82);box-shadow:var(--glow-cyan)}
+#levelUpBanner .luRing{position:absolute;left:50%;top:50%;width:120px;height:120px;
+  border-radius:50%;border:3px solid rgba(251,191,36,.8);transform:translate(-50%,-50%);
+  opacity:0;pointer-events:none}
+#levelUpBanner.luIn{animation:luIn .5s var(--ease-spring)}
+#levelUpBanner.luIn .luRing{animation:luRing .85s var(--ease) .05s}
+#levelUpBanner.luOut{opacity:0;transform:translateY(-12px);transition:opacity .36s var(--ease),transform .36s var(--ease)}
+@keyframes luIn{from{opacity:0;transform:scale(1.45)}to{opacity:1;transform:scale(1)}}
+@keyframes luRing{0%{opacity:.9;transform:translate(-50%,-50%) scale(.35)}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(2.6)}}
+
+/* --- 強化/進化成功フラッシュ --- */
+#previewBox,.ucard{position:relative}
+.upgradeFlash,.evolveFlash{animation:upgradeFlash .9s var(--ease)}
+.evolveFlash{animation-name:evolveFlash}
+@keyframes upgradeFlash{
+  0%{box-shadow:0 0 0 0 rgba(34,211,238,.75);filter:brightness(1.45)}
+  100%{box-shadow:0 0 0 22px rgba(34,211,238,0);filter:brightness(1)}}
+@keyframes evolveFlash{
+  0%{box-shadow:0 0 0 0 rgba(192,132,252,.85),0 0 34px rgba(168,85,247,.7);filter:brightness(1.6)}
+  100%{box-shadow:0 0 0 30px rgba(192,132,252,0),0 0 0 rgba(168,85,247,0);filter:brightness(1)}}
+
+/* --- 設定スライダー --- */
+.setRow{display:flex;align-items:center;gap:14px;margin:4px 0 10px;min-height:var(--tap)}
+.setRow label{flex:0 0 104px;font-weight:800;font-size:14px;letter-spacing:.04em;color:var(--ink)}
+.setRow output{flex:0 0 52px;text-align:right;font-weight:900;font-size:14px;color:#a5f3fc;
+  font-variant-numeric:tabular-nums}
+input[type="range"]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:44px;
+  background:transparent;cursor:pointer;--p:50%}
+input[type="range"]::-webkit-slider-runnable-track{height:8px;border-radius:999px;
+  background:linear-gradient(90deg,#06b6d4,#3b82f6 var(--p),rgba(30,48,92,.9) var(--p));
+  border:1px solid var(--edge-faint)}
+input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
+  width:26px;height:26px;margin-top:-10px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#ecfeff,#22d3ee 62%,#0369a1);
+  border:2px solid rgba(224,250,255,.9);box-shadow:0 2px 10px rgba(0,0,0,.55),0 0 12px rgba(34,211,238,.45);
+  transition:transform var(--dur-fast) var(--ease)}
+input[type="range"]:active::-webkit-slider-thumb{transform:scale(1.18)}
+input[type="range"]::-moz-range-track{height:8px;border-radius:999px;
+  background:rgba(30,48,92,.9);border:1px solid var(--edge-faint)}
+input[type="range"]::-moz-range-progress{height:8px;border-radius:999px;
+  background:linear-gradient(90deg,#06b6d4,#3b82f6)}
+input[type="range"]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#ecfeff,#22d3ee 62%,#0369a1);
+  border:2px solid rgba(224,250,255,.9);box-shadow:0 2px 10px rgba(0,0,0,.55)}
+input[type="range"]:focus-visible{outline:2px solid var(--cyan);outline-offset:0;border-radius:12px}
+
+/* --- 過剰発光の抑制（主役以外） --- */
+.logo .main{filter:drop-shadow(0 0 12px rgba(34,211,238,.4))}
+.logo .sub{text-shadow:0 0 8px rgba(244,114,182,.55)}
+#loginPanel{box-shadow:0 24px 60px rgba(0,0,0,.6),0 0 24px rgba(34,211,238,.22)}
+#prompt{box-shadow:0 10px 28px rgba(0,0,0,.5),var(--glow-cyan)}
+#gachaGate{box-shadow:0 0 30px rgba(34,211,238,.65),inset 0 0 30px rgba(34,211,238,.45)}
+.gcard.featured{box-shadow:0 0 24px rgba(251,191,36,.65)}
+#battleBanner .bbMain{text-shadow:0 0 20px rgba(34,211,238,.65),0 3px 0 rgba(0,0,0,.6)}
+.claimReady{animation:claimPulse 1.6s ease-in-out infinite}
+
+/* --- 文字切れ・重なり防止 --- */
+#panelBody{overflow-x:hidden}
+#panelBody .row{min-width:0}
+.questRow .grow,.auctionHead .grow,.clanBanner .grow{min-width:0}
+table.rank{display:table;width:100%}
+#panelBody td,#panelBody th{word-break:break-word}
+.btn .curAmt{white-space:nowrap}
+#profName{max-width:min(170px,26vw)}
+
+/* スマホ横 1040x585 前後: 高さ640以下かつ幅1100以下を一段コンパクトに */
+@media (max-width:1100px) and (max-height:640px){
+  #topBar{left:176px;right:108px;gap:5px}
+  .cur{min-height:38px;padding:3px 11px 3px 5px;gap:6px}
+  .cur .ic,.cur .ic svg{width:25px;height:25px}
+  .cur .curTxt b{font-size:15.5px}
+  .cur .curTxt small{font-size:8.5px}
+  #profileBtn{min-height:38px;font-size:13.5px;padding:3px 11px 3px 5px}
+  #profName{max-width:88px}
+  #modeLabel{font-size:13px;padding:5px 10px 4px}
+  #rail{top:60px;left:6px;gap:6px}
+  .railBtn{width:62px;height:56px;font-size:11px;border-radius:14px}
+  .railBtn .ic svg{width:23px;height:23px}
+  body:not(.battleMode) #chatBox{top:50px;width:min(258px,32vw)}
+  #chatLog{max-height:58px;font-size:12px}
+  #panelWrap{padding:50px 10px 10px}
+  #panel{max-height:calc(100vh - 60px);max-height:calc(100dvh - 60px)}
+  #panelHead{padding:10px 16px 8px}
+  #panelNav{padding:14px 12px 4px}
+  #panelNav button{min-height:40px}
+  #panelBody{padding:12px 16px 16px;font-size:14px}
+  h2.ptitle{font-size:20px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+  .ucard .face.thumb,.gcard .face.thumb{height:82px}
+  #previewCanvas{height:232px}
+  .section{margin:14px 0 8px}
+  #battleHud{top:96px}
+  #toasts{bottom:128px}
+}
+/* PC幅: パネルを少し広く、余白に余裕を持たせる */
+@media (min-width:1400px){
+  #panel{width:min(1040px,94vw)}
+  #panelBody{padding:18px 24px 24px}
+}
+
+/* --- reduced-motion / 低画質: アニメーション削減 --- */
+@media (prefers-reduced-motion:reduce){
+  #panelWrap:not(.hidden),#panelWrap:not(.hidden) #panel,.sheet,.toast,#announce .txt,
+  #panelBody.panelSwap,.toast.reward::after,#levelUpBanner.luIn,#levelUpBanner.luIn .luRing,
+  .upgradeFlash,.evolveFlash,.claimReady,#gachaGate,.gachaRays{animation:none!important}
+  .btn,.railBtn,.ucard,.placeCard,.diffBtn,.toast,#levelUpBanner{transition:none!important}
+  .btn:active,.btn.pressed,.railBtn.pressed,.ucard.pressed{transform:none}
+}
+body.reducedMotion #panelWrap:not(.hidden),
+body.reducedMotion #panelWrap:not(.hidden) #panel,
+body.reducedMotion .sheet,body.reducedMotion .toast,
+body.reducedMotion #panelBody.panelSwap,body.reducedMotion .toast.reward::after,
+body.reducedMotion #levelUpBanner.luIn,body.reducedMotion #levelUpBanner.luIn .luRing,
+body.reducedMotion .upgradeFlash,body.reducedMotion .evolveFlash,
+body.reducedMotion .claimReady,body.reducedMotion .gachaRays{animation:none!important}
+body.reducedMotion .btn,body.reducedMotion .railBtn,body.reducedMotion .ucard,
+body.reducedMotion .placeCard,body.reducedMotion .diffBtn,body.reducedMotion .toast,
+body.reducedMotion #levelUpBanner{transition:none!important}
+body.reducedMotion .btn:active,body.reducedMotion .btn.pressed,
+body.reducedMotion .railBtn.pressed,body.reducedMotion .ucard.pressed{transform:none}
+body.lowFx #panel,body.lowFx .sheet,body.lowFx #chatBox,body.lowFx #panelWrap,
+body.lowFx .cur,body.lowFx .touchBtn{backdrop-filter:none;-webkit-backdrop-filter:none}
+body.lowFx #panelWrap{background:rgba(2,5,14,.78)}
+/* quality1: nav badge clipping fix */
+#panelNav{padding-top:14px}
+#panelNav .badge{top:-7px}

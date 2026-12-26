@@ -21,7 +21,7 @@
   "apps-script/index.html"
  ],
  "protocolVersion": 1,
- "release": "2026.12.27-ui2",
+ "release": "2026.12.27-quality1",
  "schemaVersion": 10,
  "serverFiles": [
   "server.js",

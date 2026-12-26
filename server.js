@@ -13,7 +13,7 @@ const { RELEASE, PROTOCOL_VERSION, FLAGS, flagOn, audit, auditLog, serverInfo } 
 const catalog = require('./server/catalog');
 const ledger = require('./server/ledger');
 const life = require('./server/life');
-const { XMAS_ACTIVE, xmasActive, SEASON_REWARDS, seasonInfo, ensureSeasonData, addSeasonPoints, claimSeasonRewardData, eventCalendar, eventEffects, TITLES, TITLE_MAP, LOGIN_MILESTONES, claimFreeBoxData, randomWorldEvent, claimWorldEventData, RARITIES, RARITY_HP, DUP_SHARDS, UNIT_ROWS, PLACE_LIMITS, UNITS, STARTERS, GACHA_RATES, GACHA, BOXES, STAGES, STAGE_MAP, ISLANDS, ISLAND_MAP, STORY_CHAPTERS, STORY_MAP, islandUnlocked, islandUnlockText, islandBoss, DUNGEON, rollDungeonChest, dungeonEventForWave, DIFFICULTIES, DIFF_MAP, LOGIN_BONUS_TABLE, SKINS, QUESTS, ACHS, BP_TIERS, MODES, MODE_MAP, TRAITS, TRAIT_MAP, TRAIT_RANK, TRAIT_REROLL, EQUIP_SLOTS, EQUIP_SLOT_LABEL, EQUIP_DEFS, EQUIP_MAP, EQUIP_GACHA, EQUIP_DISMANTLE, EQUIP_MAX_LV, equipScaledStats, equipBonus, grantEquip, CODES, COLLECTION_REWARDS, BEGINNER, challengeMod, OLD_UNIT_MAP, unitStats, EVOLUTION, pickupNow, catalogPayload } = catalog;
+const { XMAS_ACTIVE, xmasActive, SEASON_REWARDS, seasonInfo, ensureSeasonData, addSeasonPoints, claimSeasonRewardData, eventCalendar, eventEffects, TITLES, TITLE_MAP, LOGIN_MILESTONES, claimFreeBoxData, randomWorldEvent, claimWorldEventData, RARITIES, RARITY_HP, DUP_SHARDS, UNIT_ROWS, PLACE_LIMITS, UNITS, STARTERS, GACHA_RATES, GACHA, BOXES, STAGES, STAGE_MAP, ISLANDS, ISLAND_MAP, STORY_CHAPTERS, STORY_MAP, islandUnlocked, islandUnlockText, islandBoss, DUNGEON, rollDungeonChest, dungeonEventForWave, DIFFICULTIES, DIFF_MAP, LOGIN_BONUS_TABLE, SKINS, QUESTS, ACHS, BP_TIERS, MODES, MODE_MAP, TRAITS, TRAIT_MAP, TRAIT_RANK, TRAIT_REROLL, EQUIP_SLOTS, EQUIP_SLOT_LABEL, EQUIP_DEFS, EQUIP_MAP, EQUIP_GACHA, EQUIP_DISMANTLE, EQUIP_MAX_LV, equipScaledStats, equipBonus, grantEquip, CODES, COLLECTION_REWARDS, BEGINNER, challengeMod, OLD_UNIT_MAP, unitStats, EVOLUTION, pickupNow, catalogPayload, SYNERGY_MAP, computeSynergy, towerQualitative } = catalog;
 const { CURRENT_SCHEMA_VERSION, todayJST, weekKeyJST, levelFromXp, xpForLevel, titleFor, titleEarned, ensureData, freshData, statValue, questClaimed, questList, achList, isAdminData, publicProfile } = require('./server/profile');
 
 const ADMIN_ID = String(process.env.ADMIN_ID || 'nubi2079').toLowerCase();
@@ -749,7 +749,7 @@ function newRoom(code, stage, difficulty, mode, islandId, storyChapter) {
 }
 function resetRoom(r, stage, difficulty, mode, islandId, storyChapter) {
   r.stage = stage; r.difficulty = difficulty; r.islandId = ISLAND_MAP[islandId] ? islandId : null; r.storyChapter = STORY_MAP[storyChapter] ? storyChapter : null; if(mode&&MODE_MAP[mode])r.mode=mode;
-  r.towers.clear(); r.enemies.clear(); r.disconnected.clear(); r.hits = [];
+  r.towers.clear(); r.enemies.clear(); r.disconnected.clear(); r.hits = []; r.synergy = null;
   r.wave = 0; r.lives = 20; r.phase = 'build'; r.spawnQueue = []; r.speed = 1; r.prepEndsAt = null;
   r.countedPlay = false; r.won = false;
   r.dungeonChestPaid = new Set(); r.dungeonClearPaid = new Set(); r.dungeonRunId = null; r.runId = null;
@@ -855,7 +855,7 @@ function startWave(room) {
   for (const t of room.towers.values()) {
     if (!t.farm) continue;
     const owner = room.players.get(t.ownerSid);
-    if (owner) { const gain = Math.round(t.farm * Math.sqrt((DIFF_MAP[room.difficulty]||DIFFICULTIES[0]).rewardMul * ((ISLAND_MAP[room.islandId]||{}).rewardMul || 1))); owner.money += gain; io.to(owner.sid).emit('notice', { msg: `${UNITS[t.unitId].name} 収入 +${gain}` }); }
+    if (owner) { const gain = Math.round(t.farm * (t.qualFarmMul || 1) * ((room.synergy && room.synergy.farmMul) || 1) * Math.sqrt((DIFF_MAP[room.difficulty]||DIFFICULTIES[0]).rewardMul * ((ISLAND_MAP[room.islandId]||{}).rewardMul || 1))); owner.money += gain; io.to(owner.sid).emit('notice', { msg: `${UNITS[t.unitId].name} 収入 +${gain}` }); }
   }
   const isBoss = room.spawnQueue.some(k=>k.includes('titan'));
   const bossDef = isBoss && flagOn('islandBoss') ? islandBoss(room.islandId) : null;
@@ -1030,6 +1030,25 @@ function finalWaveOf(room) {
   if (room.mode === 'raid') return 5;
   return (DIFF_MAP[room.difficulty] || DIFFICULTIES[0]).waves || 15;
 }
+/* 品質仕上げ: シナジー再計算（設置/売却/強化時のみ。tick内では参照だけ） */
+function refreshRoomSynergy(room) {
+  const prev = (room.synergy && room.synergy.active) || [];
+  room.synergy = computeSynergy([...room.towers.values()].map(t => ({
+    id: t.id, role: t.role, chain: t.chain || 0, farmAura: !!t.farmAura, x: t.x, z: t.z })));
+  const activated = room.synergy.active.filter(id => !prev.includes(id))
+    .map(id => ({ id, name: SYNERGY_MAP[id].name, desc: SYNERGY_MAP[id].desc, bonusText: SYNERGY_MAP[id].bonusText }));
+  return { active: room.synergy.active, activated };
+}
+/* 品質仕上げ: 強化Lv/進化から質的変化を導出してタワーへ反映（セーブ形式は不変） */
+function applyQualitative(t) {
+  const def = UNITS[t.unitId]; if (!def) return null;
+  const q = towerQualitative(def, t.lv, t.evo || 0);
+  t.multiShot = q.multiShot; t.multiShotFactor = q.multiShotFactor;
+  t.chain = q.chain; t.aoe = q.aoe; t.slow = q.slow; t.slowDur = q.slowDur;
+  t.aoeDecay = q.aoeDecay; t.farmAura = q.farmAura;
+  t.qualTier = q.tier; t.qualLabels = q.labels; t.qualFarmMul = q.farmMul;
+  return q;
+}
 function tickRoom(room) {
   if (room.players.size === 0 || room.phase === 'over') return;
   if (room.spawnQueue.length) {
@@ -1066,17 +1085,31 @@ function tickRoom(room) {
       if (Math.hypot(e.x - t.x, e.z - t.z) <= t.range && e.dist > bestDist) { best = e; bestDist = e.dist; }
     if (!best || t.cool > 0) continue;
     t.cool = t.rate;
+    /* シナジー倍率（上限+12%、設置/売却/強化時に再計算済み） */
+    const synMul = (room.synergy && room.synergy.mulByTowerId[t.id]) ||
+      (room.synergy && room.synergy.atkMulByRole[t.role]) || 1;
+    const effAtk = t.atk * synMul;
     if (t.aoe) {
+      const decay = t.aoeDecay || [1, 0.6, 0.4];
       const targets = [...room.enemies.values()].filter(e => Math.hypot(e.x - best.x, e.z - best.z) <= t.aoe).sort((a2,b2)=>Math.hypot(a2.x-best.x,a2.z-best.z)-Math.hypot(b2.x-best.x,b2.z-best.z));
-      targets.forEach((e,i)=>damageEnemy(room, t, e, t.atk * (i===0?1:i===1?0.6:0.4), t.slow ? 'slow' : 'aoe', now));
+      targets.forEach((e,i)=>damageEnemy(room, t, e, effAtk * (decay[i] != null ? decay[i] : decay[2]), t.slow ? 'slow' : 'aoe', now));
     } else {
-      damageEnemy(room, t, best, t.atk, t.slow ? 'slow' : 'single', now);
+      damageEnemy(room, t, best, effAtk, t.slow ? 'slow' : 'single', now);
+      if (t.multiShot) {
+        /* 副砲撃（強化Lv3/Lv5・進化II）: 射程内の次の敵へ50%（進化IIIで65%） */
+        const others = [...room.enemies.values()]
+          .filter(e => e !== best && Math.hypot(e.x - t.x, e.z - t.z) <= t.range)
+          .sort((a2, b2) => b2.dist - a2.dist).slice(0, t.multiShot);
+        others.forEach(e => damageEnemy(room, t, e, effAtk * (t.multiShotFactor || 0.5), 'multi', now));
+      }
       if (t.chain) {
+        const chainCount = Math.min(5, t.chain + ((room.synergy && room.synergy.chainBonus) || 0));
         const near = [...room.enemies.values()]
           .filter(e => e !== best && Math.hypot(e.x - best.x, e.z - best.z) <= 7)
           .sort((a2, b2) => Math.hypot(a2.x - best.x, a2.z - best.z) - Math.hypot(b2.x - best.x, b2.z - best.z))
-          .slice(0, t.chain);
-        near.forEach((e, i) => damageEnemy(room, t, e, t.atk * Math.pow(0.6, i + 1), 'chain', now));
+          .slice(0, chainCount);
+        /* 連鎖減衰 0.6->0.55（ヴォルティーナ単独効率の突出を抑える） */
+        near.forEach((e, i) => damageEnemy(room, t, e, effAtk * Math.pow(0.55, i + 1), 'chain', now));
       }
     }
   }
@@ -1138,11 +1171,16 @@ function battleSnapshot(room, forSid) {
       x: t.x, z: t.z, lv: t.lv, atk: Math.round(t.atk), hp: t.hp, maxHp: t.maxHp,
       range: Math.round(t.range*10)/10, aoe: t.aoe, branch:t.branch||null, shiny:!!t.shiny, trait:t.trait||null, cool: Math.round(t.cool * 100) / 100,
       rate: t.rate, cost: t.cost, spent: t.spent, farm:t.farm||0, maxLv:t.unitId==='santa_farm'?6:5, equip:t.equip||[],
+      ...(t.qualTier ? { qualTier: t.qualTier } : {}),
+      ...(t.chain ? { chain: t.chain } : {}),
+      ...((room.synergy && room.synergy.mulByTowerId[t.id] && room.synergy.mulByTowerId[t.id] !== 1)
+        ? { synMul: room.synergy.mulByTowerId[t.id] } : {}),
     })),
     players: [...room.players.values()].map(p => ({
       sid: p.sid, displayName: p.displayName, title: p.title || '', x: Math.round(p.x*100)/100, z: Math.round(p.z*100)/100, ry: Math.round(p.ry*1000)/1000,
       anim: p.anim, color: p.color, skin: p.skin,
     })),
+    ...(room.synergy && room.synergy.active.length ? { synergy: room.synergy.active } : {}),
     hits: room.hits,
     boss: bossE ? { hp: Math.max(0, Math.round(bossE.hp)), maxHp: bossE.maxHp,
       name: bossE.boss ? bossE.boss.name : ((ENEMY_DEFS[bossE.kind]||{}).name||'タイタン'),
@@ -2764,8 +2802,11 @@ io.on('connection', (socket) => {
       rewardMul:(trait.reward||1)*(1+eq.reward), equip:eq.list, farmMul:(1+eq.farm),
       cost: placeCost, spent: placeCost,
     };
+    applyQualitative(tower);
     room.towers.set(tower.id, tower);
-    cb(ack, { ok: true, towerId: tower.id, myMoney: p.money });
+    const syn = refreshRoomSynergy(room);
+    cb(ack, { ok: true, towerId: tower.id, myMoney: p.money,
+      synergy: syn, qualLabels: tower.qualLabels || [] });
   });
   socket.on('upgradeTower', (payload, ack) => {
     const room = rooms.get(socket.data.roomCode);
@@ -2787,7 +2828,12 @@ io.on('connection', (socket) => {
     if(t.unitId==='santa_farm')t.farm=Math.round([90,180,320,550,850,1200][t.lv-1]*(t.farmMul||1));
     else if(t.farm)t.farm=Math.round(t.farm*1.5);
     t.atk = t.baseAtk * (1 + 0.4 * (t.lv - 1));
-    cb(ack, { ok: true, towerId: t.id, lv: t.lv, myMoney: p.money });
+    const prevLabels = t.qualLabels || [];
+    applyQualitative(t);
+    const unlocked = (t.qualLabels || []).filter(l => !prevLabels.includes(l));
+    const syn = refreshRoomSynergy(room);
+    cb(ack, { ok: true, towerId: t.id, lv: t.lv, myMoney: p.money,
+      qualTier: t.qualTier || 0, qualLabels: t.qualLabels || [], unlocked, synergy: syn });
   });
   socket.on('sellTower', (payload, ack) => {
     const room = rooms.get(socket.data.roomCode);
@@ -2798,7 +2844,8 @@ io.on('connection', (socket) => {
     if (t.ownerSid !== socket.id) return cb(ack, { ok: false, error: '自分のタワーだけ売却できる' });
     const refund = Math.floor(t.spent * 0.7);
     p.money += refund; room.towers.delete(t.id);
-    cb(ack, { ok: true, towerId: t.id, refund, myMoney: p.money });
+    const syn = refreshRoomSynergy(room);
+    cb(ack, { ok: true, towerId: t.id, refund, myMoney: p.money, synergy: syn });
   });
   socket.on('startWave', () => {
     const room = rooms.get(socket.data.roomCode);

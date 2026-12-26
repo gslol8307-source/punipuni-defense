@@ -43,21 +43,40 @@ function renderPanelNav(name){
     b.onclick=()=>{SE.click();openPanel(b.dataset.nav);};
   });
 }
+let _panelCloseTimer=null,_panelLastFocus=null;
 function openPanel(name){
   if(S.mode==='battle'&&name!=='settings'){toast('バトル中は開けません（ロビーで開いてね）');return;}
+  const wrap=$('panelWrap'),wasOpen=!wrap.classList.contains('hidden')&&S.panel;
+  clearTimeout(_panelCloseTimer);_panelCloseTimer=null;
+  wrap.classList.remove('panelClosing');
+  if(!wasOpen&&document.activeElement&&document.activeElement!==document.body)_panelLastFocus=document.activeElement;
   S.panel=name;
   $('panelTitle').innerHTML=PANEL_TITLES[name]||name;
-  $('panelWrap').classList.remove('hidden');
+  wrap.classList.remove('hidden');
   $('prompt').classList.add('hidden');
   renderPanelNav(name);
   renderPanel(name);
   $('panelBody').scrollTop=0;
+  if(wasOpen){ /* パネル切替: 中身だけ滑らかに差し替える */
+    const body=$('panelBody');
+    body.classList.remove('panelSwap');void body.offsetWidth;body.classList.add('panelSwap');
+  }
 }
 function closePanel(){
+  const wrap=$('panelWrap');
   S.panel=null;
-  $('panelWrap').classList.add('hidden');
-  $('panelBody').innerHTML='';
   disposePreview();
+  const finish=()=>{
+    _panelCloseTimer=null;
+    wrap.classList.add('hidden');wrap.classList.remove('panelClosing');
+    $('panelBody').innerHTML='';
+    if(_panelLastFocus&&_panelLastFocus.isConnected&&_panelLastFocus.focus)_panelLastFocus.focus({preventScroll:true});
+    _panelLastFocus=null;
+  };
+  if(wrap.classList.contains('hidden')||uiMotionReduced()){finish();return;}
+  wrap.classList.add('panelClosing');
+  clearTimeout(_panelCloseTimer);
+  _panelCloseTimer=setTimeout(finish,170);
 }
 $('panelClose').addEventListener('click',()=>{SE.click();closePanel();});
 $('panelWrap').addEventListener('pointerdown',e=>{
@@ -72,6 +91,17 @@ function renderPanel(name){
   const body=$('panelBody');
   const fn=PANEL_RENDER[name];
   if(fn)fn(body);
+}
+/* 強化/進化成功: プレビューと選択カードに光のリングを走らせる */
+function flashUpgradeFx(strong){
+  if(uiMotionReduced())return;
+  const targets=[$('previewBox'),document.querySelector('#panelBody .ucard.sel')];
+  targets.forEach(el=>{
+    if(!el)return;
+    el.classList.remove('upgradeFlash','evolveFlash');void el.offsetWidth;
+    el.classList.add(strong?'evolveFlash':'upgradeFlash');
+    setTimeout(()=>el.classList.remove('upgradeFlash','evolveFlash'),950);
+  });
 }
 
 /* ---- unit card thumbnails: render the real 3D model once, cache as image ---- */
@@ -403,8 +433,17 @@ PANEL_RENDER.loadout=function(body){
         :'<div class="muted" style="margin-top:8px">空き</div>')+'</button>';
   }
   const owned=ownedUnitsSorted();
+  const syn=p.loadoutSynergy||{active:[],missing:[]};
+  const synHtml=(syn.active.length||syn.missing.length)
+    ?'<div class="row" style="margin:6px 0;flex-wrap:wrap;gap:6px">'+
+      syn.active.map(a=>'<span class="chip" style="color:#67e8f9;border-color:rgba(34,211,238,.55)">シナジー発動: '+esc(a.name)+'（'+esc(a.bonusText||'')+'）</span>').join('')+
+      syn.missing.slice(0,2).map(m=>'<span class="chip muted">'+esc(m.hint||('あと少しで「'+m.name+'」'))+'</span>').join('')+'</div>':'';
+  const goals=(p.nextGoals||[]).slice(0,3);
+  const goalHtml=goals.length
+    ?'<div class="row" style="margin:6px 0;flex-wrap:wrap;gap:6px"><span class="small" style="font-weight:800;color:var(--gold)">次の目標</span>'+
+      goals.map(g=>'<span class="chip">'+esc(g.label)+' '+esc(g.progress)+'/'+esc(g.target)+(g.claimable?' 受取可能！':'')+'</span>').join('')+'</div>':'';
   body.innerHTML=
-    '<div class="slotRow">'+slots+'</div>'+
+    '<div class="slotRow">'+slots+'</div>'+synHtml+goalHtml+
     '<div class="row" style="margin:8px 0">'+[0,1,2].map(i=>'<span class="chip">編成'+(i+1)+' <button class="btn small" data-preset-save="'+i+'">保存</button> <button class="btn small" data-preset-load="'+i+'">読込</button></span>').join('')+
     '<input id="unitSearch" class="inp" placeholder="ユニット検索" style="width:160px"></div>'+
     '<div id="loadoutWrap"><div>'+
@@ -431,6 +470,13 @@ PANEL_RENDER.loadout=function(body){
          (equipBonusText(sel.id)?'<div class="small" style="color:var(--gold);font-weight:800;margin:4px 0">装備補正: '+esc(equipBonusText(sel.id))+'</div>':'')+
          (equipSetText(sel.id)?'<div class="setBox">セット効果: '+esc(equipSetText(sel.id))+'</div>':'')+
          (sel.desc?'<div class="small muted" style="margin-bottom:8px">'+esc(sel.desc)+'</div>':'')+
+         (sel.roleLabel?'<div class="small" style="line-height:1.8;margin:4px 0"><b style="color:#67e8f9">'+esc(sel.roleLabel)+'</b>'+
+           (sel.dps?'　DPS '+esc(sel.dps):'')+
+           (sel.strength?'<br>強み: '+esc(sel.strength):'')+
+           (sel.weakness?'<br>弱み: '+esc(sel.weakness):'')+
+           (sel.comboHint?'<br>組み合わせ: '+esc(sel.comboHint):'')+
+           ((sel.recommendedWith||[]).length?'<br>おすすめ相方: '+sel.recommendedWith.map(id=>{const ru=unitOf(id);return esc(ru?ru.name:id);}).join(' / '):'')+
+         '</div>':'')+
          (flagOn('growth')?'<div class="small muted" style="line-height:1.9;margin:4px 0">特性確率: '+traitProbHtml(selOwn&&selOwn.trait)+'<br>'+
            'ロック中は '+curHtml('shard',25)+' で現在より下がらない厳選（通常 '+curHtml('shard',10)+'）</div>':'')+
          '<div class="row" style="justify-content:center">'+
@@ -468,7 +514,7 @@ PANEL_RENDER.loadout=function(body){
     emitCb('upgradeUnit',{unitId:sel.id}).then(res=>{
       if(res&&res.ok===false){toast(res.error||'強化できない');SE.error();}
       else{toast(sel.name+' を強化した！','reward');SE.coin();
-        if(res.profile){S.profile=res.profile;updateProfileUI();}renderPanel('loadout');}
+        if(res.profile){S.profile=res.profile;updateProfileUI();}renderPanel('loadout');flashUpgradeFx(false);}
     });
   };
   const ev=$('loEvolve');
@@ -477,7 +523,7 @@ PANEL_RENDER.loadout=function(body){
       if(res&&res.ok===false){toast(res.error||'進化できない');SE.error();}
       else{toast(sel.name+' が '+(res.evoName||'進化')+' になった！','reward');SE.gachaHigh();
         flyCurrency('shard',10,{x:innerWidth/2,y:innerHeight*0.5});
-        if(res.profile){S.profile=res.profile;updateProfileUI();}renderPanel('loadout');}
+        if(res.profile){S.profile=res.profile;updateProfileUI();}renderPanel('loadout');flashUpgradeFx(true);}
     });
   };
   body.querySelectorAll('[data-preset-save]').forEach(b=>{b.onclick=()=>act('savePreset',{index:Number(b.dataset.presetSave)},'loadout','編成を保存した');});
@@ -967,7 +1013,15 @@ PANEL_RENDER.settings=function(body){
         '<button class="diffBtn'+(s.quality===v?' sel':'')+'" data-quality="'+v+'">'+label+'</button>').join('')+
     '</div>'+
     '<div class="section">音量</div>'+
-    '<input id="setVolume" type="range" min="0" max="100" value="'+Math.round(s.volume*100)+'" style="width:100%">'+
+    '<div class="setRow"><label for="setVolume">全体音量</label>'+
+      '<input id="setVolume" type="range" min="0" max="100" value="'+Math.round(s.volume*100)+'">'+
+      '<output id="setVolumeVal">'+Math.round(s.volume*100)+'%</output></div>'+
+    '<div class="setRow"><label for="setBgmVolume">BGM音量</label>'+
+      '<input id="setBgmVolume" type="range" min="0" max="100" value="'+Math.round((s.bgmVolume==null?1:s.bgmVolume)*100)+'">'+
+      '<output id="setBgmVolumeVal">'+Math.round((s.bgmVolume==null?1:s.bgmVolume)*100)+'%</output></div>'+
+    '<div class="setRow"><label for="setSeVolume">効果音音量</label>'+
+      '<input id="setSeVolume" type="range" min="0" max="100" value="'+Math.round((s.seVolume==null?1:s.seVolume)*100)+'">'+
+      '<output id="setSeVolumeVal">'+Math.round((s.seVolume==null?1:s.seVolume)*100)+'%</output></div>'+
     '<div class="row" style="margin-top:12px">'+
       '<button class="btn'+(s.bgm?' primary':'')+'" id="setBgm">BGM '+(s.bgm?'ON':'OFF')+'</button>'+
       '<button class="btn'+(s.se?' primary':'')+'" id="setSe">効果音 '+(s.se?'ON':'OFF')+'</button>'+
@@ -988,15 +1042,25 @@ PANEL_RENDER.settings=function(body){
       : '<p class="small muted">まだ履歴がない。</p>');
   body.querySelectorAll('[data-quality]').forEach(b=>{
     b.onclick=()=>{
-      S.settings.quality=b.dataset.quality;saveSettings();applyQuality();
+      S.settings.quality=b.dataset.quality;saveSettings();applyQuality();applyUiMotion();
       if(S.mode==='lobby')buildLobby();
       else if(S.battle)buildBattleArena(S.battle.path,S.battle.stage,S.battle.islandId);
       SE.click();renderPanel('settings');
     };
   });
-  $('setVolume').oninput=e=>{
-    S.settings.volume=Number(e.target.value)/100;saveSettings();applyVolume();
+  body.querySelectorAll('input[type="range"]').forEach(setRangeFill);
+  const volRow=(id,key)=>{
+    const el=$(id),out=$(id+'Val');
+    el.oninput=e=>{
+      S.settings[key]=Number(e.target.value)/100;saveSettings();
+      if(out)out.textContent=e.target.value+'%';
+      if(typeof applyVolume==='function')applyVolume();
+    };
   };
+  volRow('setVolume','volume');
+  volRow('setBgmVolume','bgmVolume');
+  volRow('setSeVolume','seVolume');
+  $('setSeVolume').onchange=()=>SE.click(); /* 離した時に試聴 */
   $('setSens').oninput=e=>{
     S.settings.sens=Number(e.target.value)/100;saveSettings();
   };
@@ -1005,9 +1069,10 @@ PANEL_RENDER.settings=function(body){
   $('setBgm').onclick=()=>{
     S.settings.bgm=!S.settings.bgm;saveSettings();
     if(S.settings.bgm)audioInit();
+    if(typeof applyVolume==='function')applyVolume();
     renderPanel('settings');
   };
-  $('setEffects').oninput=e=>{S.settings.effects=Number(e.target.value)/100;saveSettings();};
+  $('setEffects').oninput=e=>{S.settings.effects=Number(e.target.value)/100;saveSettings();applyUiMotion();};
   $('setDmg').onclick=()=>{S.settings.dmgNumbers=S.settings.dmgNumbers===false;saveSettings();renderPanel('settings');};
   $('setSe').onclick=()=>{
     S.settings.se=!S.settings.se;saveSettings();SE.click();renderPanel('settings');

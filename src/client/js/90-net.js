@@ -327,8 +327,12 @@ function onAuth(res,silent){
   }
   if(AudioSys.ctx)startBgm('lobby');
 }
+let _lastKnownLevel=null;
 function updateProfileUI(){
   const p=S.profile;if(!p)return;
+  const lv=p.level||1;
+  if(_lastKnownLevel!=null&&lv>_lastKnownLevel&&typeof showLevelUp==='function')showLevelUp(lv);
+  _lastKnownLevel=lv;
   $('curCoins').textContent=fmt(p.coins);
   $('curGems').textContent=fmt(p.gems);
   $('curShards').textContent=fmt(p.shards);

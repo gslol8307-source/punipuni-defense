@@ -12,11 +12,159 @@ function showBattleBanner(main,sub,cls,ms){
   clearTimeout(bannerTimer);
   bannerTimer=setTimeout(()=>b.classList.add('hidden'),ms||2200);
 }
+/* ---- 連続撃破コンボ / 危機表示 ----
+   バナー(WARNING等)を上書きしない専用要素。CSS追加なしで済むよう
+   インラインスタイルで作り、pointer-eventsは切って操作を邪魔しない */
+let comboCount=0,comboUntil=0,comboTimer=null,comboEl=null;
+let crisisEl=null,crisisLevel=0,crisisKey='',maxLivesSeen=0;
+let leakFlashUntil=0,lastCoreRingAt=0,lastShakeFxAt=0;
+function fxHudEl(id,css){
+  let el=document.getElementById(id);
+  if(!el){el=document.createElement('div');el.id=id;el.style.cssText=css;
+    el.innerHTML='<div class="fxMain"></div><div class="fxSub"></div>';
+    document.body.appendChild(el);}
+  return el;
+}
+function comboLabel(n){
+  return n>=50?'無双':n>=30?'圧倒':n>=20?'猛攻':n>=10?'連撃':n>=5?'好調':'';
+}
+function noteKillFx(x,z){
+  const t=now();
+  comboCount=(t<comboUntil)?comboCount+1:1;
+  comboUntil=t+3.2;
+  clearTimeout(comboTimer);
+  comboTimer=setTimeout(()=>{comboCount=0;if(comboEl)comboEl.style.opacity='0';},3250);
+  const milestone=comboCount===5||comboCount===10||comboCount===20||
+    comboCount===30||comboCount===50||(comboCount>50&&comboCount%25===0);
+  if(comboCount>=3){
+    if(!comboEl)comboEl=fxHudEl('comboPop',
+      'position:fixed;right:16px;top:29%;z-index:63;text-align:right;pointer-events:none;'+
+      'opacity:0;transition:opacity .25s,transform .12s;transform-origin:right center');
+    comboEl.querySelector('.fxMain').textContent=comboCount+' COMBO';
+    comboEl.querySelector('.fxMain').style.cssText=
+      'font-size:clamp(24px,4.5vw,38px);font-weight:900;letter-spacing:.06em;color:#fde047;'+
+      'text-shadow:0 0 18px rgba(253,224,71,.9),0 3px 3px rgba(0,0,0,.75)';
+    comboEl.querySelector('.fxSub').textContent=comboLabel(comboCount);
+    comboEl.querySelector('.fxSub').style.cssText=
+      'font-size:15px;font-weight:900;letter-spacing:.3em;color:#fef3c7;'+
+      'text-shadow:0 0 12px rgba(251,191,36,.9),0 2px 2px rgba(0,0,0,.8)';
+    comboEl.style.opacity='1';
+    if(milestone){
+      comboEl.style.transform='scale(1.22)';
+      setTimeout(()=>{if(comboEl)comboEl.style.transform='scale(1)';},130);
+      SE.combo(comboCount);
+      dmgPopup(x,2.6,z,comboCount+' COMBO','combo');
+      spawnRing(x,z,0xfde047,2.2,0.55,0.12,{opacity:0.85});
+    }
+  }
+  return comboCount;
+}
+function resetComboFx(){
+  comboCount=0;comboUntil=0;clearTimeout(comboTimer);
+  if(comboEl)comboEl.style.opacity='0';
+}
+function pathEndPoint(state){
+  const p=state&&state.path;
+  if(!p||!p.length)return null;
+  const last=p[p.length-1];
+  return Array.isArray(last)?{x:last[0],z:last[1]}:{x:last.x,z:last.z};
+}
+/* ライフ低下と突破直前を、ビネットの脈動+警告表示+コアの赤リングで知らせる。
+   syncBattle(10Hz)から呼ばれるので、DOM書き込みは変化時と脈動1要素だけ */
+function updateCrisisFx(state){
+  const lives=state.lives,phase=String(state.phase||'');
+  if(lives!=null&&lives>maxLivesSeen)maxLivesSeen=lives;
+  let level=0,imminent=false,nearest=1e9;
+  if(lives!=null&&lives>0&&maxLivesSeen>0){
+    if(lives<=3||lives<=maxLivesSeen*0.15)level=2;
+    else if(lives<=6||lives<=maxLivesSeen*0.3)level=1;
+  }
+  const end=pathEndPoint(state);
+  if(end&&phase==='wave'){
+    (state.enemies||[]).forEach(en=>{
+      const d=Math.hypot(en.x-end.x,en.z-end.z);
+      if(d<nearest)nearest=d;
+    });
+    if(nearest<5.5){imminent=true;level=Math.max(level,nearest<3?2:1);}
+  }
+  if(lives!=null&&lives<=0)level=2;
+  /* ビネット脈動(突破フラッシュ中はそちらを優先) */
+  const v=$('leakVignette');
+  if(v&&now()>=leakFlashUntil){
+    if(level>0&&phase==='wave'){
+      const pulse=0.5+0.5*Math.sin(now()*6.2);
+      v.style.opacity=String(level===2?0.45+0.4*pulse:0.22+0.22*pulse);
+    }else v.style.opacity='';
+  }
+  if(level!==crisisLevel){
+    crisisLevel=level;
+    const livesEl=$('bLives');
+    if(livesEl&&livesEl.parentElement){
+      livesEl.parentElement.style.color=level===2?'#fb7185':level===1?'#fda4af':'';
+      livesEl.parentElement.style.textShadow=level?'0 0 12px rgba(244,63,94,.95)':'';
+      livesEl.parentElement.style.fontWeight=level?'900':'';
+    }
+  }
+  const key=imminent?'imminent':level===2?'crisis':'';
+  if(key!==crisisKey){
+    crisisKey=key;
+    if(key){
+      if(!crisisEl)crisisEl=fxHudEl('crisisPop',
+        'position:fixed;left:16px;top:29%;z-index:63;text-align:left;pointer-events:none;'+
+        'opacity:0;transition:opacity .2s');
+      crisisEl.querySelector('.fxMain').textContent=
+        key==='imminent'?'突破直前！':'ライフ危機';
+      crisisEl.querySelector('.fxMain').style.cssText=
+        'display:inline-block;font-size:clamp(20px,3.6vw,30px);font-weight:900;letter-spacing:.14em;'+
+        'color:#fda4af;text-shadow:0 0 20px rgba(244,63,94,.95),0 3px 3px rgba(0,0,0,.8)';
+      crisisEl.querySelector('.fxSub').textContent=
+        key==='imminent'?'コア付近の敵を止めろ':'残りライフ '+(lives==null?'-':lives);
+      crisisEl.querySelector('.fxSub').style.cssText=
+        'font-size:13px;font-weight:800;letter-spacing:.16em;color:#ffe4e6;'+
+        'text-shadow:0 2px 6px rgba(0,0,0,.85)';
+      crisisEl.style.opacity='1';
+    }else if(crisisEl)crisisEl.style.opacity='0';
+  }
+  if(imminent&&end){
+    SE.crisis(); /* SE側で4.5秒スロットル */
+    if(now()-lastCoreRingAt>0.9){
+      lastCoreRingAt=now();
+      spawnRing(end.x,end.z,0xf43f5e,2.6,0.8,0.1,{opacity:0.9});
+    }
+  }
+}
+function clearCrisisFx(){
+  crisisLevel=0;crisisKey='';maxLivesSeen=0;leakFlashUntil=0;
+  if(crisisEl)crisisEl.style.opacity='0';
+  const v=$('leakVignette');if(v){v.style.opacity='';v.classList.remove('on');}
+  const livesEl=$('bLives');
+  if(livesEl&&livesEl.parentElement){
+    livesEl.parentElement.style.color='';
+    livesEl.parentElement.style.textShadow='';
+    livesEl.parentElement.style.fontWeight='';
+  }
+}
+/* ファームのWave収入を金色の玉+数字で見せる(役割の読み分け) */
+function farmIncomeFx(){
+  let shown=0,any=false;
+  towerMeshes.forEach(rec=>{
+    const farm=rec.data&&rec.data.farm;
+    if(!farm||shown>=12)return;
+    shown++;any=true;
+    const from=new THREE.Vector3(rec.data.x,1.25,rec.data.z);
+    const to=new THREE.Vector3(rec.data.x,3.1,rec.data.z);
+    spawnProjectile(from,to,0xfbbf24,{shape:'farm',dur:0.75,muzzle:false});
+    if(shown<=8)dmgPopup(rec.data.x,2.2,rec.data.z,'+'+fmt(farm),'farm');
+  });
+  if(any)SE.coin();
+}
 let ghost=null,ghostPos=null,ghostValid=false;
 function clearBattleEntities(){
   enemyMeshes.forEach(e=>entityLayer.remove(e.mesh));enemyMeshes.clear();
   towerMeshes.forEach(e=>entityLayer.remove(e.mesh));towerMeshes.clear();
   dying.forEach(d=>entityLayer.remove(d.mesh));dying.length=0;
+  resetComboFx();clearCrisisFx();
+  S._lastLives=null;lastWaveShown=0;lastBossKey='';lastArmorKey='';
   cancelPlacing();selectTower(null);
 }
 function syncBattle(state){
@@ -26,10 +174,17 @@ function syncBattle(state){
   /* HUD */
   $('bWave').textContent=(state.wave||0)+(state.finalWave?'/'+state.finalWave:'')+(state.mode&&state.mode!=='normal'?' '+(MODE_LABEL[state.mode]||state.mode):'');
   if(S._lastLives!=null&&state.lives!=null&&state.lives<S._lastLives&&state.phase==='wave'){
-    const v=$('leakVignette');if(v){v.classList.add('on');setTimeout(()=>v.classList.remove('on'),420);}
-    SE.error();screenShake(0.16);toast('コアに突破された！ ライフ '+state.lives);
+    const v=$('leakVignette');
+    leakFlashUntil=now()+0.45;
+    if(v){v.style.opacity='';v.classList.add('on');
+      setTimeout(()=>v.classList.remove('on'),420);}
+    const end=pathEndPoint(state);
+    if(end){spawnRing(end.x,end.z,0xf43f5e,3.2,0.7,0.1,{opacity:0.95});
+      spawnParticles(end.x,1.1,end.z,0xf43f5e,18,3.4,0.6,3.0);}
+    SE.leak();screenShake(0.18);toast('コアに突破された！ ライフ '+state.lives);
   }
   S._lastLives=state.lives;
+  updateCrisisFx(state);
   $('bLives').textContent=state.lives==null?'-':state.lives;
   $('bMoneyWrap').innerHTML=curHtml('coin',state.myMoney);
   $('bRoom').textContent=(state.islandName?state.islandName+' ':'')+(state.roomCode?('ROOM '+state.roomCode):'');
@@ -47,13 +202,22 @@ function syncBattle(state){
     if(state.boss.armorBroken&&armorKey!==lastArmorKey){
       lastArmorKey=armorKey;
       showBattleBanner('装甲破壊！',(state.boss.name||'BOSS')+' の被ダメージ上昇','clear',1800);
-      SE.boom();screenShake(0.18);
+      const bossEn=(state.enemies||[]).find(en=>String(en.kind||'').includes('titan'));
+      if(bossEn)killBurst(bossEn.x,1.5,bossEn.z,0xfbbf24,1);
+      SE.heavy();screenShake(0.18);
     }
     const bossKey=(state.wave||0)+':'+(state.boss.name||'');
     if(bossKey!==lastBossKey&&String(state.phase||'')==='wave'){
       lastBossKey=bossKey;
       document.body.classList.add('bossWarnEdge');setTimeout(()=>document.body.classList.remove('bossWarnEdge'),2600);
       showBattleBanner('WARNING',(state.boss.name||'BOSS')+(state.boss.epithet?'（'+state.boss.epithet+'）':'')+' 接近 ― Wave '+(state.wave||'')+(state.boss.weakLabel?' 弱点:'+state.boss.weakLabel:''),'boss',2600);
+      const bossEn=(state.enemies||[]).find(en=>String(en.kind||'').includes('titan'));
+      const bx=bossEn?bossEn.x:(state.path&&state.path[0]?state.path[0][0]:player.pos.x);
+      const bz=bossEn?bossEn.z:(state.path&&state.path[0]?state.path[0][1]:player.pos.z);
+      spawnRing(bx,bz,0xf43f5e,4.2,0.9,0.1,{opacity:0.95});
+      spawnRing(bx,bz,0xfda4af,2.8,0.8,0.18,{delay:0.16,opacity:0.85});
+      spawnParticles(bx,1.6,bz,0xf43f5e,30,4.4,0.85,4.0);
+      spawnLightning(bx,bz,0xf43f5e,6);
       SE.bossWarn();screenShake(0.22);
     }
   }else{$('bossBar').classList.add('hidden');if(String(state.phase||'')!=='wave')lastBossKey='';}
@@ -61,13 +225,18 @@ function syncBattle(state){
   const phase=String(state.phase||'');
   if(S.prevPhase&&S.prevPhase!==phase){
     if(/wave|battle|fight/i.test(S.prevPhase)&&/clear|build|ready|wait/i.test(phase)&&(state.lives||0)>0){
-      showBattleBanner('WAVE '+(state.wave||'')+' CLEAR!','ボーナス獲得 ― 次のWaveに備えよう','clear',2100);
+      const isFinal=state.finalWave&&(state.wave||0)>=state.finalWave;
+      const comboNote=comboCount>=10?'　'+comboCount+' COMBO達成！':'';
+      showBattleBanner(isFinal?'FINAL WAVE CLEAR!':'WAVE '+(state.wave||'')+' CLEAR!',
+        'ボーナス獲得 ― 次のWaveに備えよう'+comboNote,'clear',2200);
       SE.waveClear();
-      spawnRing(player.pos.x,player.pos.z,0x34d399,5,0.8);
-      spawnRing(player.pos.x,player.pos.z,0xfbbf24,3.2,0.65,0.16);
-      spawnParticles(player.pos.x,1.6,player.pos.z,0x34d399,26,3.4,0.9,3.4,2.4);
-      spawnParticles(player.pos.x,1.6,player.pos.z,0xfbbf24,18,2.8,0.9,3.8,2.4);
-      flyCurrency('coin',8,{x:innerWidth/2,y:innerHeight*0.42});
+      spawnRing(player.pos.x,player.pos.z,0x34d399,5.5,0.85);
+      spawnRing(player.pos.x,player.pos.z,0xfbbf24,3.6,0.7,0.16,{delay:0.13});
+      spawnRing(player.pos.x,player.pos.z,0x22d3ee,2.2,0.6,0.24,{delay:0.26,opacity:0.8});
+      spawnParticles(player.pos.x,1.6,player.pos.z,0x34d399,26,3.4,0.95,3.6,2.4);
+      spawnParticles(player.pos.x,1.6,player.pos.z,0xfbbf24,18,2.8,0.95,4.0,2.4);
+      spawnParticles(player.pos.x,1.9,player.pos.z,0xa5f3fc,14,2.4,0.9,3.4,2.0);
+      flyCurrency('coin',10,{x:innerWidth/2,y:innerHeight*0.42});
     }
     if(phase==='wave'&&(state.wave||0)!==lastWaveShown){
       const isBossWave=(state.wave||0)%10===0||state.mode==='bossrush'||state.mode==='raid'||state.mode==='dungeon'&&(state.wave||0)>=5;
@@ -77,7 +246,14 @@ function syncBattle(state){
           'ダンジョン Wave '+(state.wave||'')+'/'+(state.finalWave||5)+' ― '+dgEv.label,
           dgEv.id==='trap'?'boss':'clear',2200);
         if(dgEv.id==='trap')SE.bossWarn();else SE.gachaHigh();
-      }else if(!isBossWave)showBattleBanner('WAVE '+(state.wave||''),'迎撃開始','wave',1300);
+      }else if(isBossWave){
+        showBattleBanner('BOSS WAVE','強敵接近 ― 集中砲火の準備を','boss',1700);
+        SE.waveStart();
+      }else{
+        showBattleBanner('WAVE '+(state.wave||''),'迎撃開始','wave',1300);
+        SE.waveStart();
+      }
+      farmIncomeFx();
       lastWaveShown=state.wave||0;
     }
     if(/over|lose|defeat/i.test(phase)&&!S.battleOverShown){
@@ -89,6 +265,8 @@ function syncBattle(state){
   }
   S.prevPhase=phase;
   /* enemies */
+  /* 直前スナップショットでHP>0のまま倒れた敵も撃破として扱うための照合用 */
+  const killedPts=(state.hits||[]).filter(h=>h.killed);
   const seenE=new Set();
   (state.enemies||[]).forEach(en=>{
     seenE.add(en.id);
@@ -102,8 +280,10 @@ function syncBattle(state){
       rec={mesh:mesh,bar:bar,tx:en.x,tz:en.z,ang:en.ang||0,hp:en.hp,maxHp:en.maxHp,
            phase:Math.random()*6,flash:0,slow:0,kind:en.kind,bossName:en.bossName||null,knock:0,knockX:0,knockZ:0,squash:0};
       if(String(en.kind||'').includes('titan')){
-        spawnRing(en.x,en.z,0xf43f5e,3.4,0.8);
-        spawnParticles(en.x,1.4,en.z,0xf43f5e,30,4.2,0.8,3.6);
+        spawnRing(en.x,en.z,0xf43f5e,3.6,0.85);
+        spawnRing(en.x,en.z,0xfde047,2.4,0.7,0.16,{delay:0.14,opacity:0.85});
+        spawnParticles(en.x,1.4,en.z,0xf43f5e,32,4.4,0.85,3.8);
+        spawnLightning(en.x,en.z,0xf43f5e,5.5);
       }
       mesh.userData.baseScale=mesh.scale.x||1;
       enemyMeshes.set(en.id,rec);
@@ -121,14 +301,28 @@ function syncBattle(state){
   enemyMeshes.forEach((rec,id)=>{
     if(!seenE.has(id)){
       enemyMeshes.delete(id);
-      if(rec.hp<=0){
+      const wasKilled=rec.hp<=0||killedPts.some(h=>
+        Math.hypot(h.x-rec.mesh.position.x,h.z-rec.mesh.position.z)<1.8);
+      if(wasKilled){
         dying.push({mesh:rec.mesh,t:0});
-        const isTitan=String(rec.kind||'').includes('titan');
-        impactBurst(rec.mesh.position.x,0.9,rec.mesh.position.z,isTitan?0xf43f5e:0xa855f7,isTitan);
-        if(isTitan){screenShake(0.3);SE.boom();
-          showBattleBanner('BOSS DOWN!',(rec.bossName||'タイタン')+' 撃破 ― 報酬獲得','clear',2000);}
-        dmgPopup(rec.mesh.position.x,1.9,rec.mesh.position.z,'撃破!','kill');
-        SE.kill();
+        const kindStr=String(rec.kind||'');
+        const isTitan=kindStr.includes('titan')||!!rec.bossName;
+        const isElite=!isTitan&&/brute|armored|healer/.test(kindStr);
+        const tier=isTitan?2:isElite?1:0;
+        const burstColor=isTitan?0xf43f5e:kindStr.includes('healer')?0x34d399:
+          kindStr.includes('armored')?0x94a3b8:kindStr.includes('brute')?0xfb923c:0xa855f7;
+        const combo=noteKillFx(rec.mesh.position.x,rec.mesh.position.z);
+        killBurst(rec.mesh.position.x,0.95,rec.mesh.position.z,burstColor,tier);
+        if(isTitan){
+          screenShake(0.3);SE.kill(combo,true);
+          showBattleBanner('BOSS DOWN!',(rec.bossName||'タイタン')+' 撃破 ― 報酬獲得','clear',2200);
+          dmgPopup(rec.mesh.position.x,2.6,rec.mesh.position.z,'BOSS撃破!','boss');
+          flyCurrency('coin',12,{x:innerWidth/2,y:innerHeight*0.4});
+        }else if(isElite){
+          screenShake(0.1);SE.kill(combo);SE.boom();
+          dmgPopup(rec.mesh.position.x,2.0,rec.mesh.position.z,'撃破!','kill');
+        }else SE.kill(combo);
+        /* 通常敵は粒子+音+コンボ表示で手応えを出し、文字は出さず見やすさを守る */
       }else entityLayer.remove(rec.mesh);
     }
   });
@@ -184,33 +378,63 @@ function syncBattle(state){
   renderPlaceBar();
   if(S.selectedTower)renderTowerPanel();
 }
+/* 攻撃種別の判定: hit.kindを優先し、単体攻撃だけunit roleで補う
+   (狙撃/ファーム等はサーバーkindがsingleになるため) */
+function hitKindOf(hit,u){
+  const k=String(hit.kind||'').toLowerCase();
+  if(k==='drop'||k==='shield'||k==='armorbreak')return k;
+  if(/aoe|bomb|explos/.test(k))return 'aoe';
+  if(/slow|ice|frost/.test(k))return 'slow';
+  if(/chain|lightning|thunder/.test(k))return 'chain';
+  if(/farm|coin|money/.test(k))return 'farm';
+  const role=u?String(u.role||'').toLowerCase():'';
+  if(role==='sniper')return 'sniper';
+  if(role==='farm'||(u&&u.farm&&!u.atk))return 'farm';
+  return 'single';
+}
+const HIT_FX_COLOR={aoe:0xfb923c,slow:0x7dd3fc,farm:0xfbbf24,shield:0x67e8f9,
+  sniper:0xfda4af,armorbreak:0xfde047};
 function applyHitFx(hit,state){
-  const kind=String(hit.kind||'').toLowerCase();
   const u=hit.unitId?unitOf(hit.unitId):null;
-  const color=u?unitColor(u):0xfbbf24;
+  const kind=hitKindOf(hit,u);
+  const unitCol=u?unitColor(u):0xfbbf24;
+  const color=kind==='chain'?(hit.unitId==='voltina'?0x38bdf8:0xfde047):
+    (HIT_FX_COLOR[kind]||lighten(unitCol,0.25));
   const y=1.0;
-  /* Stage 4 rare drop: server-decided bonus battle money */
+  /* 強力攻撃: クリティカル/ボス級への一撃/高レアユニット */
+  const highRare=!!(u&&typeof isHighRarity==='function'&&isHighRarity(u.rarity));
+  const power=!!hit.crit||!!hit.bossName||highRare;
+  /* rare drop: server-decided bonus battle money */
   if(kind==='drop'){
     dmgPopup(hit.x,2.3,hit.z,'RARE DROP +'+fmt(hit.dmg),'drop');
-    spawnParticles(hit.x,1.3,hit.z,0xfbbf24,30,3.4,0.9,4.2,2.2);
+    spawnParticles(hit.x,1.3,hit.z,0xfbbf24,28,3.4,0.9,4.2,2.2);
     spawnRing(hit.x,hit.z,0xfbbf24,2.0,0.65);
+    spawnRing(hit.x,hit.z,0xffffff,1.3,0.5,0.16,{delay:0.1,opacity:0.8});
     SE.drop();
     return;
   }
-  if(kind==='armorbreak'){
-    dmgPopup(hit.x,2.6,hit.z,'装甲破壊！','crit');
-    impactBurst(hit.x,1.4,hit.z,0xfbbf24,true);
-    spawnRing(hit.x,hit.z,0xfbbf24,3.0,0.7);
+  if(kind==='shield'){
+    dmgPopup(hit.x,y+1.0,hit.z,'GUARD','shield');
+    impactBurst(hit.x,y+0.2,hit.z,color,false,'shield');
+    SE.attack('shield');
+    return;
   }
-  if(hit.dmg&&S.settings.dmgNumbers!==false){
+  if(kind==='armorbreak'){
+    dmgPopup(hit.x,2.7,hit.z,'装甲破壊！','crit');
+    impactBurst(hit.x,1.4,hit.z,0xfbbf24,true,'single');
+    spawnRing(hit.x,hit.z,0xfbbf24,3.0,0.7);
+    SE.heavy();screenShake(0.16);
+  }
+  if(hit.dmg&&S.settings.dmgNumbers!==false&&kind!=='farm'){
     if(hit.crit)dmgPopup(hit.x,y+0.95,hit.z,'CRIT '+fmt(hit.dmg),'crit');
     else dmgPopup(hit.x,y+0.7,hit.z,String(Math.round(hit.dmg)),
-      kind.includes('aoe')?'aoe':kind.includes('slow')?'slow':kind.includes('chain')?'chain':'');
+      kind==='aoe'?'aoe':kind==='slow'?'slow':kind==='chain'?'chain':
+      hit.bossName?'heavy':'');
   }
   if(hit.crit){
-    impactBurst(hit.x,y+0.2,hit.z,0xfde047,false);
-    spawnParticles(hit.x,y+0.3,hit.z,0xffffff,10,3.6,0.4,2.6,3);
-    SE.crit();screenShake(0.07);
+    impactBurst(hit.x,y+0.2,hit.z,0xfde047,true,'single');
+    SE.crit();
+    if(now()-lastShakeFxAt>0.35){lastShakeFxAt=now();screenShake(0.08);}
   }
   /* find attacking tower for tracer + recoil */
   let best=null,bestD=1e9;
@@ -223,50 +447,70 @@ function applyHitFx(hit,state){
     best.recoil=1;
     const from=new THREE.Vector3(best.data.x,1.55*(best.mesh.userData.baseScale||1),best.data.z);
     const to=new THREE.Vector3(hit.x,y,hit.z);
-    if(kind.includes('chain')){
+    if(kind==='chain'){
       const pts=[from];
       for(let i=1;i<5;i++){
         const p=from.clone().lerp(to,i/5);
-        p.y+=Math.sin(i/5*Math.PI)*0.7+(Math.random()-0.5)*0.4;
-        p.x+=(Math.random()-0.5)*0.4;p.z+=(Math.random()-0.5)*0.4;
+        p.y+=Math.sin(i/5*Math.PI)*0.7+(Math.random()-0.5)*0.45;
+        p.x+=(Math.random()-0.5)*0.45;p.z+=(Math.random()-0.5)*0.45;
         pts.push(p);
       }
       pts.push(to);
-      spawnLine(pts,hit.unitId==='voltina'?0x38bdf8:0xfde047,0.2);
-    }else if(kind.includes('aoe')||kind.includes('bomb')||kind.includes('explos')){
-      spawnProjectile(from,to,0xfb923c,{arc:1.6,big:true,dur:0.3});
-    }else if(!(kind.includes('farm')||kind.includes('coin')||kind.includes('money'))){
-      spawnProjectile(from,to,lighten(color,0.2),{big:!!hit.crit});
-      spawnLine([from,to],lighten(color,0.35),0.07);
+      spawnLine(pts,color,0.2);
+      if(fxAmt()>0.4){ /* 枝分かれ1本 */
+        const mid=pts[2];
+        spawnLine([mid.clone(),new THREE.Vector3(
+          mid.x+(Math.random()-0.5)*1.6,Math.max(0.4,mid.y-0.9),
+          mid.z+(Math.random()-0.5)*1.6)],color,0.13,0.55);
+      }
+    }else if(kind==='aoe'){
+      spawnProjectile(from,to,color,{shape:'aoe',arc:1.7,big:power,dur:0.32});
+    }else if(kind==='slow'){
+      spawnProjectile(from,to,color,{shape:'slow',arc:0.5,big:power});
+    }else if(kind==='sniper'){
+      spawnProjectile(from,to,color,{shape:'sniper',big:power});
+      spawnLine([from,to],color,0.09,0.5);
+    }else if(kind==='farm'){
+      spawnProjectile(new THREE.Vector3(hit.x,1.2,hit.z),
+        new THREE.Vector3(hit.x,3.0,hit.z),color,{shape:'farm',dur:0.7,muzzle:false});
+    }else{ /* single / armorbreak */
+      spawnProjectile(from,to,power?0xfde047:color,{shape:'single',big:power});
+      /* 軌跡ラインは強力攻撃だけ(通常攻撃の線だらけで戦況を隠さない) */
+      if(power)spawnLine([from,to],0xfde047,0.1,0.65);
     }
     best.mesh.rotation.y=Math.atan2(hit.x-best.data.x,hit.z-best.data.z);
   }
-  if(kind.includes('aoe')||kind.includes('bomb')||kind.includes('explos')){
-    impactBurst(hit.x,0.6,hit.z,0xfb923c,true);
-    spawnRing(hit.x,hit.z,0xfb923c,(u&&u.aoe)||2.2,0.5);
-    SE.boom();screenShake(0.14);
-  }else if(kind.includes('slow')||kind.includes('ice')||kind.includes('frost')){
-    spawnParticles(hit.x,0.8,hit.z,0x7dd3fc,18,2.4,0.75,2.6);
-    spawnParticles(hit.x,0.5,hit.z,0xe0f2fe,8,1.4,0.6,1.6,1.5);
-    spawnRing(hit.x,hit.z,0x7dd3fc,1.5,0.55);
-    SE.shoot();
-  }else if(kind.includes('chain')||kind.includes('lightning')||kind.includes('thunder')){
-    const boltC=hit.unitId==='voltina'?0x38bdf8:0xfde047;
-    spawnLightning(hit.x,hit.z,boltC,4.2);
-    spawnParticles(hit.x,0.9,hit.z,boltC,16,3.2,0.45,2.2);
-    SE.shoot();
-  }else if(kind.includes('farm')||kind.includes('coin')||kind.includes('money')){
-    spawnParticles(hit.x,1.2,hit.z,0xfbbf24,14,1.6,0.85,3.4,2);
-    if(hit.dmg==null||hit.dmg===0)dmgPopup(hit.x,2.1,hit.z,'+●','');
+  /* 着弾: 種別ごとの形+音。critは上で特別演出済みなので通常分は軽く */
+  if(kind==='aoe'){
+    impactBurst(hit.x,0.6,hit.z,color,true,'aoe');
+    spawnRing(hit.x,hit.z,color,(u&&u.aoe)||2.2,0.5,0.06,{opacity:0.75});
+    SE.attack('aoe');
+    if(now()-lastShakeFxAt>0.5){lastShakeFxAt=now();screenShake(power?0.14:0.09);}
+  }else if(kind==='slow'){
+    impactBurst(hit.x,0.8,hit.z,color,false,'slow');
+    SE.attack('slow');
+  }else if(kind==='chain'){
+    spawnLightning(hit.x,hit.z,color,4.2);
+    impactBurst(hit.x,0.9,hit.z,color,false,'chain');
+    SE.attack('chain');
+  }else if(kind==='farm'){
+    impactBurst(hit.x,1.2,hit.z,color,false,'farm');
+    dmgPopup(hit.x,2.1,hit.z,hit.dmg?('+'+fmt(hit.dmg)):'+COIN','farm');
     SE.coin();
-  }else{
-    impactBurst(hit.x,y,hit.z,lighten(color,0.3),false);
-    SE.hit();
+  }else if(kind==='armorbreak'){
+    SE.attack('single');
+  }else{ /* single / sniper */
+    if(!hit.crit)impactBurst(hit.x,y,hit.z,color,power,'single');
+    SE.attack(kind);
+    if(power&&!hit.crit&&now()-lastShakeFxAt>0.5){
+      lastShakeFxAt=now();screenShake(0.06);
+    }
   }
 }
 function updateBattleVisuals(dt,t){
   if(S.mode!=='battle'){
-    /* still animate dying leftovers */
+    /* バトル外にコンボ/危機表示を残さない(dying残骸のアニメは継続) */
+    if(comboCount||crisisKey){resetComboFx();clearCrisisFx();}
   }
   enemyMeshes.forEach(rec=>{
     const m=rec.mesh,k=1-Math.exp(-12*dt);
@@ -418,6 +662,18 @@ function placementValid(x,z){
   if(u&&S.battle&&(S.battle.myMoney||0)<(u.cost||0))ok=false;
   return ok;
 }
+
+function synergyToast(res){
+  const act=res&&res.synergy&&res.synergy.activated;
+  if(act&&act.length){
+    const defs=(S.catalog&&S.catalog.synergies)||[];
+    act.forEach(id=>{const d=defs.find(x=>x.id===id);
+      toast('シナジー発動！ '+(d?d.name+'（'+(d.bonusText||'')+'）':id),'reward');});
+    if(typeof SE!=='undefined'&&SE.combo)SE.combo(act.length+2);
+  }
+  const unl=res&&res.unlocked;
+  if(unl&&unl.length)unl.forEach(u=>toast('強化で変化！ '+u,'reward'));
+}
 function battleClick(clientX,clientY){
   if(S.placing){
     updateGhost(clientX,clientY);
@@ -425,7 +681,7 @@ function battleClick(clientX,clientY){
     if(!placementValid(ghostPos.x,ghostPos.z)){toast('そこには配置できない');SE.error();return;}
     const unitId=S.placing,x=ghostPos.x,z=ghostPos.z;
     emitCb('placeUnit',{unitId:unitId,x:x,z:z}).then(res=>{
-      if(res&&res.ok!==false){SE.place();cancelPlacing();}
+      if(res&&res.ok!==false){SE.place();synergyToast(res);cancelPlacing();}
       else{toast((res&&res.error)||'配置に失敗');SE.error();}
     });
     return;
@@ -454,7 +710,10 @@ function renderTowerPanel(){
   panel.innerHTML=
     '<h4>'+esc(u.name)+'</h4>'+
     '<div class="small muted">Lv '+esc(tw.lv||1)+' / '+esc(tw.ownerName||'')+(mine?'（自分）':'')+'</div>'+
-    '<div class="small" style="margin:7px 0;line-height:1.7">攻撃 '+fmt(tw.atk)+
+    '<div class="small" style="margin:7px 0;line-height:1.7">攻撃 '+fmt(Math.round(tw.atk*(tw.synMul||1)))+
+    (tw.synMul&&tw.synMul!==1?'（シナジー×'+esc(tw.synMul)+'）':'')+
+    (tw.qualTier?'　<span style="color:#67e8f9;font-weight:800">質的変化 Tier'+esc(tw.qualTier)+'</span>':'')+
+    (u.roleLabel?'<br>'+esc(u.roleLabel):'')+
     '　HP '+fmt(tw.hp)+'/'+fmt(tw.maxHp)+'<br>射程 '+esc(tw.range||'-')+
     (tw.aoe?'　AoE '+esc(tw.aoe):'')+(tw.farm?'<br>生成 '+curHtml('coin',tw.farm)+'/Wave':'')+
     ((tw.equip&&tw.equip.length)?'<br>装備: '+tw.equip.map(e=>iconHtml(e.icon,e.color,16)+esc(e.name)+' Lv'+esc(e.lv)).join(' / '):'')+'</div>'+
@@ -470,7 +729,7 @@ function renderTowerPanel(){
   panel.querySelectorAll('[data-branch]').forEach(up=>{up.onclick=()=>{
     emitCb('upgradeTower',{towerId:tw.id,branch:up.dataset.branch}).then(res=>{
       if(res&&res.ok===false){toast(res.error||'強化できない');SE.error();}
-      else{SE.coin();toast('タワーを強化した');renderTowerPanel();}
+      else{SE.coin();toast('タワーを強化した');synergyToast(res);renderTowerPanel();}
     });
   };});
   const sell=$('twSell');
@@ -553,7 +812,21 @@ function showGameOver(win,state){
     '<button class="btn primary" id="goLobby">ロビーへ戻る</button>'+
     '<button class="btn" id="goStay">このまま見る</button></div></div>';
   wrap.appendChild(div);
-  if(win){SE.gachaHigh();flyCurrency('coin',12,{x:innerWidth/2,y:innerHeight*0.4});}else SE.boom();
+  resetComboFx();clearCrisisFx();
+  if(win){
+    SE.stageClear();
+    spawnRing(player.pos.x,player.pos.z,0xfde047,6.5,1.0);
+    spawnRing(player.pos.x,player.pos.z,0x34d399,4.4,0.85,0.16,{delay:0.16});
+    spawnRing(player.pos.x,player.pos.z,0x22d3ee,2.8,0.7,0.26,{delay:0.32,opacity:0.85});
+    [0xfde047,0x34d399,0x22d3ee,0xf472b6].forEach((c,i)=>
+      spawnParticles(player.pos.x,1.8,player.pos.z,c,20,3.2+i*0.4,1.1,4.2,2.2));
+    flyCurrency('coin',16,{x:innerWidth/2,y:innerHeight*0.4});
+    flyCurrency('gem',8,{x:innerWidth/2,y:innerHeight*0.46});
+  }else{
+    SE.defeat();screenShake(0.2);
+    const v=$('leakVignette');
+    if(v){v.classList.add('on');setTimeout(()=>v.classList.remove('on'),900);}
+  }
   $('goLobby').onclick=()=>{leaveBattle();};
   $('goStay').onclick=()=>{div.remove();};
 }
@@ -565,7 +838,7 @@ if(placeOkEl)placeOkEl.onclick=()=>{
   if(!placementValid(ghostPos.x,ghostPos.z)){toast('そこには配置できない');SE.error();return;}
   const unitId=S.placing,x=ghostPos.x,z=ghostPos.z;
   emitCb('placeUnit',{unitId:unitId,x:x,z:z}).then(res=>{
-    if(res&&res.ok!==false){SE.place();spawnRing(x,z,0x22d3ee,2.2,0.5);cancelPlacing();}
+    if(res&&res.ok!==false){SE.place();synergyToast(res);spawnRing(x,z,0x22d3ee,2.2,0.5);cancelPlacing();}
     else{toast((res&&res.error)||'配置に失敗');SE.error();}
   });
 };

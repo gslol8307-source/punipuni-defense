@@ -1,6 +1,6 @@
 'use strict';
 /* NEON DEFENSE profile/migration (Phase 0 split from server.js) */
-const { RARITIES, RARITY_HP, DUP_SHARDS, UNIT_ROWS, PLACE_LIMITS, UNITS, STARTERS, GACHA_RATES, GACHA, BOXES, STAGES, STAGE_MAP, ISLANDS, ISLAND_MAP, STORY_MAP, DIFFICULTIES, DIFF_MAP, LOGIN_BONUS_TABLE, SKINS, QUESTS, ACHS, BP_TIERS, MODES, MODE_MAP, TRAITS, TRAIT_MAP, EQUIP_SLOTS, EQUIP_SLOT_LABEL, EQUIP_DEFS, EQUIP_MAP, EQUIP_GACHA, EQUIP_DISMANTLE, EQUIP_MAX_LV, equipScaledStats, equipBonus, grantEquip, CODES, COLLECTION_REWARDS, BEGINNER, challengeMod, OLD_UNIT_MAP, unitStats, pickupNow, catalogPayload, SEASON_REWARDS, seasonInfo, ensureSeasonData, eventCalendar, TITLES, TITLE_MAP, LOGIN_MILESTONES, freeBoxState, randomWorldEvent, collectionInfo, jstTime } = require('./catalog');
+const { RARITIES, RARITY_HP, DUP_SHARDS, UNIT_ROWS, PLACE_LIMITS, UNITS, STARTERS, GACHA_RATES, GACHA, BOXES, STAGES, STAGE_MAP, ISLANDS, ISLAND_MAP, STORY_MAP, DIFFICULTIES, DIFF_MAP, LOGIN_BONUS_TABLE, SKINS, QUESTS, ACHS, BP_TIERS, MODES, MODE_MAP, TRAITS, TRAIT_MAP, EQUIP_SLOTS, EQUIP_SLOT_LABEL, EQUIP_DEFS, EQUIP_MAP, EQUIP_GACHA, EQUIP_DISMANTLE, EQUIP_MAX_LV, equipScaledStats, equipBonus, grantEquip, CODES, COLLECTION_REWARDS, BEGINNER, challengeMod, OLD_UNIT_MAP, unitStats, pickupNow, catalogPayload, SEASON_REWARDS, seasonInfo, ensureSeasonData, eventCalendar, TITLES, TITLE_MAP, LOGIN_MILESTONES, freeBoxState, randomWorldEvent, collectionInfo, jstTime, STORY_CHAPTERS, EVOLUTION, synergyForLoadout } = require('./catalog');
 const { FLAGS } = require('./infra');
 const clanWarLib = require('./clanwar');
 const arenaLib = require('./arena');
@@ -404,6 +404,113 @@ function loginInfo(a, now) {
     milestones, nextMilestone: milestones.find(ms => !ms.claimed) || null,
     claimableMilestone: milestones.find(ms => ms.reached && !ms.claimed) || null };
 }
+/* ===== 品質仕上げ: 次目標（短時間達成感） =====
+ * 既存のクエスト/実績/称号/図鑑/シーズン/島/ストーリー/進化/天井から
+ * 「あと少し」を最大5件に絞って返す。新規システム・新規セーブ項目は作らない。
+ * クライアントは profile.nextGoals[]（label/progress/target/remaining/pct/
+ * rewardText/claimable/hint）と profile.loadoutSynergy を表示する。 */
+function rewardText(r) {
+  const parts = [];
+  if (r.coins) parts.push(r.coins + 'コイン');
+  if (r.gems) parts.push(r.gems + 'ジェム');
+  if (r.shards) parts.push('欠片' + r.shards);
+  if (r.xp) parts.push('XP' + r.xp);
+  return parts.join('・');
+}
+function nextGoals(a, now) {
+  now = now || Date.now();
+  const cand = [];
+  const push = (kind, id, label, progress, target, reward, claimable, hint) => {
+    if (!(target > 0)) return;
+    const prog = Math.max(0, Math.min(progress || 0, target));
+    cand.push({ kind, id, label, progress: prog, target,
+      remaining: Math.max(0, target - prog),
+      pct: Math.round(prog / target * 100),
+      rewardText: reward || '', claimable: !!claimable, hint: hint || '' });
+  };
+  for (const q of questList(a)) if (!q.claimed)
+    push('quest', q.id, q.name, q.progress, q.target, rewardText(q), q.progress >= q.target);
+  for (const q of achList(a)) if (!q.claimed)
+    push('achievement', q.id, q.name, q.progress, q.target, rewardText(q), q.earned);
+  for (const t of titleList(a)) if (!t.earned &&
+      !(TITLE_MAP[t.id] && TITLE_MAP[t.id].stat === 'arenaRating' && !((a.arena && a.arena.wins) || 0)))
+    push('title', t.id, '称号「' + t.name + '」', t.progress, t.target, '', false, t.desc);
+  for (const b of BEGINNER) if (!a.beginnerClaimed.includes(b.id)) {
+    const prog = statValue(a, b.stat);
+    push('beginner', b.id, '初心者ミッション: ' + b.name, prog, b.target, rewardText(b), prog >= b.target);
+  }
+  const col = collectionInfo(a);
+  if (col.nextReward)
+    push('collection', 'collection_' + col.nextReward.count,
+      '図鑑' + col.nextReward.count + '種コレクション報酬', col.owned, col.nextReward.count,
+      rewardText(col.nextReward), col.owned >= col.nextReward.count,
+      'あと' + Math.max(0, col.nextReward.count - col.owned) + '種で報酬');
+  const sData = ensureSeasonData(a, now);
+  const sNext = SEASON_REWARDS.find(r => sData.points < r.points);
+  const sClaimable = SEASON_REWARDS.find(r => sData.points >= r.points && !sData.claimed.includes(r.tier));
+  if (sClaimable)
+    push('season', 'season_' + sClaimable.tier, 'シーズン報酬 Tier' + sClaimable.tier + ' 受取可能',
+      sClaimable.points, sClaimable.points, rewardText(sClaimable), true);
+  else if (sNext)
+    push('season', 'season_' + sNext.tier, 'シーズン報酬 Tier' + sNext.tier,
+      sData.points, sNext.points, rewardText(sNext), false, 'あと' + (sNext.points - sData.points) + 'pt');
+  const bp = a.battlePass || { xp: 0, claimed: [] };
+  const bpClaimable = BP_TIERS.find(t => bp.xp >= t.needXp && !bp.claimed.includes(t.tier));
+  const bpNext = BP_TIERS.find(t => bp.xp < t.needXp);
+  if (bpClaimable)
+    push('battlePass', 'bp_' + bpClaimable.tier, 'バトルパス Tier' + bpClaimable.tier + ' 受取可能',
+      bpClaimable.needXp, bpClaimable.needXp, rewardText(bpClaimable), true);
+  else if (bpNext)
+    push('battlePass', 'bp_' + bpNext.tier, 'バトルパス Tier' + bpNext.tier,
+      bp.xp, bpNext.needXp, rewardText(bpNext), false, 'あとXP' + (bpNext.needXp - bp.xp));
+  const lv = levelFromXp(a.xp);
+  push('level', 'level_' + (lv + 1), 'Lv' + (lv + 1) + '到達',
+    a.xp - xpForLevel(lv), xpForLevel(lv + 1) - xpForLevel(lv), '', false,
+    'あとXP' + (xpForLevel(lv + 1) - a.xp));
+  const clearedIslands = (a.islandProgress && a.islandProgress.cleared) || [];
+  const nextIsland = ISLANDS.filter(i => !i.event && !clearedIslands.includes(i.id))
+    .sort((x, y) => x.no - y.no)[0];
+  if (nextIsland) {
+    const best = (a.islandProgress.bestWave || {})[nextIsland.id] || 0;
+    push('island', nextIsland.id, nextIsland.name + ' 制圧（Wave10）', best, 10, '', false,
+      best > 0 ? '最高Wave' + best + '、あと' + (10 - best) + 'Wave' : nextIsland.desc);
+  }
+  const clearedStory = (a.storyProgress && a.storyProgress.cleared) || [];
+  const nextStory = STORY_CHAPTERS.find(c => !clearedStory.includes(c.id));
+  if (nextStory)
+    push('story', nextStory.id, nextStory.title + ' クリア', 0, 1, rewardText(nextStory.reward), false);
+  /* 進化: Lv10到達済みで欠片待ち、またはLv8以上の育成中ユニットを1件だけ */
+  let evoCand = null;
+  for (const [unitId, u] of Object.entries(a.units || {})) {
+    if (!UNITS[unitId] || (u.evo || 0) >= EVOLUTION.maxEvo) continue;
+    if (u.lv >= EVOLUTION.requiredLv) {
+      const cost = EVOLUTION.costs[u.evo || 0];
+      const c = { unitId, progress: Math.min(a.shards || 0, cost), target: cost,
+        claimable: (a.shards || 0) >= cost,
+        label: UNITS[unitId].name + ' ' + EVOLUTION.names[(u.evo || 0) + 1] + 'へ進化',
+        hint: (a.shards || 0) >= cost ? '今すぐ進化できる' : '欠片あと' + (cost - (a.shards || 0)) };
+      if (!evoCand || c.claimable || c.progress / c.target > evoCand.progress / evoCand.target) evoCand = c;
+    } else if (u.lv >= 8 && !evoCand) {
+      evoCand = { unitId, progress: u.lv, target: EVOLUTION.requiredLv, claimable: false,
+        label: UNITS[unitId].name + ' Lv10で進化解放', hint: 'あと' + (EVOLUTION.requiredLv - u.lv) + 'Lv' };
+    }
+  }
+  if (evoCand) push('evolution', 'evo_' + evoCand.unitId, evoCand.label,
+    evoCand.progress, evoCand.target, '', evoCand.claimable, evoCand.hint);
+  if ((a.pity || 0) > 0)
+    push('gacha', 'pity', 'ガチャ天井（Legend以上確定）', a.pity, GACHA.pityAt, '', false,
+      'あと' + Math.max(1, GACHA.pityAt - a.pity) + '回で確定');
+  const near = cand.filter(c => c.claimable || c.pct >= 40 || c.remaining <= 1);
+  near.sort((x, y) => (y.claimable - x.claimable) || (y.pct - x.pct) || (x.remaining - y.remaining));
+  const out = [], perKind = {};
+  for (const c of near) {
+    if (out.length >= 5) break;
+    if ((perKind[c.kind] || 0) >= 2) continue;
+    perKind[c.kind] = (perKind[c.kind] || 0) + 1;
+    out.push(c);
+  }
+  return out;
+}
 function isAdminData(a) { return !!(a && !a.isGuest && a.id && String(a.id).toLowerCase() === ADMIN_ID); }
 function publicProfile(a, now) {
   ensureData(a, a.id);
@@ -434,6 +541,7 @@ function publicProfile(a, now) {
       msLeft: Math.max(0, (a.afkLast || now) + 10 * 60000 - now),
       coins: Math.min(Math.max(0, afkMins), 720) * 2,
       gems: Math.floor(Math.min(Math.max(0, afkMins), 720) / 120) },
+    nextGoals: nextGoals(a, now), loadoutSynergy: synergyForLoadout(a.loadout),
     bestWave: a.bestWave, gamesPlayed: a.gamesPlayed, totalKills: a.totalKills,
     totalWavesCleared: a.totalWavesCleared, totalGacha: a.totalGacha, pity: a.pity,
     units: a.units, loadout: [...a.loadout],
@@ -477,4 +585,4 @@ function publicProfile(a, now) {
         cooldownLeftMs:Math.max(0,(mg.lastFinishAt||0)+cfg.cooldownMs-now) }; })(),
   };
 }
-module.exports = { CURRENT_SCHEMA_VERSION, migrateProfile, todayJST, weekKeyJST, levelFromXp, xpForLevel, titleFor, titleEarned, titleList, loginInfo, ensureData, freshData, statValue, questClaimed, questList, achList, isAdminData, publicProfile };
+module.exports = { CURRENT_SCHEMA_VERSION, migrateProfile, todayJST, weekKeyJST, levelFromXp, xpForLevel, titleFor, titleEarned, titleList, loginInfo, ensureData, freshData, statValue, questClaimed, questList, achList, isAdminData, publicProfile, nextGoals };

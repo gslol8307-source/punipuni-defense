@@ -717,4 +717,99 @@ ok('stage11-14 migration v9->v10 + op events + flags + youtube link', () => {
   assert.ok(cat.furniture.length >= 10 && cat.pets.length >= 5 && cat.minigames.length === 3);
 });
 
+
+ok('quality: role labels/strength/weakness/combo for every unit', () => {
+  for (const u of Object.values(catalog.UNITS)) {
+    assert.ok(u.roleLabel && u.roleLabel.includes(catalog.ROLE_META[u.role].label), u.id);
+    assert.ok(u.strength && u.weakness && u.comboHint, u.id);
+    assert.ok(Array.isArray(u.recommendedWith) && u.recommendedWith.length >= 1, u.id);
+    for (const id of u.recommendedWith) assert.ok(catalog.UNITS[id], u.id + '->' + id);
+    if (u.atk > 0) assert.ok(u.dps > 0 && u.costEfficiency > 0, u.id);
+    if (u.farm > 0) assert.ok(u.farmPaybackWaves > 0, u.id);
+  }
+  const cat = catalog.catalogPayload();
+  assert.ok(cat.roleMeta.single && cat.synergies.length >= 5 && cat.upgradeMilestones.length === 4);
+});
+
+ok('quality: synergy rewards role mixing, capped at +12%', () => {
+  const mono = catalog.computeSynergy([{ id: 1, role: 'aoe' }, { id: 2, role: 'aoe' }]);
+  assert.deepStrictEqual(mono.active, []);
+  assert.strictEqual(mono.atkMulByRole.aoe, 1);
+  const mix = catalog.computeSynergy([
+    { id: 1, role: 'single', chain: 3 }, { id: 2, role: 'aoe' },
+    { id: 3, role: 'slow' }, { id: 4, role: 'farm', farmAura: true, x: 0, z: 0 },
+    { id: 5, role: 'aoe', x: 5, z: 0 }, { id: 6, role: 'single', x: 30, z: 0 }]);
+  for (const id of ['frost_blast', 'pin_snipe', 'chain_storm', 'trinity', 'economy', 'farm_aura'])
+    assert.ok(mix.active.includes(id), id);
+  assert.strictEqual(mix.atkMulByRole.aoe, 1.12);
+  assert.strictEqual(mix.atkMulByRole.single, 1.10);
+  assert.strictEqual(mix.farmMul, 1.10);
+  assert.strictEqual(mix.chainBonus, 1);
+  for (const mul of Object.values(mix.mulByTowerId)) assert.ok(mul <= catalog.SYNERGY_ATK_CAP);
+  assert.strictEqual(mix.mulByTowerId[5], 1.12); // aura included but capped
+  assert.strictEqual(mix.mulByTowerId[6], 1.10); // out of aura radius
+  const load = catalog.synergyForLoadout(['vector', 'blast']);
+  assert.deepStrictEqual(load.active, []);
+  assert.ok(load.missing.some(m => m.id === 'frost_blast' && m.missing === '減速支援'));
+  const starters = catalog.synergyForLoadout(catalog.STARTERS);
+  assert.ok(starters.active.some(s => s.id === 'trinity'));
+});
+
+ok('quality: qualitative upgrade/evolution changes attack method', () => {
+  const U = catalog.UNITS, q = catalog.towerQualitative;
+  assert.deepStrictEqual(q(U.vector, 1, 0).labels, []);
+  assert.strictEqual(q(U.vector, 3, 0).multiShot, 1);
+  assert.strictEqual(q(U.vector, 5, 0).multiShot, 2);
+  assert.strictEqual(q(U.vector, 1, 2).multiShot, 1); // evoII grants multi-shot
+  assert.strictEqual(q(U.vector, 1, 3).multiShotFactor, 0.65);
+  assert.strictEqual(q(U.voltina, 1, 0).chain, 3);
+  assert.strictEqual(q(U.voltina, 5, 3).chain, 5); // capped
+  assert.ok(q(U.blast, 3, 0).aoe > U.blast.aoe);
+  assert.deepStrictEqual(q(U.blast, 5, 0).aoeDecay, [1, 0.75, 0.55]);
+  assert.strictEqual(q(U.frosty, 3, 0).aoe, 2.5); // single slow becomes area slow
+  assert.ok(q(U.frosty, 5, 0).slow < U.frosty.slow);
+  assert.ok(q(U.cryo, 1, 2).slowDur > U.cryo.slowDur);
+  assert.strictEqual(q(U.pico, 3, 0).farmAura, true);
+  assert.strictEqual(q(U.pico, 1, 3).farmAura, true);
+  assert.ok(q(U.pico, 5, 2).farmMul > 1.4);
+  for (const u of Object.values(U)) {
+    const full = q(u, 5, 3);
+    assert.ok(full.chain <= 5 && full.multiShot <= 2, u.id);
+    if (full.slow) assert.ok(full.slow >= 0.28, u.id);
+  }
+});
+
+ok('quality: balance outliers trimmed, weak starters lifted', () => {
+  const U = catalog.UNITS;
+  // single-target cost efficiency of the former outliers
+  assert.ok(U.voltina.costEfficiency <= 0.18, 'voltina ' + U.voltina.costEfficiency);
+  assert.ok(U.frostqueen.costEfficiency <= 0.20, 'frostqueen ' + U.frostqueen.costEfficiency);
+  assert.ok(U.spark.costEfficiency <= 0.21);
+  // weak early units lifted but still below mid-tier efficiency
+  assert.ok(U.frosty.atk >= 14 && U.snipe_jr.atk >= 22 && U.cryo.atk >= 42);
+  // starters still fit the 500 starting money exactly
+  const starterCost = catalog.STARTERS.reduce((s, id) => s + U[id].cost, 0);
+  assert.ok(starterCost <= 500, 'starterCost ' + starterCost);
+});
+
+ok('quality: nextGoals surfaces near/claimable goals, save untouched', () => {
+  const a = profile.freshData('goal_tester', 'Goal', false);
+  const before = JSON.stringify({ coins: a.coins, units: a.units, schemaVersion: a.schemaVersion });
+  const goals = profile.nextGoals(a);
+  assert.ok(goals.length >= 1 && goals.length <= 5);
+  for (const g of goals) {
+    assert.ok(g.label && g.target > 0 && g.remaining >= 0 && g.pct >= 0 && g.pct <= 100);
+    assert.ok(!g.label.includes('アリーナ'), 'fresh arena title must not dominate');
+  }
+  assert.strictEqual(JSON.stringify({ coins: a.coins, units: a.units, schemaVersion: a.schemaVersion }), before);
+  a.units.vector.lv = 10; a.shards = 999; a.pity = 49;
+  a.islandProgress.bestWave.neon_meadow = 9; a.bestWave = 9;
+  const goals2 = profile.nextGoals(a);
+  assert.ok(goals2.some(g => g.claimable), 'claimable first: ' + JSON.stringify(goals2));
+  assert.strictEqual(goals2[0].claimable, true);
+  const pub = profile.publicProfile(a);
+  assert.ok(Array.isArray(pub.nextGoals) && pub.loadoutSynergy.active.length >= 1);
+  assert.strictEqual(pub.schemaVersion, 10);
+});
+
 console.log(`\n${pass} tests PASS`);

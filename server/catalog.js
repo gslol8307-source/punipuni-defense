@@ -27,36 +27,36 @@ const UNIT_ROWS = [
   ['vector','ヴェクター','common','single',10,100,12,0.8,'#42a5f5',1,'バランス型の単体攻撃',{}],
   ['bolt','ボルト','common','single',12,120,11,0.7,'#ffee58',1,'速射の電撃ボルト',{}],
   ['pico','ピコ','common','farm',0,150,10,1,'#aed581',0.9,'Wave開始時にコイン+15',{farm:15}],
-  ['snipe_jr','スナイプJr','common','single',18,180,20,1.4,'#90a4ae',1,'射程の長い狙撃',{}],
-  ['guard','ガード','common','single',15,100,10,1,'#78909c',1.2,'HPの高い守護者',{hp:450}],
+  ['snipe_jr','スナイプJr','common','single',22,180,20,1.4,'#90a4ae',1,'射程の長い狙撃',{}],
+  ['guard','ガード','common','single',13,100,10,1,'#78909c',1.2,'HPの高い守護者',{hp:450}],
   ['stinger','スティンガー','uncommon','single',25,250,12,0.8,'#ffb300',1,'鋭い一撃を叩き込む',{}],
   ['blast','ブラスト','uncommon','aoe',18,200,12,1.1,'#ab47bc',1,'範囲爆撃で群れを薙ぐ',{aoe:4.5}],
-  ['frosty','フロスティ','uncommon','slow',10,180,13,1,'#4dd0e1',1,'敵を冷やして減速させる',{slow:0.65,slowDur:1.2}],
+  ['frosty','フロスティ','uncommon','slow',14,180,13,1,'#4dd0e1',1,'敵を冷やして減速させる',{slow:0.65,slowDur:1.2}],
   ['coinbot','コインボット','uncommon','farm',0,300,10,1,'#ffd54f',1,'Wave開始時にコイン+30',{farm:30}],
-  ['ranger','レンジャー','uncommon','single',30,300,16,1,'#66bb6a',1,'中距離の安定火力',{}],
+  ['ranger','レンジャー','uncommon','single',34,300,16,1,'#66bb6a',1,'中距離の安定火力',{}],
   ['phantom','ファントム','rare','single',55,500,13,0.7,'#00e5ff',1,'影から放つ高速連射',{}],
   ['nova','ノヴァ','rare','aoe',40,450,13,1.1,'#ff40a0',1,'超新星ブラスト',{aoe:5.5}],
-  ['cryo','クライオ','rare','slow',35,400,15,1.1,'#26c6da',1,'凍結減速の高火力砲',{slow:0.55,slowDur:1.4}],
+  ['cryo','クライオ','rare','slow',42,400,15,1.1,'#26c6da',1,'凍結減速の高火力砲',{slow:0.55,slowDur:1.4}],
   ['quake','クエイク','epic','aoe',90,800,13,1.3,'#ef5350',1.1,'大地を揺らす広範囲砲撃',{aoe:6}],
   ['blizzard','ブリザード','epic','slow',70,700,16,1.1,'#80deea',1,'吹雪で敵群を鈍らせる',{aoe:4,slow:0.5,slowDur:1.6}],
   ['vault','ヴォールト','epic','farm',0,600,10,1,'#ffca28',1.1,'Wave開始時にコイン+70',{farm:70}],
-  ['railgun_ace','レールガン・エース','legend','single',180,1200,18,1.2,'#ffd600',1,'超高速レールガンの一撃',{}],
+  ['railgun_ace','レールガン・エース','legend','single',200,1200,18,1.2,'#ffd600',1,'超高速レールガンの一撃',{}],
   ['galaxia','ギャラクシア','legend','aoe',140,1100,15,1.2,'#aa00ff',1.1,'銀河級の衝撃波',{aoe:7}],
-  ['arctica','アークティカ','legend','slow',120,1000,17,1.1,'#7c4dff',1,'絶対零度の範囲凍結',{aoe:4.5,slow:0.4,slowDur:1.8}],
+  ['arctica','アークティカ','legend','slow',110,1000,17,1.1,'#7c4dff',1,'絶対零度の範囲凍結',{aoe:4.5,slow:0.4,slowDur:1.8}],
   ['zero_kaiser','ゼロ・カイザー','mythic','single',350,2200,16,0.9,'#ff1744',1.1,'皇帝の連射で戦場を制圧',{}],
   ['void_reaper','ヴォイドリーパー','mythic','single',380,2400,14,1,'#651fff',1.1,'虚空の大鎌で刈り取る',{}],
   ['tempest','テンペスト','mythic','aoe',280,2100,15,1.2,'#00bfa5',1.1,'嵐の渦で敵群を粉砕',{aoe:6.5}],
-  ['glacier','グレイシャー','mythic','slow',260,2000,17,1.2,'#40c4ff',1.2,'氷河の冷気で凍てつかせる',{aoe:5,slow:0.35,slowDur:2}],
+  ['glacier','グレイシャー','mythic','slow',240,2000,17,1.2,'#40c4ff',1.2,'氷河の冷気で凍てつかせる',{aoe:5,slow:0.35,slowDur:2}],
   ['midas','ミダス','mythic','farm',0,1200,10,1,'#ffc400',1.1,'Wave開始時にコイン+120',{farm:120}],
   ['seraph','セラフ','mythic','single',400,2500,17,1.1,'#fff59d',1,'聖なる光の裁き',{}],
   ['nebula','ネビュラ','mythic','aoe',320,2300,16,1.3,'#7e57c2',1.1,'星雲爆発の範囲攻撃',{aoe:7}],
   ['aegis_prime','イージス・プライム','godly','single',800,4000,18,1.2,'#1565ff',1.3,'神の盾と矛を併せ持つ',{hp:3000}],
   ['chronos','クロノス','godly','aoe',650,3800,18,1.4,'#283593',1.2,'時を歪め敵を鈍らせる',{aoe:7,slow:0.45,slowDur:2}],
-  ['voltina','ヴォルティーナ','exclusive','single',500,2500,16,1,'#ce93d8',1,'雷を纏う少女。電撃が3体へ連鎖',{chain:3,featured:true,girl:true}],
+  ['voltina','ヴォルティーナ','exclusive','single',440,2500,16,1,'#ce93d8',1,'雷を纏う少女。電撃が3体へ連鎖',{chain:3,featured:true,girl:true}],
   ['juggerbolt','ジャガーボルト','exclusive','aoe',300,2000,13,1.4,'#ba68c8',1.8,'巨大な雷撃要塞',{aoe:6,hp:3000}],
-  ['spark','スパーク','exclusive','single',40,300,12,0.6,'#ea80fc',0.9,'小柄な電撃ユニット',{}],
+  ['spark','スパーク','exclusive','single',36,300,12,0.6,'#ea80fc',0.9,'小柄な電撃ユニット',{}],
   ['amp','アンプ','exclusive','farm',0,350,10,1,'#f48fb1',1,'Wave開始時にコイン+35',{farm:35}],
-  ['frostqueen','フロストクイーン','christmas','aoe',700,3500,18,1.3,'#e53935',1.1,'氷雪の女王。範囲凍結の最強格',{aoe:7,slow:0.35,slowDur:2.2,featured:true,girl:true}],
+  ['frostqueen','フロストクイーン','christmas','aoe',640,3500,18,1.3,'#e53935',1.1,'氷雪の女王。範囲凍結の最強格',{aoe:7,slow:0.35,slowDur:2.2,featured:true,girl:true}],
   ['noelle','ノエル','christmas','single',420,2000,16,1,'#43a047',1,'聖夜の少女の祝福射撃',{girl:true}],
   ['santa_titan','サンタ・タイタン','christmas','aoe',260,1800,14,1.4,'#c62828',1.8,'巨大サンタのプレゼント爆撃',{aoe:6.5,hp:2400}],
   ['ginger','ジンジャー','christmas','farm',0,400,10,1,'#a1887f',0.9,'Wave開始時にコイン+40',{farm:40}],
@@ -95,6 +95,75 @@ const UNIT_LINES={
   quake:'大地よ、揺れろ！ 群れごと薙ぎ払う。',
 };
 for (const [id,line] of Object.entries(UNIT_LINES)) if (UNITS[id]) UNITS[id].line=line;
+/* ===== 品質仕上げ: 役割・個性の明示（表示用データ追加のみ、既存role/数値の意味は不変） =====
+ * クライアントは units[id].roleLabel / strength / weakness / comboHint / recommendedWith を表示する。
+ * dps は単体相手の基礎値（AoE/連鎖は相手の数で増える）。costEfficiency=dps/cost。 */
+const ROLE_META = {
+  single: { id: 'single', label: '単体火力', desc: '1体を集中して削る。ボス・硬い敵に強い', color: '#42a5f5' },
+  aoe:    { id: 'aoe',    label: '範囲火力', desc: '群れをまとめて薙ぐ。単体相手は効率が落ちる', color: '#ab47bc' },
+  slow:   { id: 'slow',   label: '減速支援', desc: '敵を遅くして味方の攻撃時間を稼ぐ', color: '#26c6da' },
+  farm:   { id: 'farm',   label: '経済支援', desc: 'Wave開始時に収入。序盤に置くほど回収できる', color: '#ffd54f' },
+};
+/* [強み, 弱み, おすすめ組み合わせ説明, おすすめ相手ユニットID] */
+const UNIT_ROLE_NOTES = {
+  vector: ['安くて万能。序盤の主力', '群れ処理は苦手', '減速で足止めして撃ち続ける', ['frosty', 'blast']],
+  bolt: ['速射で小型敵を次々処理', '硬い敵には火力不足', '範囲で削ってから仕留める', ['blast', 'frosty']],
+  pico: ['最安の収入源。序盤投資向き', '攻撃できない', '火力2体とセットで置く', ['vector', 'blast']],
+  snipe_jr: ['射程20で安全圏から狙撃', '連射が遅く群れに弱い', '減速した敵を遠距離で落とす', ['frosty', 'blast']],
+  guard: ['安くて頑丈な前衛', '射程が短く火力は控えめ', 'カーブ内側で範囲と重ねる', ['blast', 'frosty']],
+  stinger: ['単体への一撃が重い', '群れには手数が足りない', '範囲で群れを薄くしてから刺す', ['blast', 'cryo']],
+  blast: ['安い範囲で群れを薙ぐ', 'ボス単体には効率が悪い', '減速で群れを固めて爆撃', ['frosty', 'vector']],
+  frosty: ['序盤から使える減速の要', '火力はほぼ無い', '範囲・単体の前に置いて時間を稼ぐ', ['blast', 'vector']],
+  coinbot: ['安定した中盤の収入', '攻撃できない', '減速と火力が揃ってから追加', ['frosty', 'nova']],
+  ranger: ['射程16の中距離安定火力', '爆発力はない', '減速ゾーンを長く撃ち続ける', ['cryo', 'blast']],
+  phantom: ['高速連射の単体キラー', '射程は普通で群れに弱い', '減速で射程内に留める', ['cryo', 'nova']],
+  nova: ['広い範囲で群れを消す', '連射が遅い', '減速で固めた群れに当てる', ['cryo', 'phantom']],
+  cryo: ['強い減速とそこそこの火力', '範囲減速ではない（強化で変化）', '範囲火力の手前に置く', ['nova', 'phantom']],
+  quake: ['広範囲の高火力砲撃', '設置コストと連射が重い', 'ブリザードで鈍らせてから砲撃', ['blizzard', 'railgun_ace']],
+  blizzard: ['範囲減速で群れ全体を鈍らせる', '単体火力は控えめ', '範囲火力と重ねて凍結爆撃', ['quake', 'galaxia']],
+  vault: ['中盤以降の大きな収入', '初期投資が重い', '防衛が安定してから置く', ['blizzard', 'quake']],
+  railgun_ace: ['射程18・単体に超火力', '群れ処理はできない', '減速したボスを狙撃し続ける', ['arctica', 'galaxia']],
+  galaxia: ['最大級の範囲で群れを粉砕', 'ボス単体には過剰', '範囲減速と重ねる', ['arctica', 'railgun_ace']],
+  arctica: ['範囲凍結の要。減速が強い', '火力は範囲勢に劣る', '範囲・単体両方の相棒', ['galaxia', 'railgun_ace']],
+  zero_kaiser: ['連射の単体最高峰', '群れは範囲に任せる必要がある', '氷河で止めて連射を浴びせる', ['glacier', 'tempest']],
+  void_reaper: ['単体への一撃が最重級', '射程14と短め', '減速ゾーンの出口で刈り取る', ['glacier', 'nebula']],
+  tempest: ['範囲火力の上位。群れを粉砕', '単体ボスには効率低下', '範囲減速で固めて渦に巻く', ['glacier', 'zero_kaiser']],
+  glacier: ['最強級の範囲減速', '火力は支援寄り', '単体・範囲の前に置く要', ['zero_kaiser', 'tempest']],
+  midas: ['最大級の収入源', '投資回収に時間がかかる', '長期戦・高難易度で真価', ['glacier', 'seraph']],
+  seraph: ['射程17の安定した高火力', '群れ処理は範囲任せ', '減速と組み合わせて撃ち続ける', ['glacier', 'nebula']],
+  nebula: ['広範囲・高火力の星雲爆発', '連射が遅い', '凍結で固めた群れに当てる', ['glacier', 'seraph']],
+  aegis_prime: ['単体火力と耐久の頂点。1体制限', '設置コストが最大級', '減速で射程内に留める', ['chronos', 'glacier']],
+  chronos: ['範囲＋減速を1体で担う。1体制限', '連射が遅い', '単体火力の相棒に最適', ['aegis_prime', 'zero_kaiser']],
+  voltina: ['電撃が3体へ連鎖する万能型。1体制限', '単体ボスでは連鎖分が活きない', '減速で群れを固めると連鎖が増える', ['arctica', 'glacier']],
+  juggerbolt: ['頑丈な範囲要塞', '射程13・連射が遅い', 'カーブで減速と重ねる', ['blizzard', 'voltina']],
+  spark: ['安くて速射。序盤の群れ処理', '硬い敵には火力不足', '範囲で削って仕留める', ['blast', 'frosty']],
+  amp: ['手頃な収入源', '攻撃できない', '火力が揃った後に追加', ['spark', 'nova']],
+  frostqueen: ['範囲凍結の最強格。1体制限', '設置コストが非常に重い', '単体火力と組んでボスも群れも止める', ['zero_kaiser', 'voltina']],
+  noelle: ['安定した高火力の単体射撃', '群れ処理は範囲任せ', '減速ゾーンで撃ち続ける', ['snowball', 'santa_titan']],
+  santa_titan: ['頑丈な範囲爆撃', '連射が遅い', '雪玉の減速で固めて爆撃', ['snowball', 'noelle']],
+  ginger: ['イベント収入源', '攻撃できない', '防衛安定後に置く', ['snowball', 'noelle']],
+  snowball: ['安い減速。序盤の支援', '火力は控えめ', '範囲爆撃の手前に置く', ['santa_titan', 'noelle']],
+  santa_farm: ['限定ファーム。強化で収入が跳ねる', '強化コストが重い。最大3個', '長期戦で早めに置いて育てる', ['frostqueen', 'noelle']],
+};
+for (const u of Object.values(UNITS)) {
+  const note = UNIT_ROLE_NOTES[u.id] || ['', '', '', []];
+  const tags = [];
+  if (u.chain) tags.push('連鎖' + u.chain);
+  if (u.aoe && u.slow) tags.push('範囲減速');
+  else if (u.aoe) tags.push('半径' + u.aoe);
+  else if (u.slow) tags.push('速度' + Math.round(u.slow * 100) + '%');
+  if (u.range >= 17) tags.push('長射程');
+  if (u.rate <= 0.7 && u.atk > 0) tags.push('速射');
+  if (u.hp >= 1800) tags.push('高耐久');
+  if (u.placeLimit === 1) tags.push('1体制限');
+  u.roleLabel = ROLE_META[u.role].label + (tags.length ? '・' + tags[0] : '');
+  u.roleTags = tags;
+  u.strength = note[0]; u.weakness = note[1]; u.comboHint = note[2];
+  u.recommendedWith = note[3].filter(id => UNITS[id]);
+  u.dps = u.atk > 0 ? Math.round(u.atk / u.rate * 10) / 10 : 0;
+  u.costEfficiency = u.atk > 0 ? Math.round(u.dps / u.cost * 1000) / 1000 : 0;
+  u.farmPaybackWaves = u.farm > 0 ? Math.round(u.cost / u.farm * 10) / 10 : 0;
+}
 const STARTERS = ['vector', 'blast', 'frosty'];
 const GACHA_RATES = { godly: 0.1, mythic: 1, legend: 10, epic: 18, rare: 25, uncommon: 25.9, common: 20 };
 const GACHA = { cost: 100, tenCost: 900, rates: GACHA_RATES, pityAt: 50 };
@@ -418,6 +487,138 @@ function unitStats(def, lv, evo) {
   const mul = (1 + 0.12 * ((lv || 1) - 1)) * (1 + 0.35 * (evo || 0));
   return { atk: Math.round(def.atk * mul), hp: Math.round(def.hp * mul) };
 }
+/* ===== 品質仕上げ: 組み合わせシナジー（サーバー権威・上限付き） =====
+ * 設置済みタワー全体（協力時は全プレイヤー分）で判定する。単一ロール偏重では発動せず、
+ * 役割を混ぜる編成・配置が小さく得をする。攻撃ボーナス合計は1体あたり最大+12%。
+ * クライアントは catalog.synergies の定義と battleState.synergy（発動中ID配列）で表示する。 */
+const SYNERGY_ATK_CAP = 1.12;
+const SYNERGIES = [
+  { id: 'frost_blast', name: '凍結爆撃', needRoles: ['slow', 'aoe'], needLabel: '減速＋範囲',
+    desc: '減速と範囲が揃うと範囲火力+8%', bonusText: '範囲火力+8%' },
+  { id: 'pin_snipe', name: '足止め狙撃', needRoles: ['slow', 'single'], needLabel: '減速＋単体',
+    desc: '減速と単体が揃うと単体火力+6%', bonusText: '単体火力+6%' },
+  { id: 'chain_storm', name: '連鎖嵐', needRoles: ['slow'], needChain: true, needLabel: '減速＋連鎖',
+    desc: '減速と連鎖が揃うと連鎖対象+1（最大5体）', bonusText: '連鎖対象+1' },
+  { id: 'trinity', name: '三位一体', needRoles: ['single', 'aoe', 'slow'], needLabel: '単体＋範囲＋減速',
+    desc: '3つの戦闘ロールが揃うと全戦闘タワー火力+4%', bonusText: '全火力+4%' },
+  { id: 'economy', name: '経済支援', needRoles: ['farm'], needCombatRoles: 2, needLabel: '経済＋戦闘2ロール',
+    desc: '経済と戦闘2ロールが揃うとファーム収入+10%', bonusText: '収入+10%' },
+  { id: 'farm_aura', name: '支援オーラ', needRoles: ['farm'], needLabel: '経済Lv3以上（または進化III）',
+    desc: '育ったファームの半径11以内の味方火力+5%（重複なし）', bonusText: '周囲火力+5%' },
+];
+const SYNERGY_MAP = Object.fromEntries(SYNERGIES.map(s => [s.id, s]));
+/* towers: [{id?,unitId?,role,chain?,farm?,lv?,evo?,x?,z?,farmAura?}]
+ * 戻り値: {active:[id], atkMulByRole, farmMul, chainBonus, mulByTowerId}
+ * mulByTowerId は id がある場合のみ（オーラ込み・上限適用済み）。 */
+function computeSynergy(towers) {
+  const list = Array.isArray(towers) ? towers.filter(Boolean) : [];
+  const roles = new Set(list.map(t => t.role).filter(Boolean));
+  const hasChain = list.some(t => (t.chain || 0) > 0);
+  const combatRoles = ['single', 'aoe', 'slow'].filter(r => roles.has(r)).length;
+  const active = [];
+  const add = { single: 0, aoe: 0, slow: 0 };
+  let farmMul = 1, chainBonus = 0;
+  if (roles.has('slow') && roles.has('aoe')) { active.push('frost_blast'); add.aoe += 0.08; }
+  if (roles.has('slow') && roles.has('single')) { active.push('pin_snipe'); add.single += 0.06; }
+  if (roles.has('slow') && hasChain) { active.push('chain_storm'); chainBonus = 1; }
+  if (combatRoles === 3) { active.push('trinity'); add.single += 0.04; add.aoe += 0.04; add.slow += 0.04; }
+  if (roles.has('farm') && combatRoles >= 2) { active.push('economy'); farmMul = 1.10; }
+  const auraFarms = list.filter(t => t.role === 'farm' && t.farmAura && isFinite(t.x) && isFinite(t.z));
+  if (auraFarms.length) active.push('farm_aura');
+  const atkMulByRole = {};
+  for (const r of Object.keys(add)) atkMulByRole[r] = Math.min(SYNERGY_ATK_CAP, 1 + add[r]);
+  const mulByTowerId = {};
+  for (const t of list) {
+    if (t.id == null || t.role === 'farm' || !atkMulByRole[t.role]) continue;
+    let mul = atkMulByRole[t.role];
+    if (auraFarms.length && isFinite(t.x) && isFinite(t.z) &&
+        auraFarms.some(f => Math.hypot(f.x - t.x, f.z - t.z) <= 11)) mul += 0.05;
+    mulByTowerId[t.id] = Math.round(Math.min(SYNERGY_ATK_CAP, mul) * 1000) / 1000;
+  }
+  return { active, atkMulByRole, farmMul, chainBonus, mulByTowerId, cap: SYNERGY_ATK_CAP };
+}
+/* 編成（ユニットID配列）でのシナジー見込み。発動中と「あと1つで発動」を返す（表示用）。 */
+function synergyForLoadout(unitIds) {
+  const defs = (Array.isArray(unitIds) ? unitIds : []).map(id => UNITS[id]).filter(Boolean);
+  const cur = computeSynergy(defs.map(d => ({ role: d.role, chain: d.chain })));
+  const roles = new Set(defs.map(d => d.role));
+  const hasChain = defs.some(d => d.chain > 0);
+  const combatRoles = ['single', 'aoe', 'slow'].filter(r => roles.has(r)).length;
+  const missing = [];
+  for (const s of SYNERGIES) {
+    if (cur.active.includes(s.id) || s.id === 'farm_aura') continue;
+    const lackRoles = (s.needRoles || []).filter(r => !roles.has(r));
+    const lackChain = !!s.needChain && !hasChain;
+    const lackCombat = s.needCombatRoles ? Math.max(0, s.needCombatRoles - combatRoles) : 0;
+    if (lackRoles.length + (lackChain ? 1 : 0) + lackCombat === 1) {
+      const need = lackChain ? '連鎖ユニット'
+        : lackCombat ? '戦闘ロールをもう1種'
+        : ROLE_META[lackRoles[0]].label;
+      missing.push({ id: s.id, name: s.name, needLabel: s.needLabel, desc: s.desc,
+        bonusText: s.bonusText, missing: need, hint: 'あと「' + need + '」で発動' });
+    }
+  }
+  return { active: cur.active.map(id => ({ id, name: SYNERGY_MAP[id].name,
+      desc: SYNERGY_MAP[id].desc, bonusText: SYNERGY_MAP[id].bonusText })),
+    missing, atkMulByRole: cur.atkMulByRole, farmMul: cur.farmMul, chainBonus: cur.chainBonus };
+}
+
+/* ===== 品質仕上げ: 強化・進化で攻撃方法が変わる質的変化 =====
+ * バトル内強化 Lv3 / Lv5 と、メタ進化II / III で質的に変わる。セーブ形式は不変
+ * （既存の tower.lv と units[].evo から毎回導出するだけ）。
+ * クライアントは catalog.upgradeMilestones と battleState towers[].qualTier(0/1/2) で表示する。 */
+const UPGRADE_MILESTONES = [
+  { at: 'battleLv3', label: 'バトル強化 Lv3', desc: '単体は副砲撃、連鎖は対象+1、範囲は半径拡大、単体減速は範囲減速化、経済は支援オーラ解放' },
+  { at: 'battleLv5', label: 'バトル強化 Lv5', desc: '副砲撃2体・連鎖さらに+1、範囲減衰緩和、減速強化' },
+  { at: 'evo2', label: '進化II', desc: '役割特性が付く（副砲撃/連鎖+1/半径拡大/減速時間延長/収入増）' },
+  { at: 'evo3', label: '進化III', desc: '特性が完成する（連鎖さらに+1・範囲減衰緩和・減速強化・オーラ常時）' },
+];
+/* def + バトルLv + 進化段階 -> 実効パラメータと表示ラベル（純粋関数・サーバー権威） */
+function towerQualitative(def, battleLv, evo) {
+  const lv = Math.max(1, Math.floor(battleLv) || 1);
+  const ev = Math.max(0, Math.min(3, Math.floor(evo) || 0));
+  const q = { tier: lv >= 5 ? 2 : lv >= 3 ? 1 : 0,
+    multiShot: 0, multiShotFactor: 0.5,
+    chain: def.chain || 0, aoe: def.aoe || 0, aoeDecay: [1, 0.6, 0.4],
+    slow: def.slow || 0, slowDur: def.slowDur || 0,
+    farmMul: 1, farmAura: false, labels: [] };
+  const isChain = (def.chain || 0) > 0;
+  /* --- バトル内強化 --- */
+  if (lv >= 3) {
+    if (def.role === 'single' && isChain) { q.chain += 1; q.labels.push('連鎖対象+1'); }
+    else if (def.role === 'single') { q.multiShot = 1; q.labels.push('副砲撃（2体目へ50%）'); }
+    else if (def.role === 'aoe') { q.aoe = Math.round(q.aoe * 1.15 * 10) / 10; q.labels.push('爆発半径+15%'); }
+    else if (def.role === 'slow' && !def.aoe) { q.aoe = 2.5; q.labels.push('範囲減速化（半径2.5）'); }
+    else if (def.role === 'slow') { q.aoe = Math.round(q.aoe * 1.15 * 10) / 10; q.labels.push('凍結半径+15%'); }
+    else if (def.role === 'farm') { q.farmAura = true; q.labels.push('支援オーラ解放（周囲火力+5%）'); }
+  }
+  if (lv >= 5) {
+    if (def.role === 'single' && isChain) { q.chain += 1; q.labels.push('連鎖対象さらに+1'); }
+    else if (def.role === 'single') { q.multiShot = 2; q.labels.push('副砲撃2体へ'); }
+    else if (def.role === 'aoe') { q.aoeDecay = [1, 0.75, 0.55]; q.labels.push('範囲減衰緩和'); }
+    else if (def.role === 'slow') { q.slow = Math.max(0.28, Math.round(q.slow * 0.85 * 100) / 100); q.labels.push('減速強化'); }
+    else if (def.role === 'farm') { q.farmMul *= 1.25; q.labels.push('収入+25%'); }
+  }
+  /* --- メタ進化（所持データの evo から導出・セーブ互換） --- */
+  if (ev >= 2) {
+    if (def.role === 'single' && isChain) { q.chain += 1; q.labels.push('進化II: 連鎖対象+1'); }
+    else if (def.role === 'single') { q.multiShot = Math.max(q.multiShot, 1); q.multiShotFactor = Math.max(q.multiShotFactor, 0.5); q.labels.push('進化II: 副砲撃'); }
+    else if (def.role === 'aoe') { q.aoe = Math.round(q.aoe * 1.08 * 10) / 10; q.labels.push('進化II: 爆発半径+8%'); }
+    else if (def.role === 'slow') { q.slowDur = Math.round(q.slowDur * 1.25 * 100) / 100; q.labels.push('進化II: 減速時間+25%'); }
+    else if (def.role === 'farm') { q.farmMul *= 1.15; q.labels.push('進化II: 収入+15%'); }
+  }
+  if (ev >= 3) {
+    if (def.role === 'single' && isChain) { q.chain += 1; q.labels.push('進化III: 連鎖対象さらに+1'); }
+    else if (def.role === 'single') { q.multiShotFactor = 0.65; q.labels.push('進化III: 副砲撃65%'); }
+    else if (def.role === 'aoe') { q.aoeDecay = [1, 0.75, 0.55]; q.labels.push('進化III: 範囲減衰緩和'); }
+    else if (def.role === 'slow') { q.slow = Math.max(0.28, Math.round(q.slow * 0.9 * 100) / 100); q.labels.push('進化III: 減速強化'); }
+    else if (def.role === 'farm') { q.farmAura = true; q.labels.push('進化III: 支援オーラ常時'); }
+  }
+  q.chain = Math.min(5, q.chain);
+  q.multiShot = Math.min(2, q.multiShot);
+  q.farmMul = Math.round(q.farmMul * 1000) / 1000;
+  return q;
+}
 function pickupNow(now) {
   now = now || Date.now();
   const pool = Object.values(UNITS).filter(u => ['legend', 'mythic', 'godly'].includes(u.rarity));
@@ -702,8 +903,9 @@ function catalogPayload(now) {
     islandBosses: ISLAND_BOSSES, dungeon: DUNGEON,
     loginBonusTable: LOGIN_BONUS_TABLE, xmasActive: xmasActive(now), skins: SKINS, modes: MODES, traits: TRAITS, collectionRewards: COLLECTION_REWARDS, beginner: BEGINNER, challenge: challengeMod(),
     dupShards: DUP_SHARDS, equipment:{defs:EQUIP_DEFS,slots:EQUIP_SLOTS,slotLabels:EQUIP_SLOT_LABEL,gacha:EQUIP_GACHA,dismantle:EQUIP_DISMANTLE,maxLv:EQUIP_MAX_LV,sets:EQUIP_SETS}, evolution: EVOLUTION, traitReroll: TRAIT_REROLL, traitProbabilities: traitProbabilities(),
+    roleMeta: ROLE_META, synergies: SYNERGIES, synergyAtkCap: SYNERGY_ATK_CAP, upgradeMilestones: UPGRADE_MILESTONES,
     unitStatsFormula: 'atk=round(base*(1+0.12*(lv-1))*(1+0.35*evo)), hp=round(baseHp*(1+0.12*(lv-1))*(1+0.35*evo))',
   };
 }
 
-module.exports = { XMAS_ACTIVE, XMAS_ENV, xmasActive, SEASON_LEN_MS, SEASON_EPOCH, SEASON_REWARDS, seasonInfo, ensureSeasonData, addSeasonPoints, claimSeasonRewardData, EVENT_DEFS, EVENT_DEF_MAP, eventOccurrences, eventCalendar, eventEffects, TITLES, TITLE_MAP, LOGIN_MILESTONES, FREE_BOX, freeBoxState, claimFreeBoxData, WORLD_EVENT, worldEventSlot, randomWorldEvent, claimWorldEventData, collectionInfo, jstParts, jstTime, UNIT_LINES, ISLAND_BOSSES, ISLAND_BOSS_MAP, islandBoss, DUNGEON, rollDungeonChest, dungeonEventForWave, TRAIT_RANK, TRAIT_REROLL, traitProbabilities, EQUIP_SETS, EVOLUTION, RARITIES, RARITY_HP, DUP_SHARDS, UNIT_ROWS, PLACE_LIMITS, UNITS, STARTERS, GACHA_RATES, GACHA, BOXES, STAGES, STAGE_MAP, ISLANDS, ISLAND_MAP, STORY_CHAPTERS, STORY_MAP, prevIsland, islandUnlocked, islandUnlockText, DIFFICULTIES, DIFF_MAP, LOGIN_BONUS_TABLE, SKINS, QUESTS, ACHS, BP_TIERS, MODES, MODE_MAP, TRAITS, TRAIT_MAP, EQUIP_SLOTS, EQUIP_SLOT_LABEL, EQUIP_DEFS, EQUIP_MAP, EQUIP_GACHA, EQUIP_DISMANTLE, EQUIP_MAX_LV, equipScaledStats, equipBonus, grantEquip, CODES, COLLECTION_REWARDS, BEGINNER, challengeMod, OLD_UNIT_MAP, unitStats, pickupNow, catalogPayload };
+module.exports = { XMAS_ACTIVE, XMAS_ENV, xmasActive, SEASON_LEN_MS, SEASON_EPOCH, SEASON_REWARDS, seasonInfo, ensureSeasonData, addSeasonPoints, claimSeasonRewardData, EVENT_DEFS, EVENT_DEF_MAP, eventOccurrences, eventCalendar, eventEffects, TITLES, TITLE_MAP, LOGIN_MILESTONES, FREE_BOX, freeBoxState, claimFreeBoxData, WORLD_EVENT, worldEventSlot, randomWorldEvent, claimWorldEventData, collectionInfo, jstParts, jstTime, UNIT_LINES, ISLAND_BOSSES, ISLAND_BOSS_MAP, islandBoss, DUNGEON, rollDungeonChest, dungeonEventForWave, TRAIT_RANK, TRAIT_REROLL, traitProbabilities, EQUIP_SETS, EVOLUTION, RARITIES, RARITY_HP, DUP_SHARDS, UNIT_ROWS, PLACE_LIMITS, UNITS, STARTERS, GACHA_RATES, GACHA, BOXES, STAGES, STAGE_MAP, ISLANDS, ISLAND_MAP, STORY_CHAPTERS, STORY_MAP, prevIsland, islandUnlocked, islandUnlockText, DIFFICULTIES, DIFF_MAP, LOGIN_BONUS_TABLE, SKINS, QUESTS, ACHS, BP_TIERS, MODES, MODE_MAP, TRAITS, TRAIT_MAP, EQUIP_SLOTS, EQUIP_SLOT_LABEL, EQUIP_DEFS, EQUIP_MAP, EQUIP_GACHA, EQUIP_DISMANTLE, EQUIP_MAX_LV, equipScaledStats, equipBonus, grantEquip, CODES, COLLECTION_REWARDS, BEGINNER, challengeMod, OLD_UNIT_MAP, unitStats, pickupNow, catalogPayload, ROLE_META, UNIT_ROLE_NOTES, SYNERGIES, SYNERGY_MAP, SYNERGY_ATK_CAP, computeSynergy, synergyForLoadout, UPGRADE_MILESTONES, towerQualitative };
