@@ -1280,11 +1280,22 @@ body.battleMode #hubBtn{top:138px}
 .pfCross:before{left:50%;top:0;width:2px;height:100%;transform:translateX(-50%)}
 .pfCross:after{top:50%;left:0;height:2px;width:100%;transform:translateY(-50%)}
 .pfCross.hidden{display:none}
-.pfTouchBtns{position:absolute;right:16px;bottom:18px;display:flex;gap:10px;align-items:flex-end}
-.pfTouchBtn{width:82px;height:82px;border-radius:50%;border:2px solid var(--acc,#22d3ee);
+/* 商用FPS式: FIREは右下に大きく、他は右親指の弧に配置。
+   横一列だとFIREが中央に来て縦画面では画面外に出ていた */
+.pfTouchBtns{position:absolute;inset:0;pointer-events:none;z-index:7}
+.pfTouchBtn{position:absolute;pointer-events:auto;touch-action:none;user-select:none;
+  -webkit-user-select:none;-webkit-touch-callout:none;
+  width:82px;height:82px;border-radius:50%;border:2px solid var(--acc,#22d3ee);
   background:rgba(10,16,36,.55);color:#fff;font-weight:1000;letter-spacing:.06em}
 .pfTouchBtn.small{width:62px;height:62px;font-size:11px}
-.pfTouchBtn:active{background:color-mix(in srgb,var(--acc,#22d3ee) 45%,transparent)}
+.pfTouchBtn:active,.pfTouchBtn.on{background:color-mix(in srgb,var(--acc,#22d3ee) 45%,transparent)}
+#pfFireBtn{width:96px;height:96px;right:calc(18px + env(safe-area-inset-right));bottom:calc(84px + env(safe-area-inset-bottom));font-size:17px}
+#pfJumpBtn{right:128px;bottom:calc(28px + env(safe-area-inset-bottom))}
+#pfAdsBtn{right:140px;bottom:112px}
+#pfDashBtn{right:34px;bottom:196px;width:58px;height:58px}
+#pfSlideBtn{right:112px;bottom:190px;width:58px;height:58px}
+#pfReloadBtn{right:214px;bottom:36px;width:58px;height:58px;font-size:10px;letter-spacing:0}
+#pfWeaponBtn{right:218px;bottom:112px;width:58px;height:58px}
 .pfStick{position:fixed;width:110px;height:110px;border-radius:50%;z-index:46;pointer-events:none;
   border:2px solid rgba(103,232,249,.65);background:rgba(10,16,36,.35)}
 .pfStick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;
@@ -1316,7 +1327,14 @@ body.battleMode #hubBtn{top:138px}
   .hubAvatar{width:56px;height:56px}
   .hubName{font-size:19px}
   .hubCardArt{height:88px}
-  .pfTouchBtn{width:72px;height:72px}
+  /* 縦画面でも全ボタンが画面内に収まる縮小配置 */
+  #pfFireBtn{width:86px;height:86px;right:14px;bottom:calc(76px + env(safe-area-inset-bottom))}
+  #pfJumpBtn{width:58px;height:58px;right:108px;bottom:calc(22px + env(safe-area-inset-bottom))}
+  #pfAdsBtn{width:56px;height:56px;right:114px;bottom:96px}
+  #pfDashBtn{width:52px;height:52px;right:24px;bottom:176px}
+  #pfSlideBtn{width:52px;height:52px;right:92px;bottom:168px}
+  #pfReloadBtn{width:52px;height:52px;right:176px;bottom:28px}
+  #pfWeaponBtn{width:52px;height:52px;right:180px;bottom:96px}
 }
 body.reducedMotion .hubCard{transition:none}
 .pfTag.combo{color:#f9a8d4}

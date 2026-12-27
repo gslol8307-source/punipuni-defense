@@ -589,8 +589,8 @@ function pfVersusTitle(game){
        '<li>スマホ: 左半分スティック移動、右半分を触って照準＋射撃</li>'+
        '<li>武器: ブラスター（速射）/ スキャッター（散弾）/ レールガン（高威力）</li>'+
        '<li>倒されても3秒で復活。終了時の順位と撃破数で報酬</li>'
-      :'<li>PC: WASD移動、マウスで照準（画面クリックで照準固定）、左クリック射撃、右クリック長押しで照準（ADS）、Shiftダッシュ、Ctrl/Cスライディング、Rリロード、1〜4武器切替。感度はHUBの設定でPC/スマホ別・ADS倍率まで調整できます</li>'+
-       '<li>スマホ: 左スティック移動、右ドラッグ照準、FIRE射撃、照準/ダッシュ/スライドボタン</li>'+
+      :'<li>PC: WASD移動、Spaceジャンプ、マウスで照準（画面クリックで照準固定）、左クリック射撃、右クリック長押しで照準（ADS）、Shiftダッシュ、Ctrl/Cスライディング、Rリロード、1〜4武器切替。感度はHUBの設定でPC/スマホ別・ADS倍率まで調整できます</li>'+
+       '<li>スマホ: 左スティック移動、右ドラッグ照準、FIRE長押し射撃（押したままドラッグでも照準）、照準ボタンはタップでON/OFF、ジャンプ/ダッシュ/スライド/リロード/武器ボタン。横画面がおすすめ</li>'+
        '<li>武器: ライフル / SMG / スナイパー / ショットガン。頭に当てるとヘッドショットで大ダメージ、連続キルでコンボ表示</li>'+
        '<li>チーム対戦は味方を撃ってもダメージなし。倒されても3秒で復活</li>')+
     '</ul></div>'+
@@ -648,18 +648,18 @@ function pfVersusStage(game){
     '<div class="pfHurt" id="pfHurt"></div>'+
     '<div class="pfTouchBtns">'+
       '<button class="pfTouchBtn" id="pfFireBtn">FIRE</button>'+
-      (isArena?'':'<button class="pfTouchBtn small" id="pfAdsBtn">照準</button><button class="pfTouchBtn small" id="pfDashBtn">ダッシュ</button><button class="pfTouchBtn small" id="pfSlideBtn">スライド</button><button class="pfTouchBtn small" id="pfReloadBtn">RELOAD</button>')+
+      (isArena?'':'<button class="pfTouchBtn small" id="pfJumpBtn">ジャンプ</button><button class="pfTouchBtn small" id="pfAdsBtn">照準</button><button class="pfTouchBtn small" id="pfDashBtn">ダッシュ</button><button class="pfTouchBtn small" id="pfSlideBtn">スライド</button><button class="pfTouchBtn small" id="pfReloadBtn">RELOAD</button>')+
       '<button class="pfTouchBtn small" id="pfWeaponBtn">武器</button>'+
     '</div>'+
     '<div class="pfStick hidden" id="pfStick"><i></i></div>'+
     '</div>');
   const cv=$('pfCanvas');
-  const inp=PF.input={mx:0,mz:0,aim:(PF.initialAim!=null?PF.initialAim:0),pitch:0,fire:false,weapon:0,ads:false,dash:false,slide:false};
+  const inp=PF.input={mx:0,mz:0,aim:(PF.initialAim!=null?PF.initialAim:0),pitch:0,fire:false,weapon:0,ads:false,dash:false,slide:false,jump:false};
   PF.keys={};
   const sendInput=()=>{
     if(!S.socket||!PF.room)return;
     S.socket.emit('pfInput',{mx:inp.mx,mz:inp.mz,aim:inp.aim,pitch:inp.pitch,
-      fire:inp.fire,weapon:inp.weapon,ads:!!inp.ads,dash:!!inp.dash,slide:!!inp.slide});
+      fire:inp.fire,weapon:inp.weapon,ads:!!inp.ads,dash:!!inp.dash,slide:!!inp.slide,jump:!!inp.jump});
   };
   if(PF.inputTimer)clearInterval(PF.inputTimer);
   PF.inputTimer=setInterval(sendInput,50); /* 20Hz */
@@ -670,12 +670,14 @@ function pfVersusStage(game){
     if(/^Digit[1-4]$/.test(e.code))inp.weapon=clamp(Number(e.code.slice(5))-1,0,3);
     if(!isArena&&(e.code==='ShiftLeft'||e.code==='ShiftRight'))inp.dash=true;
     if(!isArena&&(e.code==='ControlLeft'||e.code==='ControlRight'||e.code==='KeyC'))inp.slide=true;
+    if(!isArena&&e.code==='Space')inp.jump=true;
     if(e.code==='KeyR'&&S.socket)S.socket.emit('pfInput',{...inp,reload:true});
     if(['ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();
   };
   PF.keyUp=e=>{PF.keys[e.code]=false;
     if(e.code==='ShiftLeft'||e.code==='ShiftRight')inp.dash=false;
-    if(e.code==='ControlLeft'||e.code==='ControlRight'||e.code==='KeyC')inp.slide=false;};
+    if(e.code==='ControlLeft'||e.code==='ControlRight'||e.code==='KeyC')inp.slide=false;
+    if(e.code==='Space')inp.jump=false;};
   addEventListener('keydown',PF.keyDown);addEventListener('keyup',PF.keyUp);
   /* マウス */
   let mouseAim=null;
@@ -683,8 +685,9 @@ function pfVersusStage(game){
     const r=cv.getBoundingClientRect();
     if(isArena){mouseAim={x:e.clientX-r.left,y:e.clientY-r.top};}
     else if(document.pointerLockElement===cv){
-      const sens=0.0024*(S.settings.strikeMouseSens||1)*(inp.ads?(S.settings.strikeAdsSens==null?0.6:S.settings.strikeAdsSens):1);
-      inp.aim+=e.movementX*sens;
+      const sens=0.0022*(S.settings.strikeMouseSens||1)*(inp.ads?(S.settings.strikeAdsSens==null?0.6:S.settings.strikeAdsSens):1);
+      /* 前方=(sin,cos)ではaimを減らすと画面右を向く（増やすと左右反転していた） */
+      inp.aim-=e.movementX*sens;
       inp.pitch=clamp(inp.pitch-e.movementY*sens,-1.2,1.2);
     }
   });
@@ -708,7 +711,8 @@ function pfVersusStage(game){
         stickTouch={id:t.identifier,x:t.clientX,y:t.clientY};
         stick.classList.remove('hidden');
         stick.style.left=(t.clientX-55)+'px';stick.style.top=(t.clientY-55)+'px';
-      }else if(!aimTouch){
+      }else if(!aimTouch&&t.clientX>=innerWidth*0.45){
+        /* 照準は右側で始まった指だけ。左側の2本目を照準にしない */
         aimTouch={id:t.identifier,x:t.clientX,y:t.clientY};
         lastAim={x:t.clientX,y:t.clientY};
         if(isArena)inp.fire=true;
@@ -719,16 +723,17 @@ function pfVersusStage(game){
   cv.addEventListener('touchmove',e=>{
     for(const t of e.changedTouches){
       if(stickTouch&&t.identifier===stickTouch.id){
-        let dx=(t.clientX-stickTouch.x)/45,dy=(t.clientY-stickTouch.y)/45;
+        let dx=(t.clientX-stickTouch.x)/50,dy=(t.clientY-stickTouch.y)/50;
         const len=Math.hypot(dx,dy);if(len>1){dx/=len;dy/=len;}
+        if(len<0.14){dx=0;dy=0;} /* デッドゾーン */
         PF.touchMove={mx:dx,mz:dy};
         stick.firstElementChild.style.transform='translate('+(dx*34)+'px,'+(dy*34)+'px)';
       }else if(aimTouch&&t.identifier===aimTouch.id){
         if(isArena){const r=cv.getBoundingClientRect();
           mouseAim={x:t.clientX-r.left,y:t.clientY-r.top};}
         else if(lastAim){
-          const sens=0.006*(S.settings.strikeTouchSens||1)*(inp.ads?(S.settings.strikeAdsSens==null?0.6:S.settings.strikeAdsSens):1);
-          inp.aim+=(t.clientX-lastAim.x)*sens;
+          const sens=0.0038*(S.settings.strikeTouchSens||1)*(inp.ads?(S.settings.strikeAdsSens==null?0.6:S.settings.strikeAdsSens):1);
+          inp.aim-=(t.clientX-lastAim.x)*sens;
           inp.pitch=clamp(inp.pitch-(t.clientY-lastAim.y)*sens,-1.2,1.2);
           lastAim={x:t.clientX,y:t.clientY};
         }
@@ -746,31 +751,67 @@ function pfVersusStage(game){
     }
   };
   cv.addEventListener('touchend',touchEnd);cv.addEventListener('touchcancel',touchEnd);
+  /* ボタンは長押しスクロール/ズーム/メニューを出さない */
+  document.querySelectorAll('.pfTouchBtn').forEach(b=>{
+    b.addEventListener('contextmenu',e=>e.preventDefault());
+  });
   const fireBtn=$('pfFireBtn');
-  fireBtn.addEventListener('touchstart',e=>{inp.fire=true;e.preventDefault();},{passive:false});
-  fireBtn.addEventListener('touchend',()=>{inp.fire=false;});
+  let fireTouch=null;
+  fireBtn.addEventListener('touchstart',e=>{
+    inp.fire=true;fireBtn.classList.add('on');
+    const t=e.changedTouches[0];
+    if(t)fireTouch={id:t.identifier,x:t.clientX,y:t.clientY};
+    e.preventDefault();
+  },{passive:false});
+  fireBtn.addEventListener('touchmove',e=>{
+    /* FIREを押したままドラッグしても照準できる（商用FPS式） */
+    if(isArena||!fireTouch)return;
+    for(const t of e.changedTouches){
+      if(t.identifier!==fireTouch.id)continue;
+      const sens=0.0038*(S.settings.strikeTouchSens||1)*(inp.ads?(S.settings.strikeAdsSens==null?0.6:S.settings.strikeAdsSens):1);
+      inp.aim-=(t.clientX-fireTouch.x)*sens;
+      inp.pitch=clamp(inp.pitch-(t.clientY-fireTouch.y)*sens,-1.2,1.2);
+      fireTouch.x=t.clientX;fireTouch.y=t.clientY;
+    }
+    e.preventDefault();
+  },{passive:false});
+  const fireEnd=e=>{inp.fire=false;fireTouch=null;fireBtn.classList.remove('on');if(e)e.preventDefault();};
+  fireBtn.addEventListener('touchend',fireEnd,{passive:false});
+  fireBtn.addEventListener('touchcancel',fireEnd,{passive:false});
   fireBtn.addEventListener('mousedown',()=>{inp.fire=true;});
   const adsBtn=$('pfAdsBtn');
   if(adsBtn){
-    adsBtn.addEventListener('touchstart',e=>{inp.ads=true;e.preventDefault();},{passive:false});
-    adsBtn.addEventListener('touchend',()=>{inp.ads=false;});
-    adsBtn.addEventListener('mousedown',()=>{inp.ads=true;});
-    adsBtn.addEventListener('mouseup',()=>{inp.ads=false;});
+    /* タッチはタップでON/OFF（長押しだと照準ドラッグと両立しない）、
+       マウスは長押し */
+    adsBtn.addEventListener('touchstart',e=>{
+      inp.ads=!inp.ads;adsBtn.classList.toggle('on',inp.ads);e.preventDefault();
+    },{passive:false});
+    adsBtn.addEventListener('mousedown',()=>{inp.ads=true;adsBtn.classList.add('on');});
+    adsBtn.addEventListener('mouseup',()=>{inp.ads=false;adsBtn.classList.remove('on');});
   }
-  [['pfDashBtn','dash'],['pfSlideBtn','slide']].forEach(([id,key])=>{
+  [['pfDashBtn','dash'],['pfSlideBtn','slide'],['pfJumpBtn','jump']].forEach(([id,key])=>{
     const b=$(id);if(!b)return;
-    b.addEventListener('touchstart',e=>{inp[key]=true;e.preventDefault();},{passive:false});
-    b.addEventListener('touchend',()=>{inp[key]=false;});
+    b.addEventListener('touchstart',e=>{inp[key]=true;b.classList.add('on');e.preventDefault();},{passive:false});
+    const end=e=>{inp[key]=false;b.classList.remove('on');if(e)e.preventDefault();};
+    b.addEventListener('touchend',end,{passive:false});
+    b.addEventListener('touchcancel',end,{passive:false});
     b.addEventListener('mousedown',()=>{inp[key]=true;});
     b.addEventListener('mouseup',()=>{inp[key]=false;});
+    b.addEventListener('mouseleave',()=>{inp[key]=false;});
   });
+  const doReload=()=>{if(S.socket)S.socket.emit('pfInput',{...inp,reload:true});SE.reload();};
   const reloadBtn=$('pfReloadBtn');
-  if(reloadBtn)reloadBtn.onclick=()=>{if(S.socket)S.socket.emit('pfInput',{...inp,reload:true});SE.reload();};
-  $('pfWeaponBtn').onclick=()=>{
+  if(reloadBtn){
+    reloadBtn.addEventListener('touchstart',e=>{doReload();e.preventDefault();},{passive:false});
+    reloadBtn.onclick=doReload;
+  }
+  const doWeapon=()=>{
     const n=(PF.room.weapons||[]).length||3;
     inp.weapon=(inp.weapon+1)%n;SE.tick();
     toast('武器: '+((PF.room.weapons[inp.weapon]||{}).name||''));
   };
+  $('pfWeaponBtn').addEventListener('touchstart',e=>{doWeapon();e.preventDefault();},{passive:false});
+  $('pfWeaponBtn').onclick=doWeapon;
   if(!isArena)$('pfCross').classList.remove('hidden');
   const loop=()=>{
     if(PF.game!==game||!PF.room)return;
@@ -811,7 +852,7 @@ function pfInterpPlayers(){
   return cur.players.map(p=>{
     const q=prevMap[p.sid];
     if(!q||p.sid===S.mySid)return p;
-    return {...p,x:q.x+(p.x-q.x)*t,z:q.z+(p.z-q.z)*t,
+    return {...p,x:q.x+(p.x-q.x)*t,z:q.z+(p.z-q.z)*t,y:(q.y||0)+((p.y||0)-(q.y||0))*t,
       yaw:q.yaw+(((p.yaw-q.yaw+Math.PI*3)%(Math.PI*2))-Math.PI)*t};
   });
 }
@@ -959,7 +1000,7 @@ function strikeDraw(cv){
     seen[p.sid]=true;
     const m=strikePlayerMesh(S3,p);
     m.visible=p.alive&&p.sid!==S.mySid;
-    m.position.set(p.x,0,p.z);
+    m.position.set(p.x,p.y||0,p.z);
     m.rotation.y=p.yaw;
   }
   for(const sid of Object.keys(S3.playerMeshes))
@@ -1000,7 +1041,7 @@ function strikeDraw(cv){
     S3.dashK=(S3.dashK||0)+(((me.dashing||performance.now()<(PF.dashFxUntil||0))?1:0)-(S3.dashK||0))*0.22;
     const moving=Math.abs(inp.mx)>0.1||Math.abs(inp.mz)>0.1;
     const bob=moving&&me.alive?Math.sin(nowMs/(me.dashing?95:150))*0.035*(me.dashing?1.7:1):0;
-    const eyeY=1.62-0.52*S3.slideK+bob;
+    const eyeY=1.62+(me.y||0)-0.52*S3.slideK+bob;
     S3.camera.position.set(me.x,eyeY,me.z);
     const recoil=(PF.recoil||0);
     const look=new THREE.Vector3(
@@ -1031,7 +1072,9 @@ function strikeDraw(cv){
     S3.viewGun.rotation.x=(PF.recoil||0)*0.09;
     if(S3.muzzle)S3.muzzle.visible=fxOn()&&(PF.muzzleUntil||0)>performance.now();
   const adsT=inp.ads?1:0;S3.adsK=(S3.adsK||0)+(adsT-(S3.adsK||0))*0.25;
-  S3.camera.fov=75-20*S3.adsK+9*(S3.dashK||0)+6*(S3.slideK||0);S3.camera.updateProjectionMatrix();
+  /* 縦画面は横視野が狭くなるので縦FOVを広げて補う */
+  const baseFov=S3.camera.aspect<0.8?96:S3.camera.aspect<1.2?84:75;
+  S3.camera.fov=baseFov-20*S3.adsK+9*(S3.dashK||0)+6*(S3.slideK||0);S3.camera.updateProjectionMatrix();
   const gunBob=(Math.abs(inp.mx)>0.1||Math.abs(inp.mz)>0.1)&&!inp.ads
     ?Math.sin(performance.now()/160)*0.012:0;
   S3.viewGun.position.x=0.2*(1-S3.adsK)+gunBob;

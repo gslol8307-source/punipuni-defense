@@ -165,7 +165,7 @@ function collideWalls(p, walls, hw, hh, radius) {
 }
 function makePlayer(sid, id, name, team, bot) {
   return { sid, id: id || '', name: String(name || 'プレイヤー').slice(0, 16), team: team || 0,
-    bot: !!bot, x: 0, z: 0, yaw: 0, pitch: 0, hp: 100, alive: true, respawnAt: 0,
+    bot: !!bot, x: 0, z: 0, y: 0, vy: 0, yaw: 0, pitch: 0, hp: 100, alive: true, respawnAt: 0,
     kills: 0, deaths: 0, weapon: 0, ammo: 0, reloadEnd: 0, lastShot: 0,
     input: { mx: 0, mz: 0, aim: 0, pitch: 0, fire: false }, lastInputAt: 0, joinedAt: Date.now() };
 }
@@ -178,6 +178,7 @@ function placeSpawn(room, p) {
   const pt = pts[(room.spawnSeq++) % pts.length];
   p.x = pt[0] + (Math.random() - 0.5) * 2;
   p.z = pt[1] + (Math.random() - 0.5) * 2;
+  p.y = 0; p.vy = 0;
   p.hp = 100; p.alive = true; p.invulnUntil = Date.now() + 2000; /* スポーン直後2秒無敵 */
   const w = (room.game === 'arena' ? ARENA_WEAPONS : STRIKE_WEAPONS)[p.weapon];
   if (w && w.mag) p.ammo = w.mag;
@@ -233,7 +234,7 @@ function setInput(room, sid, input, now) {
   if (len > 1) { mx /= len; mz /= len; }
   p.input = { mx, mz, aim: clamp(input.aim, -Math.PI * 4, Math.PI * 4),
     pitch: clamp(input.pitch, -1.2, 1.2), fire: !!input.fire, ads: !!input.ads,
-    dash: !!input.dash, slide: !!input.slide };
+    dash: !!input.dash, slide: !!input.slide, jump: !!input.jump };
   if (input.weapon != null) {
     const list = room.game === 'arena' ? ARENA_WEAPONS : STRIKE_WEAPONS;
     const w = clamp(Math.floor(input.weapon) || 0, 0, list.length - 1);
@@ -267,9 +268,17 @@ function botThink(room, p, dt, now) {
   foes.sort((a, b) => (Math.hypot(a.x - p.x, a.z - p.z)) - (Math.hypot(b.x - p.x, b.z - p.z)));
   const t = foes[0], dx = t.x - p.x, dz = t.z - p.z, dist = Math.hypot(dx, dz) || 1;
   const want = room.game === 'arena' ? 7 : 12;
-  const mx = dist > want ? dx / dist : dist < want - 3 ? -dx / dist : -dz / dist * 0.6;
-  const mz = dist > want ? dz / dist : dist < want - 3 ? -dz / dist : dx / dist * 0.6;
-  p.input = { mx, mz, aim: Math.atan2(dx, dz) + (Math.random() - 0.5) * 0.14,
+  let mx = dist > want ? dx / dist : dist < want - 3 ? -dx / dist : -dz / dist * 0.6;
+  let mz = dist > want ? dz / dist : dist < want - 3 ? -dz / dist : dx / dist * 0.6;
+  const aim = Math.atan2(dx, dz) + (Math.random() - 0.5) * 0.14;
+  if (room.game === 'strike') {
+    /* strike入力は視点基準（mx=右、mz=後ろ）なのでワールド移動を変換する。
+       前方=(sin,cos)、画面右=(-cos,sin)（Three.jsカメラで右がその向き） */
+    const fx = Math.sin(aim), fz = Math.cos(aim), rx = -Math.cos(aim), rz = Math.sin(aim);
+    const relMx = mx * rx + mz * rz, relMz = -(mx * fx + mz * fz);
+    mx = relMx; mz = relMz;
+  }
+  p.input = { mx, mz, aim,
     pitch: 0, fire: dist < (room.game === 'arena' ? 16 : 30) && Math.random() < 0.75 };
 }
 function tickArena(room, dt, now) {
@@ -329,9 +338,18 @@ function tickStrike(room, dt, now) {
     if (!p.alive) { if (now >= p.respawnAt) placeSpawn(room, p); continue; }
     if (p.bot) botThink(room, p, dt, now);
     p.yaw = p.input.aim; p.pitch = p.input.pitch;
-    /* movement relative to facing (W = forward) */
+    /* movement relative to facing (W = forward, D = screen right).
+       Forward=(sin,cos); with a Three.js camera looking along it, screen
+       right is (-cos,sin) — the old (cos,-sin) made D/stick-right move
+       left on screen. */
     const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
-    const fx = sin, fz = cos, rx = cos, rz = -sin;
+    const fx = sin, fz = cos, rx = -cos, rz = sin;
+    /* ジャンプ（サーバー権威の簡易重力） */
+    if (p.input.jump && (p.y || 0) <= 0) p.vy = 7.4;
+    if ((p.y || 0) > 0 || (p.vy || 0) > 0) {
+      p.y = (p.y || 0) + p.vy * dt; p.vy -= 21 * dt;
+      if (p.y <= 0) { p.y = 0; p.vy = 0; }
+    }
     /* ダッシュ(Shift): 0.35秒加速、クールダウン2.5秒 / スライディング(Ctrl・C): 前方へ0.6秒滑走 */
     const moving = Math.abs(p.input.mx) > 0.1 || Math.abs(p.input.mz) > 0.1;
     if (p.input.dash && moving && now >= (p.dashReadyAt || 0) && !p.input.ads) {
@@ -366,7 +384,7 @@ function tickStrike(room, dt, now) {
         const yaw = p.yaw + (Math.random() - 0.5) * 2 * spread;
         const pitch = p.pitch + (Math.random() - 0.5) * 2 * spread;
         const dx = Math.sin(yaw) * Math.cos(pitch), dy = Math.sin(pitch), dz = Math.cos(yaw) * Math.cos(pitch);
-        const ox = p.x, oy = 1.62, oz = p.z;
+        const ox = p.x, oy = 1.62 + (p.y || 0), oz = p.z;
         let bestDist = 80, bestTarget = null, bestPractice = null, bestHead = false;
         for (const b of map.boxes) bestDist = Math.min(bestDist, rayBox(ox, oy, oz, dx, dy, dz, b));
         for (const q of room.players.values()) {
@@ -377,9 +395,9 @@ function tickStrike(room, dt, now) {
           const t = cx * dx + cz * dz;
           if (t < 0 || t > bestDist) continue;
           const px = ox + dx * t, pz = oz + dz * t, py = oy + dy * t;
-          if (Math.hypot(px - q.x, pz - q.z) < 0.55 && py > 0 && py < 1.9) {
+          if (Math.hypot(px - q.x, pz - q.z) < 0.55 && py > (q.y || 0) && py < (q.y || 0) + 1.9) {
             bestDist = t; bestTarget = q; bestPractice = null;
-            bestHead = py > 1.45; /* ヘッドショット判定 */
+            bestHead = py > (q.y || 0) + 1.45; /* ヘッドショット判定 */
           }
         }
         for (const tg of room.targets) {
@@ -452,6 +470,7 @@ function snapshot(room, now) {
     players: [...room.players.values()].map(p => ({
       sid: p.sid, name: p.name, team: p.team, bot: p.bot,
       x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100,
+      y: Math.round((p.y || 0) * 100) / 100,
       yaw: Math.round(p.yaw * 1000) / 1000, pitch: Math.round(p.pitch * 1000) / 1000,
       hp: Math.max(0, Math.ceil(p.hp)), alive: p.alive, kills: p.kills, deaths: p.deaths,
       weapon: p.weapon, ammo: p.ammo, reloading: p.reloadEnd > now,

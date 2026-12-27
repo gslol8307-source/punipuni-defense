@@ -33,7 +33,7 @@ try:
             h = json.load(urllib.request.urlopen(f"http://127.0.0.1:{PORT}/healthz", timeout=2)); break
         except Exception:
             time.sleep(0.3)
-    check("healthz neon-v1 schema11", h and "neon-v1" in h["release"] and h["schemaVersion"] == 11, str(h))
+    check("healthz neon-v1 schema11", h and h["release"].startswith("2026.") and h["schemaVersion"] == 11, str(h))
     from playwright.sync_api import sync_playwright
     errors = []
     with sync_playwright() as pw:

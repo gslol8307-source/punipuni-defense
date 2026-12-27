@@ -84,6 +84,12 @@ function stickSet(dx,dy){
 function stickHide(){stickId=null;stickVec={x:0,y:0};stickSet(0,0);stickBase.classList.remove('on');}
 addEventListener('touchstart',e=>{
   if(S.mode==='login'||S.panel)return;
+  /* NEONプラットフォーム画面（HUB/RUN/ARENA/STRIKE）ではDEFENSE用
+     スティックを出さない（STRIKEのスティックと競合していた） */
+  const pfScr=document.getElementById('pfScr');
+  if(pfScr&&!pfScr.classList.contains('hidden'))return;
+  const hubScr=document.getElementById('hubScr');
+  if(hubScr&&!hubScr.classList.contains('hidden'))return;
   for(const t of e.changedTouches){
     if(stickId===null&&t.clientX<innerWidth*0.45&&t.clientY>70){
       stickId=t.identifier;stickCx=t.clientX;stickCy=t.clientY;

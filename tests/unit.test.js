@@ -907,6 +907,34 @@ ok('platform: strike dash/slide/headshot', () => {
   assert.ok(ev.some(e => e.type === 'hitmark' && e.head), 'headshot hitmark event');
   assert.ok(b.hp <= 100 - 85, 'headshot dmg amplified hp=' + b.hp);
 });
+ok('platform: strike strafe-right is screen-right and jump physics', () => {
+  const room = platform.createRoom('strike', { mode: 'dm', duration: 30 });
+  const a = platform.joinRoom(room, 's1', 'a1', 'A', false);
+  // facing -z (aim=PI): screen right is +x, so D (mx=1) must increase x
+  a.x = 0; a.z = 10; a.invulnUntil = 0;
+  let now = Date.now();
+  platform.setInput(room, 's1', { mx: 1, mz: 0, aim: Math.PI }, now);
+  platform.tickRoom(room, 0.05, now + 50);
+  assert.ok(a.x > 0.2, 'D moves screen-right (+x when facing -z): x=' + a.x);
+  // facing +z (aim=0): screen right is -x
+  a.x = 0; a.z = -10;
+  now += 100;
+  platform.setInput(room, 's1', { mx: 1, mz: 0, aim: 0 }, now);
+  platform.tickRoom(room, 0.05, now + 50);
+  assert.ok(a.x < -0.2, 'D moves screen-right (-x when facing +z): x=' + a.x);
+  // jump rises then lands, cannot double-jump mid-air to gain height
+  now += 100;
+  platform.setInput(room, 's1', { mx: 0, mz: 0, aim: 0, jump: true }, now);
+  let maxY = 0;
+  for (let i = 0; i < 30; i++) {
+    now += 50; platform.tickRoom(room, 0.05, now); maxY = Math.max(maxY, a.y);
+    if (i === 0) platform.setInput(room, 's1', { mx: 0, mz: 0, aim: 0, jump: false }, now);
+  }
+  assert.ok(maxY > 0.8 && maxY < 1.8, 'jump height sane: ' + maxY);
+  assert.strictEqual(a.y, 0, 'lands back on ground');
+  const snap = platform.snapshot(room, now);
+  assert.ok('y' in snap.players[0], 'snapshot carries y');
+});
 ok('platform: sanitize drops forged platform data', () => {
   const p = platform.sanitizePlatform({ icon: 'hacked', friends: ['ok_id', 'BAD ID!', 42],
     run: { bestScore: -5 }, arena: { rating: 99999 } });
