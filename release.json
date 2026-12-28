@@ -22,7 +22,7 @@
   "apps-script/index.html"
  ],
  "protocolVersion": 1,
- "release": "2026.12.27-strikefix",
+ "release": "2026.12.28-qualityup",
  "schemaVersion": 11,
  "serverFiles": [
   "server.js",

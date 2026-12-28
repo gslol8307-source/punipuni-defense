@@ -1,19 +1,23 @@
 /* ================= three.js core ================= */
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.outputEncoding=THREE.sRGBEncoding;
+/* Filmic tone mapping: highlights roll off instead of clipping to flat
+   white, which is most of the "cheap flat colour" look. */
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=0.94;
 $('gl').appendChild(renderer.domElement);
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x0a1024);
-scene.fog=new THREE.Fog(0x0a1024,62,168);
+scene.fog=new THREE.Fog(0x0a1024,54,150);
 const camera=new THREE.PerspectiveCamera(58,1,0.1,400);
 /* Stage 4 lighting: cooler sky / warmer ground bounce + pink rim light
    (no shadow maps; blob shadows only, so mobile cost is unchanged). */
-scene.add(new THREE.HemisphereLight(0x8ecbff,0x241a38,0.72));
-const moonLight=new THREE.DirectionalLight(0xcfe8ff,0.64);
+scene.add(new THREE.HemisphereLight(0x8ecbff,0x241a38,0.64));
+const moonLight=new THREE.DirectionalLight(0xd8ecff,0.70);
 moonLight.position.set(30,52,22);scene.add(moonLight);
-const rimLight=new THREE.DirectionalLight(0xf472b6,0.18);
+const rimLight=new THREE.DirectionalLight(0xf472b6,0.34);
 rimLight.position.set(-38,20,-30);scene.add(rimLight);
-const fillLight=new THREE.DirectionalLight(0x38bdf8,0.08);
+const fillLight=new THREE.DirectionalLight(0x38bdf8,0.20);
 fillLight.position.set(-14,26,42);scene.add(fillLight);
 const world=new THREE.Group();scene.add(world);        // lobby / battle scenery
 const entityLayer=new THREE.Group();scene.add(entityLayer);
@@ -41,8 +45,14 @@ const sphGeo=r=>geo('s'+r,()=>new THREE.SphereGeometry(r,12,10));
 const coneGeo=(r,h,s)=>geo('k'+r+','+h+','+(s||10),()=>new THREE.ConeGeometry(r,h,s||10));
 function mat(color,emissive,ei){
   const key=color+'|'+(emissive||0)+'|'+(ei||0);
-  if(!matCache[key])matCache[key]=new THREE.MeshLambertMaterial({
-    color:color,emissive:emissive||0x000000,emissiveIntensity:ei||0});
+  if(!matCache[key]){
+    /* low quality setting keeps the cheaper Lambert shading */
+    const low=S.settings&&S.settings.quality==='low';
+    matCache[key]=low
+      ?new THREE.MeshLambertMaterial({color:color,emissive:emissive||0x000000,emissiveIntensity:ei||0})
+      :new THREE.MeshStandardMaterial({color:color,emissive:emissive||0x000000,
+        emissiveIntensity:ei||0,roughness:0.68,metalness:0.14});
+  }
   return matCache[key];
 }
 const glowMat=(color)=>mat(color,color,0.9);
@@ -59,7 +69,7 @@ function addCone(parent,r,h,x,y,z,m,seg){
   const o=new THREE.Mesh(coneGeo(r,h,seg),m);o.position.set(x,y,z);parent.add(o);return o;
 }
 const blobGeo=geo('blob',()=>new THREE.CircleGeometry(0.42,18));
-const blobMat=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.34,depthWrite:false});
+const blobMat=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.46,depthWrite:false});
 function addBlob(parent,r){
   const o=new THREE.Mesh(blobGeo,blobMat);o.rotation.x=-Math.PI/2;o.position.y=0.02;
   if(r)o.scale.setScalar(r/0.42);parent.add(o);return o;

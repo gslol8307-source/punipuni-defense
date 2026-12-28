@@ -8,7 +8,12 @@ function audioInit(){
   if(AudioSys.ctx){if(AudioSys.ctx.state==='suspended')AudioSys.ctx.resume();return;}
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
   const ctx=AudioSys.ctx=new AC();
-  AudioSys.master=ctx.createGain();AudioSys.master.connect(ctx.destination);
+  /* Gentle glue compression: many simultaneous synth voices stop clipping
+     into the harsh, cheap buzz they had without it. */
+  const comp=ctx.createDynamicsCompressor();
+  comp.threshold.value=-18;comp.knee.value=22;comp.ratio.value=5;
+  comp.attack.value=0.004;comp.release.value=0.18;comp.connect(ctx.destination);
+  AudioSys.master=ctx.createGain();AudioSys.master.connect(comp);
   AudioSys.bgmGain=ctx.createGain();AudioSys.bgmGain.connect(AudioSys.master);
   AudioSys.seGain=ctx.createGain();AudioSys.seGain.connect(AudioSys.master);
   applyVolume();startBgm(S.mode==='battle'?'battle':'lobby');
@@ -46,6 +51,24 @@ function tone(freq,dur,type,vol,when,dest,slideTo){
   o.start(t);o.stop(t+dur+0.02);
 }
 /* 爆発・撃破の芯になる短いノイズ(シンセ生成、外部音源なし) */
+function noiseBurstAt(dur,vol,filterFreq,type,when,dest){
+  if(!AudioSys.ctx)return;
+  const ctx=AudioSys.ctx,t=when||ctx.currentTime;
+  if(!AudioSys.noiseBuf){
+    const len=Math.floor(ctx.sampleRate*0.5);
+    AudioSys.noiseBuf=ctx.createBuffer(1,len,ctx.sampleRate);
+    const d=AudioSys.noiseBuf.getChannelData(0);
+    for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+  }
+  const src=ctx.createBufferSource();src.buffer=AudioSys.noiseBuf;
+  src.loop=true;src.playbackRate.value=0.9+Math.random()*0.25;
+  const f=ctx.createBiquadFilter();f.type=type||'lowpass';f.frequency.value=filterFreq||500;
+  const g=ctx.createGain();
+  g.gain.setValueAtTime(vol||0.08,t);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  src.connect(f);f.connect(g);g.connect(dest||AudioSys.seGain||AudioSys.master);
+  src.start(t);src.stop(t+dur+0.02);
+}
 function noiseBurst(dur,vol,filterFreq,type,when){
   if(!AudioSys.ctx)return;
   const ctx=AudioSys.ctx,t=when||ctx.currentTime;
@@ -96,6 +119,10 @@ function startBgm(mode){
     while(AudioSys.nextT<AudioSys.ctx.currentTime+0.22){
       const i=AudioSys.step%16,t=AudioSys.nextT;
       if(pat.bass[i])tone(pat.bass[i],spb*0.95,'triangle',0.20,t,AudioSys.bgmGain);
+      if(AudioSys.mode!=='lobby'&&AudioSys.mode!=='hub'){
+        if(i%4===0)tone(120,0.13,'sine',0.16,t,AudioSys.bgmGain,44);      /* kick */
+        if(i%4===2)noiseBurstAt(0.045,0.028,6500,'highpass',t,AudioSys.bgmGain); /* hat */
+      }
       if(pat.arp[i])tone(pat.arp[i],spb*0.9,pat.wave,AudioSys.mode==='battle'?0.045:0.06,t,AudioSys.bgmGain);
       if(i===0)pat.pad.forEach(f=>tone(f,spb*16,'sine',0.035,t,AudioSys.bgmGain));
       AudioSys.step++;AudioSys.nextT+=spb;
@@ -113,8 +140,10 @@ let lastShootSE=0; /* 互換用(旧参照が残っていても壊れない) */
 const SE={
   ok(){return AudioSys.ctx&&S.settings.se;},
   /* --- UI: 小さく短く --- */
-  click(){if(this.ok()&&seGate('click',0.03))tone(880,0.06,'square',0.04,null,null,660);},
-  tick(){if(this.ok()&&seGate('tick',0.03))tone(1180,0.04,'square',0.025);},
+  click(){if(!this.ok()||!seGate('click',0.03))return;
+    tone(1568,0.055,'triangle',0.045,null,null,1175);
+    noiseBurst(0.025,0.016,4200,'bandpass');},
+  tick(){if(this.ok()&&seGate('tick',0.03))tone(1760,0.04,'triangle',0.028,null,null,1568);},
   error(){if(this.ok()&&seGate('error',0.15))tone(196,0.2,'square',0.07,null,null,147);},
   jump(){if(this.ok())tone(300,0.16,'sine',0.05,null,null,620);},
   place(){if(this.ok()){tone(220,0.16,'triangle',0.13,null,null,110);

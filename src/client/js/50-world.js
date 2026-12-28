@@ -30,6 +30,18 @@ function groundTexture(base,line,xmas){
   for(let i=0;i<70;i++)g.fillRect(rnd()*256,rnd()*256,3,3);
   g.fillStyle='rgba(255,255,255,0.05)';
   for(let i=0;i<16;i++)g.fillRect(rnd()*256,rnd()*256,14,2);
+  /* pavement slabs: bevel highlight + shadow so the floor is not one flat
+     blue sheet; speckles break up tiling repetition */
+  g.strokeStyle='rgba(255,255,255,0.10)';g.lineWidth=2;
+  g.strokeRect(3,3,250,250);g.beginPath();g.moveTo(131,0);g.lineTo(131,256);
+  g.moveTo(0,131);g.lineTo(256,131);g.stroke();
+  g.strokeStyle='rgba(0,0,0,0.38)';g.lineWidth=3;
+  g.strokeRect(0,0,256,256);g.beginPath();g.moveTo(125,0);g.lineTo(125,256);
+  g.moveTo(0,125);g.lineTo(256,125);g.stroke();
+  for(let i=0;i<260;i++){g.fillStyle=rnd()<0.5?'rgba(165,243,252,0.07)':'rgba(0,0,0,0.16)';
+    g.fillRect(rnd()*256,rnd()*256,2,2);}
+  g.fillStyle='rgba(34,211,238,0.20)';
+  [[10,10],[238,10],[10,238],[238,238]].forEach(c=>g.fillRect(c[0],c[1],8,8));
   const tx=new THREE.CanvasTexture(cv);
   tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.encoding=THREE.sRGBEncoding;
   return tx;
@@ -38,19 +50,29 @@ function makeGround(size,xmas,centerX,centerZ){
   const tx=groundTexture(xmas?'#22345a':'#101a30',xmas?'#425f8a':'#1e3a5f',xmas);
   tx.repeat.set(size/4,size/4);
   const m=new THREE.Mesh(new THREE.PlaneGeometry(size,size),
-    new THREE.MeshLambertMaterial({map:tx}));
+    new THREE.MeshStandardMaterial({map:tx,roughness:0.92,metalness:0.05}));
   m.rotation.x=-Math.PI/2;m.position.set(centerX||0,0,centerZ||0);
   world.add(m);return m;
 }
 function road(x,z,w,d,ry,color){
   const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),
-    new THREE.MeshLambertMaterial({color:color||0x0a1729}));
+    new THREE.MeshStandardMaterial({color:color||0x0a1729}));
   m.rotation.x=-Math.PI/2;if(ry)m.rotation.z=ry;
   m.position.set(x,0.015,z);world.add(m);
-  const edge=new THREE.Mesh(new THREE.PlaneGeometry(w,0.14),
-    new THREE.MeshBasicMaterial({color:0x0ea5e9,transparent:true,opacity:0.65}));
-  edge.rotation.x=-Math.PI/2;if(ry)edge.rotation.z=ry;
-  edge.position.set(x,0.03,z);world.add(edge);
+  const edgeMat=new THREE.MeshBasicMaterial({color:0x22d3ee,transparent:true,opacity:0.55});
+  const dashMat=new THREE.MeshBasicMaterial({color:0xa5f3fc,transparent:true,opacity:0.30});
+  const cosr=Math.cos(ry||0),sinr=Math.sin(ry||0);
+  [-1,1].forEach(sd=>{
+    const edge=new THREE.Mesh(new THREE.PlaneGeometry(0.14,d),edgeMat);
+    edge.rotation.x=-Math.PI/2;if(ry)edge.rotation.z=ry;
+    edge.position.set(x+sd*(w/2-0.1)*cosr,0.03,z-sd*(w/2-0.1)*sinr);world.add(edge);
+  });
+  for(let i=0;i<Math.floor(d/3);i++){
+    const off=-d/2+1.5+i*3;
+    const dash=new THREE.Mesh(new THREE.PlaneGeometry(0.16,1.3),dashMat);
+    dash.rotation.x=-Math.PI/2;if(ry)dash.rotation.z=ry;
+    dash.position.set(x+off*sinr,0.032,z+off*cosr);world.add(dash);
+  }
   return m;
 }
 function building(x,z,w,d,h,color,sign,signColor,ry,sub){
@@ -159,6 +181,16 @@ function neonTree(x,z,s,xmas){
   return g;
 }
 function stars(){
+  /* gradient sky dome + horizon glow (one draw call, BackSide) */
+  const skyCv=document.createElement('canvas');skyCv.width=4;skyCv.height=256;
+  const sg=skyCv.getContext('2d'),sgrad=sg.createLinearGradient(0,0,0,256);
+  sgrad.addColorStop(0,'#03061a');sgrad.addColorStop(0.42,'#0a1434');
+  sgrad.addColorStop(0.72,'#17224e');sgrad.addColorStop(0.92,'#2a1b52');
+  sgrad.addColorStop(1,'#123a5c');sg.fillStyle=sgrad;sg.fillRect(0,0,4,256);
+  const skyTx=new THREE.CanvasTexture(skyCv);skyTx.encoding=THREE.sRGBEncoding;
+  const sky=new THREE.Mesh(new THREE.SphereGeometry(190,24,14),
+    new THREE.MeshBasicMaterial({map:skyTx,side:THREE.BackSide,fog:false,depthWrite:false}));
+  sky.renderOrder=-10;world.add(sky);
   const n=420,pos=new Float32Array(n*3);
   for(let i=0;i<n;i++){
     const a=Math.random()*Math.PI*2,e=Math.random()*Math.PI*0.46+0.08,r=170;
@@ -180,7 +212,7 @@ function cityRing(xmas){
       g.globalAlpha=0.35+Math.random()*0.65;
       g.fillRect(4+Math.random()*52,4+Math.random()*116,5,7);}
     const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;return t;})();
-  const m=new THREE.MeshLambertMaterial({map:winTex});
+  const m=new THREE.MeshStandardMaterial({map:winTex,roughness:0.9});
   for(let i=0;i<30;i++){
     const a=i/30*Math.PI*2,r=64+Math.random()*16,h=10+Math.random()*24;
     const b=new THREE.Mesh(boxGeo(7+Math.random()*6,h,7),m);
@@ -224,7 +256,7 @@ function buildLobby(){
   stars();cityRing(xmas);
   /* plaza + roads */
   const plaza=new THREE.Mesh(new THREE.CircleGeometry(11,40),
-    new THREE.MeshLambertMaterial({color:xmas?0x1a2c4c:0x12233f}));
+    new THREE.MeshStandardMaterial({color:xmas?0x1a2c4c:0x12233f}));
   plaza.rotation.x=-Math.PI/2;plaza.position.y=0.02;world.add(plaza);
   const plazaRing=new THREE.Mesh(new THREE.RingGeometry(10.6,11.05,48),
     new THREE.MeshBasicMaterial({color:0x22d3ee,transparent:true,opacity:0.8,side:THREE.DoubleSide}));
@@ -313,7 +345,7 @@ function buildLobby(){
   /* trade plaza (southeast) */
   const tp=new THREE.Group();tp.position.set(27,0,20);world.add(tp);
   const tplat=new THREE.Mesh(new THREE.CircleGeometry(6,36),
-    new THREE.MeshLambertMaterial({color:xmas?0x22334f:0x1a2c4e}));
+    new THREE.MeshStandardMaterial({color:xmas?0x22334f:0x1a2c4e}));
   tplat.rotation.x=-Math.PI/2;tplat.position.y=0.03;tp.add(tplat);
   [-3.6,3.6].forEach(x=>{
     addBox(tp,0.7,5.4,0.7,x,2.7,-3.4,mat(0x274060));
@@ -567,7 +599,7 @@ function buildTown(xmas){
   facilities.push({x:0,z:30.5,r:4.4,label:'アリーナ（オート対戦）',action:'arena'});
   /* Stage 13: ミニゲーム広場オープン（レース/的当て/クイズ） */
   const mg=new THREE.Mesh(new THREE.CircleGeometry(5.6,30),
-    new THREE.MeshLambertMaterial({color:xmas?0x22334f:0x1a2c4e}));
+    new THREE.MeshStandardMaterial({color:xmas?0x22334f:0x1a2c4e}));
   mg.rotation.x=-Math.PI/2;mg.position.set(-33,0.03,33);world.add(mg);
   const mgRing=new THREE.Mesh(new THREE.RingGeometry(4.9,5.25,36),
     new THREE.MeshBasicMaterial({color:0x34d399,transparent:true,opacity:0.8,side:THREE.DoubleSide,depthWrite:false}));
@@ -665,7 +697,7 @@ function buildBattleArena(path,stageId,islandId){
   grid.material.transparent=true;grid.material.opacity=0.32;
   world.add(grid);
   /* path ribbon */
-  const pathMat=new THREE.MeshLambertMaterial({color:xmas?0x5b7fb8:voidStage?0x2a1845:0x1d2f52});
+  const pathMat=new THREE.MeshStandardMaterial({color:xmas?0x5b7fb8:voidStage?0x2a1845:0x1d2f52});
   const edgeMat=new THREE.MeshBasicMaterial({color:island?new THREE.Color(island.color).getHex():(voidStage?0xa855f7:0x22d3ee),transparent:true,opacity:0.75});
   const pts=(path&&path.length>1)?path:[[-16,0],[16,0]];
   for(let i=0;i<pts.length-1;i++){

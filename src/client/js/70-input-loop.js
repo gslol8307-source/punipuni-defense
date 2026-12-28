@@ -79,7 +79,12 @@ function stickSet(dx,dy){
   const max=stickRadius()*0.72,len=Math.hypot(dx,dy);
   if(len>max){dx*=max/len;dy*=max/len;}
   stickKnob.style.transform='translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px))';
-  stickVec.x=dx/max;stickVec.y=dy/max;
+  /* dead zone + rescale: resting thumb drift no longer creeps, and the
+     first real push starts gently instead of jumping */
+  const raw=Math.hypot(dx,dy)/max,dead=0.10;
+  const mag=raw<=dead?0:Math.min(1,(raw-dead)/(1-dead));
+  const k=raw>0?mag/raw:0;
+  stickVec.x=(dx/max)*k;stickVec.y=(dy/max)*k;
 }
 function stickHide(){stickId=null;stickVec={x:0,y:0};stickSet(0,0);stickBase.classList.remove('on');}
 addEventListener('touchstart',e=>{

@@ -7,8 +7,17 @@ const pVel=new Float32Array(PMAX*3),pLife=new Float32Array(PMAX),pGrav=new Float
 pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));
 pGeo.setAttribute('color',new THREE.BufferAttribute(pCol,3));
 for(let i=0;i<PMAX;i++)pPos[i*3+1]=-100;
+/* round soft sprite instead of square points */
+const pSprite=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=64;
+  const g=cv.getContext('2d');
+  const rg=g.createRadialGradient(32,32,2,32,32,30);
+  rg.addColorStop(0,'rgba(255,255,255,1)');rg.addColorStop(0.42,'rgba(255,255,255,.85)');
+  rg.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=rg;g.fillRect(0,0,64,64);
+  return new THREE.CanvasTexture(cv);})();
 const points=new THREE.Points(pGeo,new THREE.PointsMaterial({
-  size:0.14,vertexColors:true,transparent:true,opacity:0.95,depthWrite:false}));
+  size:0.21,map:pSprite,vertexColors:true,transparent:true,opacity:0.95,
+  depthWrite:false,blending:THREE.AdditiveBlending}));
 points.frustumCulled=false;fxLayer.add(points);
 let pCursor=0,pAlive=0;
 function fxAmt(){return typeof fxScale==='function'?fxScale():1;}
