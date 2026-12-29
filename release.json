@@ -22,7 +22,7 @@
   "apps-script/index.html"
  ],
  "protocolVersion": 1,
- "release": "2026.12.28-qualityup",
+ "release": "2026.12.29-houkago-online",
  "schemaVersion": 11,
  "serverFiles": [
   "server.js",
@@ -34,6 +34,7 @@
   "server/clanwar.js",
   "server/arena.js",
   "server/life.js",
-  "server/platform.js"
+  "server/platform.js",
+  "server/houkago.js"
  ]
 }

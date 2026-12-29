@@ -14,6 +14,7 @@ const catalog = require('./server/catalog');
 const ledger = require('./server/ledger');
 const life = require('./server/life');
 const platform = require('./server/platform');
+const houkago = require('./server/houkago');
 const { XMAS_ACTIVE, xmasActive, SEASON_REWARDS, seasonInfo, ensureSeasonData, addSeasonPoints, claimSeasonRewardData, eventCalendar, eventEffects, TITLES, TITLE_MAP, LOGIN_MILESTONES, claimFreeBoxData, randomWorldEvent, claimWorldEventData, RARITIES, RARITY_HP, DUP_SHARDS, UNIT_ROWS, PLACE_LIMITS, UNITS, STARTERS, GACHA_RATES, GACHA, BOXES, STAGES, STAGE_MAP, ISLANDS, ISLAND_MAP, STORY_CHAPTERS, STORY_MAP, islandUnlocked, islandUnlockText, islandBoss, DUNGEON, rollDungeonChest, dungeonEventForWave, DIFFICULTIES, DIFF_MAP, LOGIN_BONUS_TABLE, SKINS, QUESTS, ACHS, BP_TIERS, MODES, MODE_MAP, TRAITS, TRAIT_MAP, TRAIT_RANK, TRAIT_REROLL, EQUIP_SLOTS, EQUIP_SLOT_LABEL, EQUIP_DEFS, EQUIP_MAP, EQUIP_GACHA, EQUIP_DISMANTLE, EQUIP_MAX_LV, equipScaledStats, equipBonus, grantEquip, CODES, COLLECTION_REWARDS, BEGINNER, challengeMod, OLD_UNIT_MAP, unitStats, EVOLUTION, pickupNow, catalogPayload, SYNERGY_MAP, computeSynergy, towerQualitative } = catalog;
 const { CURRENT_SCHEMA_VERSION, todayJST, weekKeyJST, levelFromXp, xpForLevel, titleFor, titleEarned, ensureData, freshData, statValue, questClaimed, questList, achList, isAdminData, publicProfile } = require('./server/profile');
 
@@ -352,7 +353,8 @@ app.get('/healthz', (req, res) => {
     ledgerPending: pendingLedgerEntries.length, schemaVersion: CURRENT_SCHEMA_VERSION,
     pfRooms: typeof pfRooms !== 'undefined' ? pfRooms.size : 0,
     pfPlayers: typeof pfRooms !== 'undefined' ? [...pfRooms.values()].reduce((n, r) => n + r.players.size, 0) : 0,
-    pfTickMs: typeof pfTickMs !== 'undefined' ? Math.round(pfTickMs * 10) / 10 : 0 });
+    pfTickMs: typeof pfTickMs !== 'undefined' ? Math.round(pfTickMs * 10) / 10 : 0,
+    houkago: typeof hk !== 'undefined' && hk ? hk.stats() : { rooms: 0, players: 0 } });
 });
 app.use(express.static(__dirname + '/public'));
 const server = http.createServer(app);
@@ -365,6 +367,8 @@ const io = new Server(server, {
   connectionStateRecovery: { maxDisconnectionDuration: 5 * 60 * 1000, skipMiddlewares: true },
   perMessageDeflate: { threshold: 1024 },
 });
+/* 放課後魔法アリーナ: NEONアカウント不要の別namespace。NEONのセーブ/ロビーに触れない */
+const hk = flagOn('houkago') ? houkago.attach(io) : null;
 /* 想定外の例外で全員切断にならないよう、落とさず記録する */
 process.on('uncaughtException', (e) => console.error('uncaughtException', e));
 process.on('unhandledRejection', (e) => console.error('unhandledRejection', e));

@@ -2,7 +2,8 @@
  * 共通アカウント（既存プロフィール）で全ゲームを遊ぶ。対戦はサーバー権威
  * 20Hzスナップショットを補間描画。絵文字は使わずSVGアイコンのみ。 */
 const PF={hubData:null,game:null,room:null,state:null,prevState:null,stateAt:0,prevAt:0,
-  inputTimer:null,raf:0,keys:{},latency:null,ended:null,run:null,strike3d:null};
+  inputTimer:null,raf:0,keys:{},latency:null,ended:null,run:null,strike3d:null,
+  pred:null,localShotAt:0,localDashAt:0,localSlideAt:0};
 const PF_ICONS={
   bolt:'<svg viewBox="0 0 48 48"><path d="M27 3L9 28h11l-3 17 20-27H25z" fill="currentColor"/></svg>',
   shield:'<svg viewBox="0 0 48 48"><path d="M24 3l16 6v13c0 11-7 19-16 23C15 41 8 33 8 22V9z" fill="none" stroke="currentColor" stroke-width="4"/><path d="M16 24l6 6 11-12" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>',
@@ -840,6 +841,7 @@ function pfEnterRoom(game,event,payload){
     PF.state=res.state;PF.prevState=null;PF.stateAt=performance.now();PF.ended=null;
     const me0=res.state&&res.state.players.find(p=>p.sid===S.mySid);
     PF.initialAim=me0?me0.yaw:0;
+    PF.pred=me0?pfPredInit(me0):null;PF.localShotAt=0;
     pfVersusStage(game);
     toast('ルーム '+res.code+(res.practice?'（練習）':''));
   });
@@ -1030,8 +1032,10 @@ function pfVersusStage(game){
     if(!mx&&!mz&&PF.touchMove){mx=PF.touchMove.mx;mz=PF.touchMove.mz;}
     if(isArena){inp.mx=mx;inp.mz=mz;}
     else{inp.mx=mx;inp.mz=mz;} /* strike: mzは前後（W=-1）としてサーバー解釈 */
+    pfPredict(game);
     if(isArena&&mouseAim&&PF.state){
-      const me=PF.state.players.find(p=>p.sid===S.mySid);
+      const me=PF.pred?{...PF.state.players.find(p=>p.sid===S.mySid),x:PF.pred.x,z:PF.pred.z}
+        :PF.state.players.find(p=>p.sid===S.mySid);
       if(me){
         const r=cv.getBoundingClientRect(),W=r.width,H=r.height;
         const zoom=Math.min(W/38,H/26);
@@ -1050,6 +1054,110 @@ function pfVersusStage(game){
   };
   loop();
 }
+/* ===== クライアント予測（自分のキャラだけ） =====
+   入力送信とサーバーtickは20Hzのまま。自分の移動/ジャンプ/ダッシュ/スライドは
+   入力した瞬間にローカルで反映し、サーバーsnapshotが来たら大きくズレた分だけ
+   滑らかに補正する（命中・ダメージ・キルはサーバー権威のまま）。
+   照準（aim/pitch）はもともとローカル入力を直接描画に使っている。 */
+function pfPredInit(me){
+  return {x:me.x,z:me.z,y:me.y||0,vy:0,alive:me.alive,lastAt:performance.now(),
+    dashUntil:0,dashReadyAt:0,slideUntil:0,slideReadyAt:0,slideYaw:me.yaw||0,err:0};
+}
+function pfPredCollide(pred,walls,hw,hh,radius){
+  pred.x=clamp(pred.x,-hw+radius,hw-radius);
+  pred.z=clamp(pred.z,-hh+radius,hh-radius);
+  for(const w of walls||[]){
+    if(!(pred.x>w[0]-radius&&pred.x<w[0]+w[2]+radius&&pred.z>w[1]-radius&&pred.z<w[1]+w[3]+radius))continue;
+    const left=Math.abs(pred.x-(w[0]-radius)),right=Math.abs(pred.x-(w[0]+w[2]+radius));
+    const top=Math.abs(pred.z-(w[1]-radius)),bot=Math.abs(pred.z-(w[1]+w[3]+radius));
+    const m=Math.min(left,right,top,bot);
+    if(m===left)pred.x=w[0]-radius;
+    else if(m===right)pred.x=w[0]+w[2]+radius;
+    else if(m===top)pred.z=w[1]-radius;
+    else pred.z=w[1]+w[3]+radius;
+  }
+}
+function pfPredict(game){
+  const st=PF.state,inp=PF.input;
+  if(!st||!inp)return;
+  const me=st.players.find(p=>p.sid===S.mySid);
+  if(!me)return;
+  const now=performance.now();
+  if(!PF.pred)PF.pred=pfPredInit(me);
+  const pred=PF.pred;
+  const dt=clamp((now-pred.lastAt)/1000,0,0.05);
+  pred.lastAt=now;
+  /* 死亡→復活・入室直後はサーバー位置へ即同期 */
+  if(!me.alive||(me.alive&&!pred.alive)){
+    pred.x=me.x;pred.z=me.z;pred.y=me.y||0;pred.vy=0;pred.alive=me.alive;
+    return;
+  }
+  pred.alive=true;
+  const isArena=game==='arena';
+  if(isArena){
+    pred.x+=inp.mx*7.2*dt;pred.z+=inp.mz*7.2*dt;
+    pfPredCollide(pred,st.map.walls,18,12,0.55);
+  }else{
+    const sin=Math.sin(inp.aim),cos=Math.cos(inp.aim);
+    const fx=sin,fz=cos,rx=-cos,rz=sin;
+    if(inp.jump&&(pred.y||0)<=0)pred.vy=7.4;
+    if((pred.y||0)>0||pred.vy>0){
+      pred.y=(pred.y||0)+pred.vy*dt;pred.vy-=21*dt;
+      if(pred.y<=0){pred.y=0;pred.vy=0;}
+    }
+    const moving=Math.abs(inp.mx)>0.1||Math.abs(inp.mz)>0.1;
+    if(inp.dash&&moving&&now>=pred.dashReadyAt&&!inp.ads){
+      pred.dashUntil=now+350;pred.dashReadyAt=now+2500;
+      PF.dashFxUntil=now+420;PF.localDashAt=now;SE.dash();
+    }
+    if(inp.slide&&moving&&now>=pred.slideReadyAt&&!inp.ads){
+      pred.slideUntil=now+600;pred.slideReadyAt=now+2200;pred.slideYaw=inp.aim;
+      PF.slideFxUntil=now+650;PF.localSlideAt=now;SE.slide();
+    }
+    const dashing=now<pred.dashUntil,sliding=now<pred.slideUntil;
+    let sp=inp.ads?3.6:6.4;
+    if(dashing)sp=12.5;
+    if(sliding){
+      const slideSp=11*Math.max(0.25,(pred.slideUntil-now)/600);
+      pred.x+=Math.sin(pred.slideYaw)*slideSp*dt;
+      pred.z+=Math.cos(pred.slideYaw)*slideSp*dt;
+    }else{
+      pred.x+=(fx*-inp.mz+rx*inp.mx)*sp*dt;
+      pred.z+=(fz*-inp.mz+rz*inp.mx)*sp*dt;
+    }
+    pfPredCollide(pred,st.map.walls,22,22,0.5);
+  }
+  /* 射撃の手応えは撃った瞬間にローカルで（判定はサーバー） */
+  if(inp.fire&&me.alive){
+    const w=PF.room&&PF.room.weapons?PF.room.weapons[inp.weapon]:null;
+    const rate=w?w.rate:150;
+    const canFire=game==='arena'||((me.ammo==null||me.ammo>0)&&!me.reloading);
+    if(w&&canFire&&now-PF.localShotAt>=rate){
+      PF.localShotAt=now;
+      SE.gun(w.id);
+      if(game==='strike'){
+        PF.recoil=Math.min(1.6,(PF.recoil||0)+(w.id==='sniper'||w.id==='shotgun'?1.3:0.55));
+        PF.muzzleUntil=now+45;
+      }
+    }
+  }
+}
+/* snapshot到着時の補正: 小さいズレは予測を信じ、大きいズレだけ寄せる */
+function pfPredReconcile(st){
+  const pred=PF.pred;if(!pred||!st)return;
+  const me=st.players.find(p=>p.sid===S.mySid);
+  if(!me)return;
+  if(!me.alive||(me.alive&&!pred.alive)){
+    pred.x=me.x;pred.z=me.z;pred.y=me.y||0;pred.vy=0;pred.alive=me.alive;pred.err=0;
+    return;
+  }
+  const dx=me.x-pred.x,dz=me.z-pred.z;
+  const err=Math.hypot(dx,dz);
+  pred.err=err;
+  if(err>3){pred.x=me.x;pred.z=me.z;}
+  else if(err>1.1){pred.x+=dx*0.55;pred.z+=dz*0.55;}
+  else if(err>0.55){pred.x+=dx*0.22;pred.z+=dz*0.22;}
+}
 function pfInterpPlayers(){
   const cur=PF.state,prev=PF.prevState;
   if(!cur)return [];
@@ -1058,6 +1166,12 @@ function pfInterpPlayers(){
   const prevMap={};prev.players.forEach(p=>prevMap[p.sid]=p);
   return cur.players.map(p=>{
     const q=prevMap[p.sid];
+    if(p.sid===S.mySid&&PF.pred&&p.alive){
+      const now=performance.now();
+      return {...p,x:PF.pred.x,z:PF.pred.z,y:PF.pred.y||0,
+        dashing:now<PF.pred.dashUntil||p.dashing,
+        sliding:now<PF.pred.slideUntil||p.sliding};
+    }
     if(!q||p.sid===S.mySid)return p;
     return {...p,x:q.x+(p.x-q.x)*t,z:q.z+(p.z-q.z)*t,y:(q.y||0)+((p.y||0)-(q.y||0))*t,
       yaw:q.yaw+(((p.yaw-q.yaw+Math.PI*3)%(Math.PI*2))-Math.PI)*t};
@@ -1574,16 +1688,21 @@ function pfBindSocket(){
     if(!PF.room||st.code!==PF.room.code)return;
     PF.prevState=PF.state;PF.prevAt=PF.stateAt;
     PF.state=st;PF.stateAt=performance.now();
+    pfPredReconcile(st);
     for(const e of st.events||[]){
-      if(e.type==='shot'&&e.sid===S.mySid){SE.gun(e.weapon);
-        PF.recoil=Math.min(1.6,(PF.recoil||0)+(e.weapon==='sniper'||e.weapon==='shotgun'?1.3:0.55));
-        PF.muzzleUntil=performance.now()+45;}
+      if(e.type==='shot'&&e.sid===S.mySid){
+        /* 射撃音/反動/マズルはローカル予測で出した分と二重にしない */
+        if(performance.now()-(PF.localShotAt||0)>500){
+          SE.gun(e.weapon);
+          PF.recoil=Math.min(1.6,(PF.recoil||0)+(e.weapon==='sniper'||e.weapon==='shotgun'?1.3:0.55));
+          PF.muzzleUntil=performance.now()+45;
+        }}
       else if(e.type==='hitmark'&&e.sid===S.mySid){
         SE.hitmark(e.head);pfShowHitmark(e.head);
         if(e.head)pfShowPopup('HEADSHOT','#facc15');}
       else if(e.type==='hit'&&e.sid===S.mySid){SE.hurt();pfShowHurt();}
-      else if(e.type==='dash'&&e.sid===S.mySid){SE.dash();PF.dashFxUntil=performance.now()+420;}
-      else if(e.type==='slide'&&e.sid===S.mySid){SE.slide();PF.slideFxUntil=performance.now()+650;}
+      else if(e.type==='dash'&&e.sid===S.mySid){if(performance.now()-(PF.localDashAt||0)>600)SE.dash();PF.dashFxUntil=performance.now()+420;}
+      else if(e.type==='slide'&&e.sid===S.mySid){if(performance.now()-(PF.localSlideAt||0)>600)SE.slide();PF.slideFxUntil=performance.now()+650;}
       else if(e.type==='kill'&&e.by===S.mySid){
         const nowMs=performance.now();
         PF.killCombo=(nowMs-(PF.lastKillAt||0)<4000)?(PF.killCombo||0)+1:1;
@@ -1613,7 +1732,7 @@ function pfBindSocket(){
     if(data.reward.win)SE.victory();else if(!data.results.practice)SE.defeat();else SE.coin();
     pfShell(isArena?'NEON ARENA':'NEON STRIKE',
       pfResultHtml(title,rows,data.reward));
-    PF.room=null;
+    PF.room=null;PF.pred=null;
     bindResult(()=>pfVersusTitle(game));
   });
 }
