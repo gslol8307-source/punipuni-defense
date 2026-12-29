@@ -10590,7 +10590,7 @@ function runDraw(cv,R){
   c.fillStyle='rgba(0,0,0,.45)';
   c.beginPath();c.ellipse(px,H*0.945,44-(R.y*26),10-(R.y*4),0,0,7);c.fill();
   c.save();c.translate(px+(R.shake?(Math.random()-0.5)*14*R.shake:0),py-bob);
-  c.rotate(R.lean*0.16);
+  c.rotate(R.lean*0.05);
   if(R.boost>0){c.shadowColor='#facc15';c.shadowBlur=28;}
   else if(R.shield){c.shadowColor='#22d3ee';c.shadowBlur=20;}
   const sw=air?9:Math.sin(R.t*11)*21;
@@ -11490,7 +11490,7 @@ function strikeDraw(cv){
       eyeY+Math.sin(inp.pitch+recoil*0.012),
       me.z+Math.cos(inp.aim)*Math.cos(inp.pitch+recoil*0.012));
     S3.camera.lookAt(look);
-    if(S3.slideK>0.03)S3.camera.rotateZ(0.06*S3.slideK);
+    if(S3.slideK>0.03)S3.camera.rotateZ(0.02*S3.slideK);
     /* 自分の武器（簡易ビューモデル） */
     if(!S3.viewGun){
       S3.viewGun=new THREE.Group();
@@ -11529,8 +11529,8 @@ function strikeDraw(cv){
     if(S3.muzzle)S3.muzzle.visible=fxOn()&&(PF.muzzleUntil||0)>performance.now();
   const adsT=inp.ads?1:0;S3.adsK=(S3.adsK||0)+(adsT-(S3.adsK||0))*0.25;
   /* 縦画面は横視野が狭くなるので縦FOVを広げて補う */
-  const baseFov=S3.camera.aspect<0.8?96:S3.camera.aspect<1.2?84:75;
-  S3.camera.fov=baseFov-20*S3.adsK+9*(S3.dashK||0)+6*(S3.slideK||0);S3.camera.updateProjectionMatrix();
+  const baseFov=S3.camera.aspect<0.8?86:S3.camera.aspect<1.2?80:74;
+  S3.camera.fov=baseFov-16*S3.adsK+4*(S3.dashK||0)+2*(S3.slideK||0);S3.camera.updateProjectionMatrix();
   const gunBob=(Math.abs(inp.mx)>0.1||Math.abs(inp.mz)>0.1)&&!inp.ads
     ?Math.sin(performance.now()/160)*0.012:0;
   S3.viewGun.position.x=0.2*(1-S3.adsK)+gunBob;
