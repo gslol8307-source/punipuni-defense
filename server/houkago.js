@@ -294,7 +294,15 @@ function attach(io) {
       const now = Date.now();
       const yaw = num(payload && payload.yaw, p.yaw);
       const pitch = clamp(num(payload && payload.pitch, p.pitch), -1.35, 1.35);
-      const dir = { x: -Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) };
+      let dir = { x: -Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) };
+      // 三人称の肩越し照準補正: クライアント申告の照準方向を、向きと大きく違わない範囲で採用
+      if (payload && isFinite(payload.dx) && isFinite(payload.dy) && isFinite(payload.dz)) {
+        const l = Math.hypot(payload.dx, payload.dy, payload.dz);
+        if (l > 0.5 && l < 1.5) {
+          const cand = { x: payload.dx / l, y: payload.dy / l, z: payload.dz / l };
+          if (cand.x * dir.x + cand.y * dir.y + cand.z * dir.z > 0.9) dir = cand;
+        }
+      }
       if (kind === 'shoot') {
         if (now - p.lastShotAt < 140) return;
         p.lastShotAt = now;
