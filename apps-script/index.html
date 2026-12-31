@@ -1497,6 +1497,22 @@ body.reducedMotion .btn,body.reducedMotion .ucard,body.reducedMotion .pfTouchBtn
   -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 34px),transparent 100%);
   mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 34px),transparent 100%)}
 #panelNav .badge{top:-8px}
+
+/* ===== 忍者AdMax 300x250 =====
+   ログイン画面とNEON HUBでのみ下部中央に表示。バトル/ロビー/各ゲーム中は
+   body.adOff で非表示にし、操作ボタン・視界を塞がない。
+   ログイン/HUBは下部に余白を足して、コンテンツをスクロールで広告の上まで逃がせる。 */
+#adBox{position:fixed;left:50%;transform:translateX(-50%);bottom:8px;z-index:41;
+  width:300px;max-width:calc(100vw - 16px);text-align:center;line-height:0}
+#adLabel{font-size:10px;line-height:1.4;letter-spacing:.3em;color:var(--muted);text-align:center}
+#adBox iframe{max-width:100%}
+body.adOff #adBox{display:none}
+/* 横画面スマホなど高さが足りない画面では広告を出さない（操作領域を守る） */
+@media (max-height:599px){#adBox{display:none}}
+@media (min-height:600px){
+  #loginScr{padding-bottom:292px}
+  #hubScr{padding-bottom:308px}
+}
 </style>
 </head>
 <body class="loginMode">
@@ -1579,8 +1595,16 @@ body.reducedMotion .btn,body.reducedMotion .ucard,body.reducedMotion .pfTouchBtn
     <button id="loginGo" class="btn primary big">ログイン</button>
     <button id="guestGo" class="btn big">ゲストでプレイ</button>
     <div id="connState">サーバーに接続中…</div>
-    <div id="releaseTag">v2026.12.29-houkago-online</div>
+    <div id="releaseTag">v2026.12.30-admax</div>
   </div>
+</div>
+
+<!-- 忍者AdMax 300x250: ログイン画面とNEON HUBでのみ表示（バトル/ロビーでは非表示） -->
+<div id="adBox" aria-label="広告">
+  <div id="adLabel">広告</div>
+  <!-- admax -->
+  <script src="https://adm.shinobi.jp/s/f44ecdda3b53a195577374c809ef9b26"></script>
+  <!-- admax -->
 </div>
 
 <script>window.GAME_SERVER_URL = 'https://web-toilet-td-production.up.railway.app';window.GAME_FORCE_POLLING = true;</script>
@@ -1605,7 +1629,7 @@ function angLerp(a,b,t){let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.floor(Number(n)||0).toLocaleString('ja-JP');
 /* ===== Phase 0 基盤: リリース/プロトコル/機能フラグ/性能計測/遅延読み込み ===== */
-const RELEASE='2026.12.29-houkago-online';
+const RELEASE='2026.12.30-admax';
 const PROTOCOL_VERSION=1;
 const FLAGS={perfOverlay:false,lazyModels:true,townLobby:true,worldMap:true,story:true,dungeon:true,islandBoss:true,growth:true,season:true,eventCalendar:true,titles:true,habits:true,auction:true,clanWar:true,arena:true,gachaExchange:true,limitedBox:true,home:true,pet:true,minigame:true,shortsLink:true};
 function flagOn(name){return !!FLAGS[name];}
@@ -9878,6 +9902,25 @@ document.addEventListener('visibilitychange',()=>{
 setInterval(()=>{if(!document.hidden)pingCheck();},20000);
 connect();
 loop();
+
+/* ===== 忍者AdMax表示制御 =====
+   ログイン画面かNEON HUBが見えている時だけ広告を表示する。
+   ロビー/バトル/各ゲーム中は非表示にして操作を塞がない。 */
+(function(){
+  const ad=$('adBox'),login=$('loginScr'),hub=$('hubScr');
+  if(!ad||!login||!hub)return;
+  function syncAd(){
+    const loginOn=!login.classList.contains('hidden');
+    const hubOn=!hub.classList.contains('hidden');
+    document.body.classList.toggle('adOff',!(loginOn||hubOn));
+    /* ログイン画面(z40)の上、パネル(z30)より下になるよう切り替える */
+    ad.style.zIndex=loginOn?'41':'29';
+  }
+  const mo=new MutationObserver(syncAd);
+  mo.observe(login,{attributes:true,attributeFilter:['class']});
+  mo.observe(hub,{attributes:true,attributeFilter:['class']});
+  syncAd();
+})();
 /* ================= NEON platform Ver.1.0: HUB / RUN / ARENA / STRIKE =================
  * 共通アカウント（既存プロフィール）で全ゲームを遊ぶ。対戦はサーバー権威
  * 20Hzスナップショットを補間描画。絵文字は使わずSVGアイコンのみ。 */

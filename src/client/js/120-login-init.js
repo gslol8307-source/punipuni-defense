@@ -66,3 +66,22 @@ document.addEventListener('visibilitychange',()=>{
 setInterval(()=>{if(!document.hidden)pingCheck();},20000);
 connect();
 loop();
+
+/* ===== 忍者AdMax表示制御 =====
+   ログイン画面かNEON HUBが見えている時だけ広告を表示する。
+   ロビー/バトル/各ゲーム中は非表示にして操作を塞がない。 */
+(function(){
+  const ad=$('adBox'),login=$('loginScr'),hub=$('hubScr');
+  if(!ad||!login||!hub)return;
+  function syncAd(){
+    const loginOn=!login.classList.contains('hidden');
+    const hubOn=!hub.classList.contains('hidden');
+    document.body.classList.toggle('adOff',!(loginOn||hubOn));
+    /* ログイン画面(z40)の上、パネル(z30)より下になるよう切り替える */
+    ad.style.zIndex=loginOn?'41':'29';
+  }
+  const mo=new MutationObserver(syncAd);
+  mo.observe(login,{attributes:true,attributeFilter:['class']});
+  mo.observe(hub,{attributes:true,attributeFilter:['class']});
+  syncAd();
+})();

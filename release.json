@@ -22,7 +22,7 @@
   "apps-script/index.html"
  ],
  "protocolVersion": 1,
- "release": "2026.12.29-houkago-online",
+ "release": "2026.12.30-admax",
  "schemaVersion": 11,
  "serverFiles": [
   "server.js",

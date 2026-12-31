@@ -1490,3 +1490,19 @@ body.reducedMotion .btn,body.reducedMotion .ucard,body.reducedMotion .pfTouchBtn
   -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 34px),transparent 100%);
   mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 34px),transparent 100%)}
 #panelNav .badge{top:-8px}
+
+/* ===== 忍者AdMax 300x250 =====
+   ログイン画面とNEON HUBでのみ下部中央に表示。バトル/ロビー/各ゲーム中は
+   body.adOff で非表示にし、操作ボタン・視界を塞がない。
+   ログイン/HUBは下部に余白を足して、コンテンツをスクロールで広告の上まで逃がせる。 */
+#adBox{position:fixed;left:50%;transform:translateX(-50%);bottom:8px;z-index:41;
+  width:300px;max-width:calc(100vw - 16px);text-align:center;line-height:0}
+#adLabel{font-size:10px;line-height:1.4;letter-spacing:.3em;color:var(--muted);text-align:center}
+#adBox iframe{max-width:100%}
+body.adOff #adBox{display:none}
+/* 横画面スマホなど高さが足りない画面では広告を出さない（操作領域を守る） */
+@media (max-height:599px){#adBox{display:none}}
+@media (min-height:600px){
+  #loginScr{padding-bottom:292px}
+  #hubScr{padding-bottom:308px}
+}
